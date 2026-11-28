@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Bug Fixes
+--------
+* Read a `#` comment with no space after the `#` as a comment, as MySQL does.
+
+
 v2.32.2 (2026/11/28)
 ==============
 

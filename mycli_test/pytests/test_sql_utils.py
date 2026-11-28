@@ -7,7 +7,7 @@ import sqlparse
 from sqlparse.sql import Identifier, IdentifierList, Token, TokenList
 from sqlparse.tokens import DML, Keyword, Punctuation
 
-from mycli.packages.utils import sql_utils
+from mycli.packages.utils import sql_utils, sqlparse_utils
 from mycli.packages.utils.sql_utils import (
     extract_columns_from_select,
     extract_from_part,
@@ -481,6 +481,29 @@ def test_is_destructive_update_with_where_clause_and_leading_comment():
 )
 def test_is_destructive_executable_comment(sql, expected):
     assert is_destructive(['drop', 'truncate', 'delete'], sql) is expected
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('#note\ndelete from foo;', True),
+        ('#note\ndrop table foo;', True),
+        ('# note\ndrop table foo;', True),
+        ('select 1; #note; ok\ndrop table foo;', True),
+        ('select 1;#note;\nselect 2;', False),
+        ('#drop table foo; drop table bar\nselect 1;', False),
+        ('select 1 #drop table foo;\n;', False),
+        ("select '#note\ndrop table foo';", False),
+    ],
+)
+def test_is_destructive_hash_comment(sql, expected):
+    assert is_destructive(['drop', 'truncate', 'delete'], sql) is expected
+
+
+def test_mysql_hash_comment_replacements_are_in_the_sqlparse_lexer():
+    sqlparse_patterns = [pattern for pattern, _token_type in sqlparse.keywords.SQL_REGEX]
+
+    assert all(pattern in sqlparse_patterns for pattern in sqlparse_utils.MYSQL_LEXER_PATTERNS)
 
 
 @pytest.mark.parametrize(
