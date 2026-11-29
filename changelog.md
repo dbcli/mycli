@@ -3,7 +3,13 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Infer Polars column types from all rows before transforms.
 * Read a `#` comment with no space after the `#` as a comment, as MySQL does.
+
+
+Documentation
+--------
+* Spellcheck markdown files and `~/.myclirc` commentary.
 
 
 v2.32.2 (2026/11/28)
@@ -82,7 +88,7 @@ Internal
 * Improve test coverage for `batch_utils.py`.
 * Update `setuptools` llm dependency to v84.2.1.
 * Update `tox` dev dependency to v4.67.13.
-* Update `virualenv` dev dependency to v21.14.9.
+* Update `virtualenv` dev dependency to v21.14.9.
 * Update `filelock` dev dependency to v4.2.1.
 
 
@@ -2018,7 +2024,7 @@ v1.43.0 (2026/01/02)
 Features
 --------
 * Update query processing functions to allow automatic show_warnings to work for more code paths like DDL.
-* Add new ssl_mode config / --ssl-mode CLI option to control SSL connection behavior. This setting will supercede the
+* Add new ssl_mode config / --ssl-mode CLI option to control SSL connection behavior. This setting will supersede the
   existing --ssl/--no-ssl CLI options, which are deprecated and will be removed in a future release.
 * Rework reconnect logic to actually reconnect or create a new connection instead of simply changing the database (#746).
 * Configurable string for missing values (NULLs) in outputs.
@@ -2063,7 +2069,7 @@ Bug Fixes
 
 Internal
 --------
-* Add ruff to developement dependencies.
+* Add ruff to development dependencies.
 * Update contributing guidelines to match GitHub pull request checklist.
 
 
@@ -3067,7 +3073,7 @@ v1.9.0
 Features
 ---------
 
-* Add tee/notee commands for outputing results to a file. (Thanks: [Dick Marinus]).
+* Add tee/notee commands for outputting results to a file. (Thanks: [Dick Marinus]).
 * Add date, port, and whitespace options to prompt configuration. (Thanks: [Matheus Rosa]).
 * Allow user to specify LESS pager flags. (Thanks: [John Sterling]).
 * Add support for auto-reconnect. (Thanks: [Jialong Liu]).
@@ -3078,7 +3084,7 @@ Features
 Bug Fixes
 ----------
 
-* Fix crashes occuring from commands starting with #. (Thanks: [Zhidong]).
+* Fix crashes occurring from commands starting with #. (Thanks: [Zhidong]).
 * Fix broken PyMySQL link in README. (Thanks: [Daniël van Eeden]).
 * Add various missing keywords for highlighting and autocompletion. (Thanks: [zer09]).
 * Add the missing REGEXP keyword for highlighting and autocompletion. (Thanks: [cxbig]).
@@ -3365,7 +3371,7 @@ v1.1.1
 Bug Fixes
 ----------
 
-* Change dictonary comprehension used in mycnf reader to list comprehension to make it compatible with Python 2.6.
+* Change dictionary comprehension used in mycnf reader to list comprehension to make it compatible with Python 2.6.
 
 v1.1.0
 ======

@@ -29,6 +29,8 @@ class FakeDataFrame:
         rows: list[tuple[Any, ...]] | list[Any],
         schema: list[str],
         orient: str | None = None,
+        *,
+        infer_schema_length: int | None = 100,
     ) -> None:
         if orient is None:
             self.rows = [(value,) for value in rows]
@@ -97,10 +99,12 @@ class ScalarConstructionFailingDataFrame(FakeDataFrame):
         rows: list[tuple[Any, ...]] | list[Any],
         schema: list[str],
         orient: str | None = None,
+        *,
+        infer_schema_length: int | None = 100,
     ) -> None:
         if orient is None:
             raise TypeError('invalid scalar')
-        super().__init__(rows, schema, orient)
+        super().__init__(rows, schema, orient, infer_schema_length=infer_schema_length)
 
 
 class ScalarConstructionFailingPolars:
@@ -476,6 +480,26 @@ def test_run_polars_transform_materializes_and_renders_returned_dataframe() -> N
     )
 
     assert result == SQLResult(header=['id'], rows=[(1,), (2,)])
+
+
+@pytest.mark.parametrize('later_value', [1, 'value'])
+def test_run_polars_transform_infers_types_from_all_rows(later_value: Any) -> None:
+    pl = pytest.importorskip('polars')
+    rows = [(None,)] * 100 + [(later_value,)]
+    transform = PolarsTransform(
+        sql='SELECT sparse_value FROM records',
+        expression='df',
+        code=compile('df', '<test>', 'eval'),
+        polars=pl,
+        altair=None,
+    )
+
+    result = run_polars_transform(
+        transform,
+        iter([SQLResult(header=['sparse_value'], rows=rows)]),
+    )
+
+    assert result == SQLResult(header=['sparse_value'], rows=rows)
 
 
 @pytest.mark.parametrize(
