@@ -283,7 +283,7 @@ def run_polars_transform(
     if not isinstance(result.header, list) or result.rows is None:
         raise PolarsTransformError('Polars transforms require a tabular SQL result.')
 
-    dataframe = transform.polars.DataFrame(list(result.rows), schema=result.header, orient='row')
+    dataframe = transform.polars.DataFrame(list(result.rows), schema=result.header, orient='row', infer_schema_length=None)
     try:
         value = eval(
             transform.code,
