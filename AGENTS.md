@@ -46,7 +46,7 @@ Rich MySQL terminal client with auto-completion, syntax highlighting, and datafr
     ├── mycli/packages/execution/background_runner.py     # run queries in the background, with query state and timing updates
     ├── mycli/packages/execution/sql_execute.py           # `SQLExecute` class and friends
     ├── mycli/packages/integrations/                      # integrations with fzf, Boundary, Kubernetes, macOS, OpenSSH, and Vault
-    ├── mycli/packages/prompt_toolkit/fzf_history.py      # uses fzf integration to serach the prompt_toolkit history
+    ├── mycli/packages/prompt_toolkit/fzf_history.py      # uses fzf integration to search the prompt_toolkit history
     ├── mycli/packages/prompt_toolkit/history.py          # extends the prompt_toolkit history class
     ├── mycli/packages/prompt_toolkit/key_bindings.py     # prompt_toolkit key bindings
     ├── mycli/packages/prompt_toolkit/multiline.py        # prompt_toolkit multiline input
