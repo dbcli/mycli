@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Bug Fixes
+--------
+* Infer Polars column types from all rows before transforms.
+
+
 v2.32.2 (2026/11/28)
 ==============
 
