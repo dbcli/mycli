@@ -13,14 +13,14 @@ smart_completion = True
 # default list.  Filename matching requires perfect and/or slash_words to be
 # listed.  Polars completions uses its own methods.
 # * perfect - exact leading match
-# * regex - ordered charater match with limited intervening spans ("rgx" matches "regex")
+# * regex - ordered character match with limited intervening spans ("rgx" matches "regex")
 # * under_words - like regex but follows underscores ("uw" matches "under_words")
 # * slash_words - like regex but follows slahes ("sw" matches "slash/words")
 # * camel_case - like regex but follows capitalization ("cc" matches "CamelCase")
 # * rapidfuzz - true approximate matching, _ie_ autcorrect
 completion_match_order = perfect, regex, under_words, slash_words, camel_case, rapidfuzz
 
-# Break completion candiate sorting ties by
+# Break completion candidate sorting ties by
 # * frecency - history frequency combined with recency, the default
 # * length - shortest first
 # * lexicographic - alphabetical, ignoring case
@@ -28,7 +28,7 @@ completion_tiebreaker = frecency
 
 # Maximum intervening span length between input characters for regex completion
 # candidate matches.  Empty uses the default of 3.  Higher is more liberal, but
-# carries a perforance penalty.
+# carries a performance penalty.
 regex_match_distance = 3
 
 # Minimum input characters before using rapidfuzz approximate matching.
@@ -144,7 +144,7 @@ beep_after_seconds = 0
 # Recommended: mysql_unicode.
 table_format = ascii
 
-# Redirected otuput format
+# Redirected output format
 # Recommended: csv.
 redirect_format = csv
 
@@ -555,7 +555,7 @@ system-toolbar = 'noinherit bold'
 arg-toolbar = 'noinherit bold'
 arg-toolbar.text = 'nobold'
 
-# SQL enhacements: matching brackets
+# SQL enhancements: matching brackets
 matching-bracket.cursor = '#ff8888 bg:#880000'
 matching-bracket.other = '#000000 bg:#aacccc'
 
@@ -615,7 +615,7 @@ matching-bracket.other = '#000000 bg:#aacccc'
 # Run this example templated query with: /f find_user henry
 # find_user = "SELECT * FROM users WHERE name = '$1'"
 #
-# Plase ambiguous positional arguments after "--":
+# Place ambiguous positional arguments after "--":
 # /f find_user -- --unusual-name--
 
 # Initial commands to execute when connecting to any database.
