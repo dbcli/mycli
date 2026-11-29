@@ -110,6 +110,15 @@ def test_statements_from_filehandle_handles_delimiter_blocks() -> None:
     ]
 
 
+def test_statements_from_filehandle_keeps_hash_comment_without_a_space_whole() -> None:
+    statements = collect_statements('select 1;\n#DROP TABLE t; DROP TABLE u;\nselect 2;\n')
+
+    assert statements == [
+        ('select 1;', 0),
+        ('#DROP TABLE t; DROP TABLE u;\nselect 2;', 1),
+    ]
+
+
 def test_statements_from_filehandle_ends_use_at_newline() -> None:
     statements = collect_statements('select 1;\nuse mysql\nselect database();\n')
 

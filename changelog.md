@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Infer Polars column types from all rows before transforms.
+* Read a `#` comment with no space after the `#` as a comment, as MySQL does.
 
 
 Documentation

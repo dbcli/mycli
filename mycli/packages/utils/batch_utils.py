@@ -4,6 +4,10 @@ from typing import IO, Generator
 import sqlglot
 import sqlparse
 
+from mycli.packages.utils.sqlparse_utils import use_mysql_hash_comments
+
+use_mysql_hash_comments()
+
 MAX_MULTILINE_BATCH_STATEMENT = 5000
 
 DELIMITER_RE = re.compile(r'^\s*delimiter\s+(\S+)\s*$', re.IGNORECASE)

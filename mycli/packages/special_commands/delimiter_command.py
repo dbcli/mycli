@@ -6,9 +6,11 @@ from typing import Generator
 import sqlparse
 
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.packages.utils.sqlparse_utils import use_mysql_hash_comments
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
+use_mysql_hash_comments()
 
 DELIMITER_COMMAND_RE = re.compile(r'''\s*/?delimiter\s+((['"]).*?\2|\S+)''', re.IGNORECASE)
 

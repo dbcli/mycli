@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
 
 
@@ -155,3 +157,19 @@ def test_queries_iter_with_quoted_delimiter_containing_semicolon() -> None:
     command.set('"; ;"')
 
     assert list(queries) == ['select 1; select 2', 'select 3']
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('#DROP TABLE t;\nCREATE TABLE t (id int);', ['#DROP TABLE t;\nCREATE TABLE t (id int)']),
+        ('select 1; #a;b\nselect 2', ['select 1; #a;b', 'select 2']),
+        ('select 1;\n#drop table t; drop table u\nselect 2;', ['select 1', '#drop table t; drop table u\nselect 2']),
+        ('select a#b;c\n, d;', ['select a#b;c\n, d']),
+        ('select 1/#b;c\n2;', ['select 1/#b;c\n2']),
+        ("select '#a;b'; select 2", ["select '#a;b'", 'select 2']),
+        ('select `#a;b`; select 2', ['select `#a;b`', 'select 2']),
+    ],
+)
+def test_queries_iter_reads_hash_comment_without_a_space(sql, expected) -> None:
+    assert list(DelimiterCommand().queries_iter(sql)) == expected
