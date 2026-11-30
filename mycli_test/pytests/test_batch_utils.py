@@ -119,6 +119,15 @@ def test_statements_from_filehandle_keeps_hash_comment_without_a_space_whole() -
     ]
 
 
+def test_statements_from_filehandle_ends_statement_at_backslash_g() -> None:
+    statements = collect_statements('select 1\\G\nselect 2;\n')
+
+    assert statements == [
+        ('select 1\\G', 0),
+        ('select 2;', 1),
+    ]
+
+
 def test_statements_from_filehandle_ends_use_at_newline() -> None:
     statements = collect_statements('select 1;\nuse mysql\nselect database();\n')
 

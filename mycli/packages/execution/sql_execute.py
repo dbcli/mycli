@@ -407,9 +407,12 @@ class SQLExecute:
         else:
             components = io_commands.split_queries(statement)
 
-        # todo: split_queries should probably split on \G and friends, and
-        # settings such as expanded output should be reset between queries.
+        # todo: split_queries should probably split on \G and friends.
         for sql in components:
+            # output settings from a \G, \g or \x apply to one query only
+            io_commands.set_expanded_output(False)
+            io_commands.set_forced_horizontal_output(False)
+            io_commands.set_explorer_output(False)
             # \x is treated specially since we have to set the explorer output.
             if sql.endswith("\\x"):
                 io_commands.set_explorer_output(True)

@@ -277,6 +277,15 @@ def test_collapsed_output_special_command(executor):
 
 
 @dbtest
+def test_expanded_output_applies_to_one_query(executor):
+    set_expanded_output(False)
+    run(executor, "select 1\\G")
+    assert is_expanded_output() is True
+    run(executor, "select 2")
+    assert is_expanded_output() is False
+
+
+@dbtest
 def test_special_command(executor):
     results = run(executor, "\\?")
     assert_result_equal(results, rows=("/quit", "/q", "/quit", "Quit."), header="Command", assert_contains=True, auto_status=False)
@@ -1291,9 +1300,10 @@ def test_run_falls_back_to_regular_sql_and_handles_output_flags(monkeypatch) -> 
     results = list(executor.run('select 1; select 2'))
 
     assert [result.status for result in results] == ['ran select 1', 'ran select 2', 'ran select 3']
-    assert expanded_values == [True, False]
-    assert explorer_values == [True]
-    assert forced_horizontal_values == [True]
+    # each query starts from reset output settings, then applies its own suffix
+    assert expanded_values == [False, True, False, False, False]
+    assert explorer_values == [False, False, False, True]
+    assert forced_horizontal_values == [False, False, True, False]
     assert [cursor.executed for cursor in cursors] == [['select 1'], ['select 2'], ['select 3']]
     assert get_result_calls == [['select 1'], ['select 2'], ['select 3']]
 
