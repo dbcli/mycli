@@ -5,7 +5,7 @@ Bug Fixes
 --------
 * Infer Polars column types from all rows before transforms.
 * Read a `#` comment with no space after the `#` as a comment, as MySQL does.
-* End a statement at `\G` or `\g` in `--batch`, stdin and `source` scripts.
+* End a statement at `\G` or `\g` in `--batch`, stdin and `source` scripts, and apply its output mode to that statement only.
 
 
 Documentation
