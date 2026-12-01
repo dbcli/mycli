@@ -1,3 +1,16 @@
+Upcoming (TBD)
+==============
+
+Features
+--------
+* Create explicit schemas for Polars dataframes, handling stringified invalid dates.
+
+
+Documentation
+--------
+* Note transform limitations when the result contains invalid dates.
+
+
 v2.32.3 (2026/12/02)
 ==============
 
