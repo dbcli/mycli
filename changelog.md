@@ -13,6 +13,11 @@ Documentation
 * Spellcheck markdown files and `~/.myclirc` commentary.
 
 
+Internal
+--------
+* Update `cli_helpers` dependency to v2.15.6.
+
+
 v2.32.2 (2026/11/28)
 ==============
 
