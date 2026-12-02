@@ -9,6 +9,8 @@ from io import BytesIO
 from types import CodeType
 from typing import Any, Iterable, Sequence
 
+from pymysql.constants import FIELD_TYPE, FLAG
+from pymysql.cursors import Cursor
 import sqlglot
 
 from mycli.packages.redirection.hybrid_redirection import (
@@ -24,6 +26,45 @@ from mycli.types import ImageProtocol, OutputMode
 delimiter_command = DelimiterCommand()
 PLOT_FORMATS = ('png', 'pdf', 'svg', 'html')
 PARQUET_QUERY_METADATA_KEY = 'mycli_query'
+POLARS_TYPES = {
+    FIELD_TYPE.DECIMAL: None,  # todo: don't infer decimals
+    FIELD_TYPE.TINY: int,
+    FIELD_TYPE.SHORT: int,
+    FIELD_TYPE.LONG: int,
+    FIELD_TYPE.FLOAT: float,
+    FIELD_TYPE.DOUBLE: float,
+    FIELD_TYPE.NULL: type(None),
+    FIELD_TYPE.TIMESTAMP: datetime.datetime,
+    FIELD_TYPE.LONGLONG: int,  # or Polars UInt64 as determined on-the-fly
+    FIELD_TYPE.INT24: int,
+    FIELD_TYPE.DATE: datetime.date,
+    FIELD_TYPE.TIME: datetime.time,
+    FIELD_TYPE.DATETIME: datetime.datetime,
+    FIELD_TYPE.YEAR: int,
+    FIELD_TYPE.NEWDATE: str,
+    FIELD_TYPE.VARCHAR: bytes,
+    FIELD_TYPE.BIT: bytes,
+    FIELD_TYPE.JSON: str,
+    FIELD_TYPE.NEWDECIMAL: None,  # todo: don't infer decimals
+    FIELD_TYPE.ENUM: str,
+    FIELD_TYPE.SET: None,
+    FIELD_TYPE.TINY_BLOB: bytes,
+    FIELD_TYPE.MEDIUM_BLOB: bytes,
+    FIELD_TYPE.LONG_BLOB: bytes,
+    FIELD_TYPE.BLOB: bytes,
+    FIELD_TYPE.VAR_STRING: str,
+    FIELD_TYPE.STRING: str,
+    FIELD_TYPE.GEOMETRY: None,
+}
+TEXT_BINARY_TYPES = {
+    FIELD_TYPE.VARCHAR,
+    FIELD_TYPE.VAR_STRING,
+    FIELD_TYPE.STRING,
+    FIELD_TYPE.TINY_BLOB,
+    FIELD_TYPE.MEDIUM_BLOB,
+    FIELD_TYPE.LONG_BLOB,
+    FIELD_TYPE.BLOB,
+}
 
 
 class PolarsTransformError(RuntimeError):
@@ -283,7 +324,52 @@ def run_polars_transform(
     if not isinstance(result.header, list) or result.rows is None:
         raise PolarsTransformError('Polars transforms require a tabular SQL result.')
 
-    dataframe = transform.polars.DataFrame(list(result.rows), schema=result.header, orient='row', infer_schema_length=None)
+    if isinstance(result.rows, Cursor):
+        # should be faster than inferring
+
+        converters = getattr(getattr(result.rows, '_result', None), 'converters', ())
+        fields = getattr(getattr(result.rows, '_result', None), 'fields', ())
+
+        def get_polars_dtype(field_index: int, mysql_type: int) -> type | None:
+            if mysql_type == FIELD_TYPE.LONGLONG:
+                if field_index >= len(fields):
+                    return None
+                return transform.polars.UInt64 if fields[field_index].flags & FLAG.UNSIGNED else int
+            if mysql_type in TEXT_BINARY_TYPES:
+                if field_index >= len(converters):
+                    return None
+                # PyMySQL resolves charset and use_unicode into a per-column encoding.
+                encoding, _converter = converters[field_index]
+                return str if encoding is not None else bytes
+            polars_type = POLARS_TYPES.get(mysql_type, None)
+            return polars_type if type(polars_type) is type else None
+
+        polars_types = [get_polars_dtype(field_index, tup[1]) for field_index, tup in enumerate(result.rows.description)]
+        rows = list(result.rows)
+        # MySQL zero/invalid dates are decoded as strings rather than temporal values.
+        string_dates = {
+            index
+            for index, dtype in enumerate(polars_types)
+            if dtype
+            in (
+                datetime.date,
+                datetime.datetime,
+                datetime.time,
+            )
+            and any(isinstance(row[index], str) for row in rows)
+        }
+        if string_dates:
+            for index in string_dates:
+                polars_types[index] = str
+            rows = [
+                tuple(str(value) if index in string_dates and value is not None else value for index, value in enumerate(row))
+                for row in rows
+            ]
+        schema = list(zip(result.header, polars_types, strict=True))
+        dataframe = transform.polars.DataFrame(rows, schema=schema, orient='row', infer_schema_length=None)
+    else:
+        dataframe = transform.polars.DataFrame(list(result.rows), schema=result.header, orient='row', infer_schema_length=None)
+
     try:
         value = eval(
             transform.code,

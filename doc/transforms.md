@@ -27,6 +27,10 @@ or install these libraries separately:
  * results from `UNION`s may not be able to be transformed
  * the post-processing model means that the entire SQL result must be transferred
    from the server and loaded into local memory
+ * if a result column contains a date/datetime/timestamp such as `0000-00-00`,
+   which is representable in MySQL but not in Python, then every field in that
+   result column will be cast to string, making the values opaque to many
+   dataframe operations
 
 ## Transforming
 
