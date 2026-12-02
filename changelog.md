@@ -6,6 +6,11 @@ Features
 * Create explicit schemas for Polars dataframes, handling stringified invalid dates.
 
 
+Bug Fixes
+--------
+* Display DATE and TIME scalars returned by `.|` transforms.
+
+
 Documentation
 --------
 * Note transform limitations when the result contains invalid dates.
