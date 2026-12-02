@@ -8,7 +8,7 @@ from typing import Any, Iterator, Sequence
 from unittest.mock import MagicMock
 
 from pymysql.constants import FIELD_TYPE, FLAG
-from pymysql.cursors import Cursor
+from pymysql.cursors import Cursor, SSCursor
 import pytest
 
 from mycli.packages.dataframes import transform as polars_transform
@@ -629,12 +629,112 @@ def test_run_polars_transform_infers_bigint_without_field_metadata() -> None:
 
 
 @pytest.mark.parametrize('mysql_type', [FIELD_TYPE.DECIMAL, FIELD_TYPE.NEWDECIMAL])
+@pytest.mark.parametrize('cursor_type', [Cursor, SSCursor])
+@pytest.mark.parametrize(
+    ('length', 'scale', 'flags', 'precision'),
+    [
+        (12, 4, 0, 10),
+        (11, 4, FLAG.UNSIGNED | FLAG.NOT_NULL, 10),
+        (11, 0, 0, 10),
+        (10, 0, FLAG.UNSIGNED, 10),
+        (6, 4, 0, 4),
+        (40, 4, 0, 38),
+        (39, 4, FLAG.UNSIGNED, 38),
+    ],
+)
+@pytest.mark.parametrize('rows', [[], [(None,)], [(Decimal('0'),)]])
+def test_run_polars_transform_uses_decimal_metadata(
+    mysql_type: int,
+    cursor_type: type[Cursor],
+    length: int,
+    scale: int,
+    flags: int,
+    precision: int,
+    rows: list[tuple[Decimal | None]],
+) -> None:
+    pl = pytest.importorskip('polars')
+    cursor = MagicMock(spec=cursor_type)
+    cursor.description = [('amount', mysql_type, None, length, length, scale, True)]
+    cursor._result = SimpleNamespace(fields=[SimpleNamespace(length=length, scale=scale, flags=flags)])
+    cursor.__iter__.return_value = iter(rows)
+    expression = "pl.DataFrame({'dtype': [str(df.schema['amount'])]})"
+    transform = PolarsTransform('SELECT amount', expression, compile(expression, '<test>', 'eval'), pl, None)
+
+    result = run_polars_transform(transform, [SQLResult(header=['amount'], rows=cursor)])
+
+    assert result == SQLResult(header=['dtype'], rows=[(str(pl.Decimal(precision, scale)),)])
+
+
+@pytest.mark.parametrize('mysql_type', [FIELD_TYPE.DECIMAL, FIELD_TYPE.NEWDECIMAL])
+@pytest.mark.parametrize(
+    'fields',
+    [
+        [],
+        [SimpleNamespace()],
+        [SimpleNamespace(length=None, scale=4, flags=0)],
+        [SimpleNamespace(length=12, scale='4', flags=0)],
+        [SimpleNamespace(length=12, scale=4, flags=None)],
+        [SimpleNamespace(length=True, scale=0, flags=0)],
+        [SimpleNamespace(length=0, scale=0, flags=0)],
+        [SimpleNamespace(length=12, scale=-1, flags=0)],
+        [SimpleNamespace(length=4, scale=4, flags=0)],
+        [SimpleNamespace(length=67, scale=4, flags=0)],
+        [SimpleNamespace(length=66, scale=4, flags=FLAG.UNSIGNED)],
+    ],
+)
+def test_run_polars_transform_infers_decimal_with_unsupported_metadata(mysql_type: int, fields: list[Any]) -> None:
+    pl = pytest.importorskip('polars')
+    rows = [(Decimal('123.4500'),), (None,)]
+    cursor = MagicMock(spec=Cursor)
+    cursor.description = [('amount', mysql_type, None, None, None, None, True)]
+    cursor._result = SimpleNamespace(fields=fields)
+    cursor.__iter__.return_value = iter(rows)
+    expression = "pl.DataFrame({'dtype': [str(df.schema['amount'])]})"
+    transform = PolarsTransform('SELECT amount', expression, compile(expression, '<test>', 'eval'), pl, None)
+
+    result = run_polars_transform(transform, [SQLResult(header=['amount'], rows=cursor)])
+
+    inferred = pl.DataFrame(rows, schema=['amount'], orient='row', infer_schema_length=None)
+    assert result == SQLResult(header=['dtype'], rows=[(str(inferred.schema['amount']),)])
+
+
+@pytest.mark.parametrize('cursor_type', [Cursor, SSCursor])
+def test_run_polars_transform_writes_decimal_schema_to_parquet(tmp_path: Path, cursor_type: type[Cursor]) -> None:
+    pl = pytest.importorskip('polars')
+    rows = [(Decimal('-123.4500'), Decimal('42'), 1), (None, None, 2)]
+    cursor = MagicMock(spec=cursor_type)
+    cursor.description = [
+        ('amount', FIELD_TYPE.NEWDECIMAL, None, 12, 12, 4, True),
+        ('count', FIELD_TYPE.DECIMAL, None, 5, 5, 0, True),
+        ('id', FIELD_TYPE.LONG, None, None, None, None, True),
+    ]
+    cursor._result = SimpleNamespace(
+        fields=[
+            SimpleNamespace(length=12, scale=4, flags=0),
+            SimpleNamespace(length=5, scale=0, flags=FLAG.UNSIGNED),
+            SimpleNamespace(flags=0),
+        ]
+    )
+    cursor.__iter__.return_value = iter(rows)
+    transform = PolarsTransform('SELECT amount, count, id', 'df', compile('df', '<test>', 'eval'), pl, None)
+    path = tmp_path / 'decimals.parquet'
+
+    run_polars_transform(transform, [SQLResult(header=['amount', 'count', 'id'], rows=cursor)], str(path))
+
+    dataframe = pl.read_parquet(path)
+    assert dataframe.schema == {'amount': pl.Decimal(10, 4), 'count': pl.Decimal(5, 0), 'id': pl.Int64}
+    assert dataframe.rows() == rows
+    assert dataframe['amount'][0].as_tuple().exponent == -4
+
+
+@pytest.mark.parametrize('mysql_type', [FIELD_TYPE.DECIMAL, FIELD_TYPE.NEWDECIMAL])
 def test_run_polars_transform_preserves_cursor_decimal_values(mysql_type: int) -> None:
     pl = pytest.importorskip('polars')
     rows = [(None,)] * 100 + [(Decimal('12345678901234567890.1234'),), (Decimal('-0.0001'),)]
     cursor = MagicMock(spec=Cursor)
     cursor.description = [('amount', mysql_type, None, 27, 27, 4, True)]
     cursor.rowcount = len(rows)
+    cursor._result = SimpleNamespace(fields=[SimpleNamespace(length=27, scale=4, flags=0)])
     cursor.__iter__.return_value = iter(rows)
     expression = "df.with_columns((pl.col('amount') * 2).alias('amount'))"
     transform = PolarsTransform(

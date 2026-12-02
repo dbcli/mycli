@@ -7,7 +7,7 @@ import decimal
 import fractions
 from io import BytesIO
 from types import CodeType
-from typing import Any, Iterable, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Sequence
 
 from pymysql.constants import FIELD_TYPE, FLAG
 from pymysql.cursors import Cursor
@@ -23,11 +23,14 @@ from mycli.packages.special_commands.delimiter_command import DelimiterCommand
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.types import ImageProtocol, OutputMode
 
+if TYPE_CHECKING:
+    from polars.datatypes import DataType
+
 delimiter_command = DelimiterCommand()
 PLOT_FORMATS = ('png', 'pdf', 'svg', 'html')
 PARQUET_QUERY_METADATA_KEY = 'mycli_query'
 POLARS_TYPES = {
-    FIELD_TYPE.DECIMAL: None,  # todo: don't infer decimals
+    FIELD_TYPE.DECIMAL: None,  # resolved from field metadata on-the-fly when possible
     FIELD_TYPE.TINY: int,
     FIELD_TYPE.SHORT: int,
     FIELD_TYPE.LONG: int,
@@ -45,7 +48,7 @@ POLARS_TYPES = {
     FIELD_TYPE.VARCHAR: bytes,
     FIELD_TYPE.BIT: bytes,
     FIELD_TYPE.JSON: str,
-    FIELD_TYPE.NEWDECIMAL: None,  # todo: don't infer decimals
+    FIELD_TYPE.NEWDECIMAL: None,  # resolved from field metadata on-the-fly when possible
     FIELD_TYPE.ENUM: str,
     FIELD_TYPE.SET: None,
     FIELD_TYPE.TINY_BLOB: bytes,
@@ -330,7 +333,21 @@ def run_polars_transform(
         converters = getattr(getattr(result.rows, '_result', None), 'converters', ())
         fields = getattr(getattr(result.rows, '_result', None), 'fields', ())
 
-        def get_polars_dtype(field_index: int, mysql_type: int) -> type | None:
+        def get_polars_dtype(field_index: int, mysql_type: int) -> type | DataType | None:
+            if mysql_type in (FIELD_TYPE.DECIMAL, FIELD_TYPE.NEWDECIMAL):
+                if field_index >= len(fields):
+                    return None
+                field = fields[field_index]
+                length = getattr(field, 'length', None)
+                scale = getattr(field, 'scale', None)
+                flags = getattr(field, 'flags', None)
+                if type(length) is not int or type(scale) is not int or type(flags) is not int:
+                    return None
+                # Protocol widths include the decimal point and, for signed fields, the sign.
+                precision = length - (1 if scale > 0 else 0) - (0 if flags & FLAG.UNSIGNED else 1)
+                if not 1 <= precision <= 38 or not 0 <= scale <= precision:
+                    return None
+                return transform.polars.Decimal(precision=precision, scale=scale)
             if mysql_type == FIELD_TYPE.LONGLONG:
                 if field_index >= len(fields):
                     return None

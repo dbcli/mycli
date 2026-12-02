@@ -31,6 +31,8 @@ or install these libraries separately:
    which is representable in MySQL but not in Python, then every field in that
    result column will be cast to string, making the values opaque to many
    dataframe operations
+ * if a result field contains a MySQL Decimal value which is too large for Polars,
+   an error will be thrown
 
 ## Transforming
 
