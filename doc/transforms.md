@@ -31,8 +31,10 @@ or install these libraries separately:
    which is representable in MySQL but not in Python, then every field in that
    result column will be cast to string, making the values opaque to many
    dataframe operations
- * if a result field contains a MySQL Decimal value which is too large for Polars,
-   an error will be thrown
+ * if a result field contains a MySQL `Decimal` value which is too large for
+   Polars, an error will be displayed in the REPL, and no output will be returned
+ * `SET` fields are treated as strings
+ * `GEOMETRY` fields are treated as binary strings
 
 ## Transforming
 
