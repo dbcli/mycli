@@ -332,15 +332,19 @@ def get_schema(cur: Cursor, dbname: str, prompt_section_truncate: int) -> str:
     if dbname in SCHEMA_DATA_CACHE:
         return SCHEMA_DATA_CACHE[dbname]
     click.echo("Preparing schema information to feed the LLM")
+    # Group columns in Python rather than with GROUP_CONCAT, which MySQL
+    # silently truncates at group_concat_max_len (1024 bytes by default).
     schema_query = f"""
-        SELECT CONCAT(table_name, '(', GROUP_CONCAT(column_name, ' ', COLUMN_TYPE SEPARATOR ', '),')') AS `schema`
+        SELECT table_name, column_name, COLUMN_TYPE
         FROM information_schema.columns
         WHERE table_schema = '{dbname}'
-        GROUP BY table_name
-        ORDER BY table_name
+        ORDER BY table_name, ordinal_position
     """
     cur.execute(schema_query)
-    db_schema = [row for (row,) in cur.fetchall()]
+    table_columns: dict[str, list[str]] = {}
+    for table_name, column_name, column_type in cur.fetchall():
+        table_columns.setdefault(table_name, []).append(f"{column_name} {column_type}")
+    db_schema = [f"{table_name}({', '.join(columns)})" for table_name, columns in table_columns.items()]
     summary = '\n'.join(truncate_table_lines(db_schema, prompt_section_truncate))
     SCHEMA_DATA_CACHE[dbname] = summary
     return summary
