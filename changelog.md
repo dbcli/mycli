@@ -9,6 +9,7 @@ Features
 Bug Fixes
 --------
 * Display DATE and TIME scalars returned by `.|` transforms.
+* Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
 
 
 Documentation
