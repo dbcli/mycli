@@ -3,7 +3,7 @@ Upcoming (TBD)
 
 Features
 --------
-* Create explicit schemas for Polars dataframes, handling stringified invalid dates.
+* Create explicit schemas for Polars dataframes, handling invalid dates and other edge cases.
 
 
 Bug Fixes
