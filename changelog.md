@@ -8,13 +8,18 @@ Features
 
 Bug Fixes
 --------
-* Display DATE and TIME scalars returned by `.|` transforms.
+* Display `DATE` and `TIME` scalars returned by `.|` transforms.
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
 
 
 Documentation
 --------
 * Note transform limitations when the result contains invalid dates.
+
+
+Internal
+--------
+* Improve test coverage for the `/delimiter` special command.
 
 
 v2.32.3 (2026/12/02)
