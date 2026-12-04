@@ -768,3 +768,11 @@ def test_delete_restores_runtime_query_after_write_failure() -> None:
         favorites.delete('existing')
 
     assert config['favorite_queries'] == {'existing': 'select 1'}
+
+
+def test_list_returns_names_unchanged() -> None:
+    config = read_config_file(StringIO('[favorite_queries]\n"q;" = SELECT 1\n'))
+    assert config is not None
+    favorites = FavoriteQueries(config)
+    assert favorites.list() == ['q;']
+    assert favorites.get('q;') == 'SELECT 1'
