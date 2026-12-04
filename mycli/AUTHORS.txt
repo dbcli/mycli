@@ -44,6 +44,7 @@ Contributors:
   * François Pietka
   * Frederic Aoustin
   * Georgy Frolov
+  * goul4rt
   * Heath Naylor
   * Huachao Mao
   * Ishaan Bhimwal

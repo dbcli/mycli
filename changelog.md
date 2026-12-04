@@ -11,6 +11,7 @@ Bug Fixes
 * Display `DATE` and `TIME` scalars returned by `.|` transforms.
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
 * Allow backslash-escaped apostrophes in REPL queries with or without Polars transforms.
+* Stop stripping trailing semicolons from favorite query names in listings.
 
 
 Documentation
