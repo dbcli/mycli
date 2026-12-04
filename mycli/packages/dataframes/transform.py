@@ -118,7 +118,7 @@ def _is_coerceable_scalarish(value: Any) -> bool:
 def parse_polars_transform(command: str) -> PolarsPipeline | None:
     """Parse a SQL statement with optional Polars transform and file output."""
     try:
-        tokens = sqlglot.tokenize(command)
+        tokens = sqlglot.tokenize(command, read='mysql')
     except sqlglot.errors.TokenError as exc:
         raise PolarsTransformError(f'Unable to parse Polars transform: {exc}') from exc
 
