@@ -375,7 +375,7 @@ def test_parse_polars_transform_rejects_invalid_commands(command: str, message: 
 
 
 def test_parse_polars_transform_reports_tokenizer_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail_tokenize(command: str) -> list[Any]:
+    def fail_tokenize(command: str, *, read: str | None = None) -> list[Any]:
         raise polars_transform.sqlglot.errors.TokenError('bad token')
 
     monkeypatch.setattr(polars_transform.sqlglot, 'tokenize', fail_tokenize)

@@ -2441,6 +2441,33 @@ def test_one_iteration_runs_polars_transform_and_preserves_full_command(
     assert cli.output_calls[-1][1] == SQLResult(header=['count'], rows=[(1,)])
 
 
+@pytest.mark.parametrize(
+    ('sql', 'suffix'),
+    [
+        (r"SELECT 'can\'t';", ''),
+        (r"SELECT 'can\'t'", ' .| df'),
+        ("SELECT 'literal .| df .> output.parquet $| cat $> output.csv'", ''),
+    ],
+)
+def test_one_iteration_respects_mysql_quoted_strings(monkeypatch: pytest.MonkeyPatch, sql: str, suffix: str) -> None:
+    patch_repl_runtime_defaults(monkeypatch)
+    result = SQLResult(header=['value'], rows=[('value',)])
+    execute = SimpleNamespace(dbname='db', connection_id=0, run=Mock(return_value=iter([result])))
+    cli = make_repl_cli(execute)
+    prepare = Mock(return_value=object())
+    monkeypatch.setattr(repl_mode, 'prepare_polars_transform', prepare)
+    monkeypatch.setattr(repl_mode, 'run_polars_transform', Mock(return_value=result))
+
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), sql + suffix)
+
+    execute.run.assert_called_once_with(sql)
+    if suffix:
+        prepare.assert_called_once_with(sql, 'df')
+    else:
+        prepare.assert_not_called()
+    assert cli.query_history[-1].successful
+
+
 @pytest.mark.parametrize('command', ['SELECT 1 .| df', 'SELECT 1 .| df .> result.parquet', 'SELECT 1 .> result.parquet'])
 def test_polars_pipeline_shows_transforming_state(monkeypatch: pytest.MonkeyPatch, command: str) -> None:
     patch_repl_runtime_defaults(monkeypatch)
