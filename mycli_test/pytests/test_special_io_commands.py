@@ -1600,6 +1600,9 @@ def test_list_substitute_save_delete_and_redirect_state(tmp_path: Path, monkeypa
     assert io_commands.save_favorite_query('saved select 2', cur=None)[0].status == 'Saved.'
     assert populated_favorites.saved == [('saved', 'select 2')]
 
+    assert 'cannot contain a semicolon' in io_commands.save_favorite_query('q; select 1', cur=None)[0].status
+    assert populated_favorites.saved == [('saved', 'select 2')]
+
     assert io_commands.delete_favorite_query('', cur=None)[0].status == 'Syntax: /fd name.\n\n' + populated_favorites.usage
     assert io_commands.delete_favorite_query('saved', cur=None)[0].status == 'saved: Deleted.'
     assert populated_favorites.deleted == ['saved']

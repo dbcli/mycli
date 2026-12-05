@@ -306,8 +306,8 @@ Examples:
             config[self.section_name] = {}
         config[self.section_name][name] = query
 
-    def list(self) -> list[str | None]:
-        return [self._clean_query(x) for x in self.config.get(self.section_name, {})]
+    def list(self) -> list[str]:
+        return list(self.config.get(self.section_name, {}))
 
     def get(self, name) -> str | None:
         return self._clean_query(self.config.get(self.section_name, {}).get(name, None))

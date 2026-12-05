@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Bug Fixes
+--------
+* Reject favorite query names containing a semicolon in `/fs`.
+
+
 v2.33.0 (2026/12/05)
 ==============
 
