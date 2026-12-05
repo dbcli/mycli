@@ -1,4 +1,4 @@
-Upcoming (TBD)
+v2.33.0 (2026/12/05)
 ==============
 
 Features
@@ -10,7 +10,7 @@ Bug Fixes
 --------
 * Display `DATE` and `TIME` scalars returned by `.|` transforms.
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
-* Allow backslash-escaped apostrophes in REPL queries with or without Polars transforms.
+* Allow backslash-escaped apostrophes in REPL queries with Polars transforms.
 * Refresh `/llm` schema and sample data when completions are refreshed, such as after DDL.
 
 
@@ -22,7 +22,7 @@ Documentation
 Internal
 --------
 * Improve test coverage for the `/delimiter` special command.
-* Update `llm` dependency to v0.38.
+* Update `llm` optional dependency to v0.38.
 * Update `polars` optional dependency to v2.2.0.
 * Update `pycryptodomex` dependency to v3.24.2.
 * Update `sqlglot`/`sqlglotc` dependencies to v30.35.0.
