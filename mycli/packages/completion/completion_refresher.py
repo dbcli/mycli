@@ -112,6 +112,7 @@ class CompletionRefresher:
                 e.character_set,
                 e.local_infile,
                 e.ssl,
+                e.init_command,
             )
         except pymysql.err.OperationalError:
             self._finish_refreshing()

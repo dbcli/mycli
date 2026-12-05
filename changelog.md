@@ -18,6 +18,7 @@ Bug Fixes
 --------
 * Display `DATE` and `TIME` scalars returned by `.|` transforms.
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
+* Run `init_command` on the completion refresh and schema prefetch connections.
 * Allow backslash-escaped apostrophes in REPL queries with Polars transforms.
 * Refresh `/llm` schema and sample data when completions are refreshed, such as after DDL.
 
