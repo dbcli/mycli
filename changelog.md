@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Reject favorite query names containing a semicolon in `/fs`.
+* Run `init_command` on the completion refresh and schema prefetch connections.
 
 
 v2.33.0 (2026/12/05)
@@ -18,7 +19,6 @@ Bug Fixes
 --------
 * Display `DATE` and `TIME` scalars returned by `.|` transforms.
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
-* Run `init_command` on the completion refresh and schema prefetch connections.
 * Allow backslash-escaped apostrophes in REPL queries with Polars transforms.
 * Refresh `/llm` schema and sample data when completions are refreshed, such as after DDL.
 
