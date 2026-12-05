@@ -48,6 +48,12 @@ SCHEMA_DATA_CACHE: dict[str, str] = {}
 SAMPLE_DATA_CACHE: dict[str, dict] = {}
 
 
+def clear_llm_cache() -> None:
+    """Clear cached schema and sample data used by LLM prompts."""
+    SCHEMA_DATA_CACHE.clear()
+    SAMPLE_DATA_CACHE.clear()
+
+
 def run_external_cmd(
     cmd: str,
     *args,

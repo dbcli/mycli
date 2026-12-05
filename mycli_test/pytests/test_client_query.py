@@ -5,6 +5,7 @@ import pytest
 
 from mycli import client_query
 import mycli.client as mycli_client
+from mycli.packages.special_commands import llm as llm_module
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.types import Query
 from mycli_test.utils import (  # type: ignore[attr-defined]
@@ -55,6 +56,17 @@ def test_refresh_completions_stops_prefetch() -> None:
     mycli_client.MyCli.refresh_completions(cli)
 
     assert state['stopped'] == [True]
+
+
+def test_refresh_completions_clears_llm_cache() -> None:
+    cli, _state = make_refresh_cli()
+    llm_module.SCHEMA_DATA_CACHE['current'] = 'cached schema'
+    llm_module.SAMPLE_DATA_CACHE['current'] = {'cached': 'sample'}
+
+    mycli_client.MyCli.refresh_completions(cli)
+
+    assert llm_module.SCHEMA_DATA_CACHE == {}
+    assert llm_module.SAMPLE_DATA_CACHE == {}
 
 
 def test_refresh_completions_returns_started_status() -> None:
