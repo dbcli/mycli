@@ -37,6 +37,7 @@ class ClientQueryMixin:
         def format_sqlresult(self, *args: Any, **kwargs: Any) -> Any: ...
 
     def refresh_completions(self, reset: bool = False) -> list[SQLResult]:
+        special_commands.clear_llm_cache()
         # Cancel any in-flight schema prefetch before the completer is
         # replaced.  Loaded-schema bookkeeping is intentionally preserved
         # so switching between already-loaded schemas does not re-fetch.

@@ -32,13 +32,13 @@ dependencies = [
     "prompt_toolkit ~= 3.0.53",
     "PyMySQL ~= 1.2.4",
     "sqlparse ~= 0.6.1",
-    "sqlglot ~= 30.25.0",
-    "sqlglotc ~= 30.25.0",
+    "sqlglot ~= 30.35.0",
+    "sqlglotc ~= 30.35.0",
     "configobj ~= 5.0.9",
     "cli_helpers[styles] ~= 2.15.6",
-    "wcwidth ~= 0.9.4",
+    "wcwidth ~= 0.9.5",
     "pyperclip ~= 1.11.0",
-    "pycryptodomex ~= 3.24.1",
+    "pycryptodomex ~= 3.24.2",
     "rapidfuzz ~= 3.14.6",
     "keyring ~= 25.7.0",
     "jinja2 ~= 3.1.6",
@@ -62,12 +62,12 @@ build-backend = "setuptools.build_meta"
 
 [project.optional-dependencies]
 llm = [
-    "llm ~= 0.37.1",
+    "llm ~= 0.38",
     "setuptools ~= 84.2.1",                 # Required by llm commands to install models
     "pip ~= 26.3",
 ]
 dataframe = [
-    "polars ~= 2.1.0",
+    "polars ~= 2.2.0",
     "altair ~= 6.3.0",
     "vl-convert-python ~= 1.9.0",
 ]

@@ -77,6 +77,7 @@ def test_special_commands_init_uses_llm_implementation_when_enabled(load_special
     llm = importlib.import_module('mycli.packages.special_commands.llm')
 
     assert special_commands.FinishIteration is llm.FinishIteration
+    assert special_commands.clear_llm_cache is llm.clear_llm_cache
     assert special_commands.is_llm_command is llm.is_llm_command
     assert special_commands.handle_llm is llm.handle_llm
     assert special_commands.sql_using_llm is llm.sql_using_llm
@@ -85,6 +86,7 @@ def test_special_commands_init_uses_llm_implementation_when_enabled(load_special
 def test_special_commands_init_uses_llm_stubs_when_disabled(load_special_commands: Callable[[bool], ModuleType]) -> None:
     special_commands = load_special_commands(True)
 
+    assert special_commands.clear_llm_cache() is None
     assert special_commands.is_llm_command(r'/llm prompt') is False
     with pytest.raises(special_commands.FinishIteration) as handle_exc:
         special_commands.handle_llm(cast_args := object())

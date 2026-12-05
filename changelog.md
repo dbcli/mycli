@@ -1,6 +1,14 @@
 Upcoming (TBD)
 ==============
 
+Bug Fixes
+--------
+* Reject favorite query names containing a semicolon in `/fs`.
+
+
+v2.33.0 (2026/12/05)
+==============
+
 Features
 --------
 * Create explicit schemas for Polars dataframes, handling invalid dates and other edge cases.
@@ -10,9 +18,8 @@ Bug Fixes
 --------
 * Display `DATE` and `TIME` scalars returned by `.|` transforms.
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
-* Allow backslash-escaped apostrophes in REPL queries with or without Polars transforms.
-* Stop stripping trailing semicolons from favorite query names in listings.
-* Reject favorite query names containing a semicolon in `/fs`.
+* Allow backslash-escaped apostrophes in REPL queries with Polars transforms.
+* Refresh `/llm` schema and sample data when completions are refreshed, such as after DDL.
 
 
 Documentation
@@ -23,6 +30,11 @@ Documentation
 Internal
 --------
 * Improve test coverage for the `/delimiter` special command.
+* Update `llm` optional dependency to v0.38.
+* Update `polars` optional dependency to v2.2.0.
+* Update `pycryptodomex` dependency to v3.24.2.
+* Update `sqlglot`/`sqlglotc` dependencies to v30.35.0.
+* Update `wcwidth` dependency to v0.9.5.
 
 
 v2.32.3 (2026/12/02)

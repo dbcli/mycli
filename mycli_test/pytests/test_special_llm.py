@@ -473,6 +473,59 @@ def test_get_schema_and_sample_data_use_cache_and_skip_bad_rows(monkeypatch) -> 
     assert sum(1 for query in cursor.executed if "information_schema.columns" in query) == 1
 
 
+def test_clear_llm_cache_refreshes_schema_and_sample_data(monkeypatch) -> None:
+    llm_module.SCHEMA_DATA_CACHE.clear()
+    llm_module.SAMPLE_DATA_CACHE.clear()
+    monkeypatch.setattr(llm_module.click, 'echo', lambda message: None)
+
+    class DummyCursor:
+        def __init__(self) -> None:
+            self.executed: list[str] = []
+            self.tables = ['orders']
+            self.description: list[tuple[str, None]] = []
+            self._rows: list[tuple[str, ...]] = []
+            self._row: tuple[int] | None = None
+
+        def execute(self, query: str) -> None:
+            self.executed.append(query)
+            if 'information_schema.columns' in query:
+                self._rows = [(table, 'id', 'int') for table in self.tables]
+            elif query == 'SHOW TABLES':
+                self._rows = [(table,) for table in self.tables]
+            else:
+                self.description = [('id', None)]
+                self._row = (len(self.tables),)
+
+        def fetchall(self) -> list[tuple[str, ...]]:
+            return self._rows
+
+        def fetchone(self) -> tuple[int] | None:
+            return self._row
+
+    cursor = DummyCursor()
+
+    assert get_schema(cast(Any, cursor), 'shop', 0) == 'orders(id int)'
+    assert get_sample_data(cast(Any, cursor), 'shop', 0, 0) == {'orders': [('id', 1)]}
+    cursor.tables.append('refunds')
+    assert get_schema(cast(Any, cursor), 'shop', 0) == 'orders(id int)'
+    assert get_sample_data(cast(Any, cursor), 'shop', 0, 0) == {'orders': [('id', 1)]}
+
+    llm_module.clear_llm_cache()
+
+    assert get_schema(cast(Any, cursor), 'shop', 0) == 'orders(id int)\nrefunds(id int)'
+    assert get_sample_data(cast(Any, cursor), 'shop', 0, 0) == {
+        'orders': [('id', 2)],
+        'refunds': [('id', 2)],
+    }
+    assert sum('information_schema.columns' in query for query in cursor.executed) == 2
+    assert cursor.executed.count('SHOW TABLES') == 2
+
+    llm_module.clear_llm_cache()
+
+    assert llm_module.SCHEMA_DATA_CACHE == {}
+    assert llm_module.SAMPLE_DATA_CACHE == {}
+
+
 # Test sql_using_llm with dummy cursor and fenced SQL output
 @patch("mycli.packages.special_commands.llm.run_external_cmd")
 def test_sql_using_llm_success(mock_run_cmd):

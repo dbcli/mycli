@@ -52,6 +52,7 @@ from mycli.packages.special_commands.source import parse_source_arguments
 if not os.environ.get('MYCLI_LLM_OFF'):
     from mycli.packages.special_commands.llm import (
         FinishIteration,
+        clear_llm_cache,
         handle_llm,
         is_llm_command,
         sql_using_llm,
@@ -61,6 +62,9 @@ else:
     class FinishIteration(Exception):  # type: ignore[no-redef]
         def __init__(self, results=None):
             self.results = results
+
+    def clear_llm_cache() -> None:  # type: ignore[no-redef]
+        """Do nothing when LLM support is disabled."""
 
     def is_llm_command(command: str) -> bool:  # type: ignore[no-redef]
         return False
@@ -86,6 +90,7 @@ __all__: list[str] = [
     'CommandNotFound',
     'FinishIteration',
     'SpecialCommandAlias',
+    'clear_llm_cache',
     'clip_command',
     'close_tee',
     'copy_query_to_clipboard',
