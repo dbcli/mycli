@@ -26,6 +26,7 @@ Internal
 * Update `polars` optional dependency to v2.2.0.
 * Update `pycryptodomex` dependency to v3.24.2.
 * Update `sqlglot`/`sqlglotc` dependencies to v30.35.0.
+* Update `wcwidth` dependency to v0.9.5.
 
 
 v2.32.3 (2026/12/02)
