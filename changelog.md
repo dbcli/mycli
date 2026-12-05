@@ -24,6 +24,7 @@ Internal
 * Improve test coverage for the `/delimiter` special command.
 * Update `llm` dependency to v0.38.
 * Update `polars` optional dependency to v2.2.0.
+* Update `pycryptodomex` dependency to v3.24.2.
 
 
 v2.32.3 (2026/12/02)
