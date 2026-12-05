@@ -676,6 +676,9 @@ def _save_favorite_query(arg: str, usage: str) -> list[SQLResult]:
     if (not name) or (not query):
         return [SQLResult(status=f"{usage} Err: Both name and query are required.")]
 
+    if ';' in name:
+        return [SQLResult(status=f'{usage} Err: The favorite query name cannot contain a semicolon. Separate name and query with a space.')]
+
     FavoriteQueries.instance.save(name, query)
     return [SQLResult(status="Saved.")]
 

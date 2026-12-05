@@ -12,6 +12,7 @@ Bug Fixes
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
 * Allow backslash-escaped apostrophes in REPL queries with or without Polars transforms.
 * Stop stripping trailing semicolons from favorite query names in listings.
+* Reject favorite query names containing a semicolon in `/fs`.
 
 
 Documentation
