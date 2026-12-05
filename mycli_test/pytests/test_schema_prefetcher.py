@@ -53,6 +53,7 @@ def make_mycli(
         character_set='utf8mb4',
         local_infile=False,
         ssl=None,
+        init_command='SET NAMES utf8mb4',
         databases=MagicMock(return_value=list(databases)),
     )
     return SimpleNamespace(
@@ -210,6 +211,16 @@ def test_start_skips_schemas_already_in_completer(monkeypatch):
     assert executor_calls == ['fresh']
     # Cached data for 'keep' is untouched.
     assert mycli.completer.dbmetadata['tables']['keep'] == {'cached_table': ['*', 'c1']}
+
+
+def test_make_executor_passes_init_command(monkeypatch):
+    mycli = make_mycli()
+    make_executor = MagicMock()
+    monkeypatch.setattr(schema_prefetcher_module, 'SQLExecute', make_executor)
+
+    SchemaPrefetcher(mycli)._make_executor()
+
+    assert make_executor.call_args.args[-1] == 'SET NAMES utf8mb4'
 
 
 def test_is_prefetching_and_clear_loaded() -> None:

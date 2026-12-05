@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Reject favorite query names containing a semicolon in `/fs`.
+* Run `init_command` on the completion refresh and schema prefetch connections.
 
 
 v2.33.0 (2026/12/05)
