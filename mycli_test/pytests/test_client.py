@@ -6,12 +6,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
+from cli_helpers.tabular_output import TabularOutputFormatter
 import pytest
 
 import mycli.client as client_module
 from mycli.client import MyCli
 from mycli.packages.special_commands.dsn_aliases import DsnAliases
 from mycli.packages.special_commands.favorite_queries import FavoriteQueries
+from mycli.packages.tabular_output import sql_format
 
 
 def write_myclirc(tmp_path: Path, content: str) -> str:
@@ -34,6 +36,50 @@ def test_init_configures_completion_ranking(monkeypatch: pytest.MonkeyPatch, tmp
     cli = MyCli(myclirc=myclirc)
 
     assert cli.completer.completion_match_order == ('camel_case', 'under_words')
+
+
+@pytest.mark.parametrize(
+    ('section', 'setting', 'attribute'),
+    [
+        ('main', 'table_format', 'main_formatter'),
+        ('main', 'redirect_format', 'redirect_formatter'),
+        ('explorer', 'format', 'explorer_formatter'),
+    ],
+)
+@pytest.mark.parametrize('format_name', sql_format.supported_formats)
+def test_init_accepts_sql_formats_from_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, section: str, setting: str, attribute: str, format_name: str
+) -> None:
+    patch_constructor_side_effects(monkeypatch)
+    # Start from a fresh process state, where the sql-* formats are not registered yet.
+    output_formats = {
+        name: handler for name, handler in TabularOutputFormatter._output_formats.items() if name not in sql_format.supported_formats
+    }
+    monkeypatch.setattr(TabularOutputFormatter, '_output_formats', output_formats)
+    myclirc = write_myclirc(tmp_path, f'[{section}]\n{setting} = {format_name}\n')
+
+    cli = MyCli(myclirc=myclirc)
+
+    assert getattr(cli, attribute).format_name == format_name
+
+
+@pytest.mark.parametrize(
+    ('section', 'setting', 'attribute'),
+    [
+        ('main', 'table_format', 'main_formatter'),
+        ('main', 'redirect_format', 'redirect_formatter'),
+        ('explorer', 'format', 'explorer_formatter'),
+    ],
+)
+def test_init_leaves_empty_format_unset(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, section: str, setting: str, attribute: str
+) -> None:
+    patch_constructor_side_effects(monkeypatch)
+    myclirc = write_myclirc(tmp_path, f'[{section}]\n{setting} =\n')
+
+    cli = MyCli(myclirc=myclirc)
+
+    assert getattr(cli, attribute).format_name is None
 
 
 @pytest.mark.parametrize(
