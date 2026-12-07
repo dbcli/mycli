@@ -61,7 +61,7 @@ You can run any `llm` CLI subcommand by prefixing it with `/llm` inside mycli. E
   ```
 - Set the default model:
   ```text
-  /llm models default gpt-5
+  /llm models default gpt-6.2-sol
   ```
 - Set provider API key:
   ```text

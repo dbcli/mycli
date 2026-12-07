@@ -6,6 +6,11 @@ Bug Fixes
 * Reject favorite query names containing a semicolon in `/fs`.
 
 
+Documentation
+--------
+* Use a current OpenAI model in the `/llm models default` example.
+
+
 v2.33.0 (2026/12/05)
 ==============
 
