@@ -5,6 +5,12 @@ Bug Fixes
 --------
 * Reject favorite query names containing a semicolon in `/fs`.
 * Run `init_command` on the completion refresh and schema prefetch connections.
+* Fix a startup crash when `~/.myclirc` sets an output format such as `sql-insert`.
+
+
+Documentation
+--------
+* Use a current OpenAI model in the `/llm models default` example.
 
 
 v2.33.0 (2026/12/05)
