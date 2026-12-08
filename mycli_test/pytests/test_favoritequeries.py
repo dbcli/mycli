@@ -1,7 +1,11 @@
+import builtins
 from collections.abc import Mapping
 from io import StringIO
 import logging
+import os
 from pathlib import Path
+import stat
+from typing import Any
 
 import pytest
 
@@ -768,6 +772,43 @@ def test_delete_restores_runtime_query_after_write_failure() -> None:
         favorites.delete('existing')
 
     assert config['favorite_queries'] == {'existing': 'select 1'}
+
+
+def test_save_write_failure_keeps_user_config_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_file = tmp_path / 'myclirc'
+    original = '[favorite_queries]\nexisting = select 1\n'
+    config_file.write_text(original, encoding='utf-8')
+    favorites = FavoriteQueries(DummyConfig({'favorite_queries': {'existing': 'select 1'}}), str(config_file))
+    real_open = builtins.open
+
+    def fail_after_open(file: Any, mode: str = 'r', *args: Any, **kwargs: Any) -> Any:
+        handle = real_open(file, mode, *args, **kwargs)
+        if mode == 'wb':
+            handle.close()
+            raise OSError('disk full')
+        return handle
+
+    monkeypatch.setattr(builtins, 'open', fail_after_open)
+    with pytest.raises(OSError, match='disk full'):
+        favorites.save('new', 'select 2')
+
+    assert config_file.read_text(encoding='utf-8') == original
+    assert list(tmp_path.iterdir()) == [config_file]
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX file modes and symlinks')
+def test_save_keeps_user_config_symlink_and_mode(tmp_path: Path) -> None:
+    target = tmp_path / 'dotfiles-myclirc'
+    target.write_text('# User config.\n', encoding='utf-8')
+    target.chmod(0o600)
+    config_file = tmp_path / 'myclirc'
+    config_file.symlink_to(target)
+
+    FavoriteQueries(DummyConfig(), str(config_file)).save('report', 'select 2')
+
+    assert config_file.is_symlink()
+    assert target.read_text(encoding='utf-8') == "# User config.\n[favorite_queries]\nreport = '''select 2'''\n"
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
 def test_list_returns_names_unchanged() -> None:

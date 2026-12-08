@@ -5,6 +5,7 @@ Bug Fixes
 --------
 * Reject favorite query names containing a semicolon in `/fs`.
 * Fix a startup crash when `~/.myclirc` sets an output format such as `sql-insert`.
+* Keep `~/.myclirc` intact when saving a favorite query or DSN alias fails partway through.
 
 
 Documentation

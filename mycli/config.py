@@ -6,9 +6,11 @@ from io import BytesIO, TextIOWrapper
 import logging
 import os
 from os.path import exists
+import shutil
 import struct
 import sys
-from typing import IO, BinaryIO, Literal
+import tempfile
+from typing import IO, Any, BinaryIO, Literal
 
 from configobj import ConfigObj, ConfigObjError
 from Cryptodome.Cipher import AES
@@ -113,6 +115,21 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
         if '\n' in value:
             return self._get_triple_quote(value) % value
         return value
+
+    def write(self, outfile: IO[bytes] | None = None, section: Any = None) -> Any:
+        if outfile is not None or section is not None or self.filename is None:
+            return super().write(outfile, section)
+
+        # Write to a temporary file first, so a failed write does not truncate the existing file.
+        path = os.path.realpath(self.filename)
+        with tempfile.TemporaryDirectory(dir=os.path.dirname(path)) as temp_directory:
+            temp_path = os.path.join(temp_directory, os.path.basename(path))
+            with open(temp_path, 'wb') as f:
+                super().write(f)
+            if exists(path):
+                shutil.copymode(path, temp_path)
+            os.replace(temp_path, path)
+        return None
 
 
 def log(logger: logging.Logger, level: int, message: str) -> None:
