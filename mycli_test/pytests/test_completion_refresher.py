@@ -48,6 +48,7 @@ def make_sql_execute() -> SimpleNamespace:
         character_set='utf8mb4',
         local_infile=False,
         ssl={'ca': 'ca.pem'},
+        init_command='SET NAMES utf8mb4',
     )
 
 
@@ -507,6 +508,7 @@ def test_bg_refresh_restarts_wraps_callbacks_and_closes(monkeypatch, refresher) 
             'utf8mb4',
             False,
             {'ca': 'ca.pem'},
+            'SET NAMES utf8mb4',
         )
     ]
     assert len(executors) == 1

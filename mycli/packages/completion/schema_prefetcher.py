@@ -256,6 +256,7 @@ class SchemaPrefetcher:
             sql_execute.character_set,
             sql_execute.local_infile,
             sql_execute.ssl,
+            sql_execute.init_command,
         )
 
     def _invalidate_app(self) -> None:

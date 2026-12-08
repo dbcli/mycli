@@ -618,7 +618,8 @@ matching-bracket.other = '#000000 bg:#aacccc'
 # Place ambiguous positional arguments after "--":
 # /f find_user -- --unusual-name--
 
-# Initial commands to execute when connecting to any database.
+# Initial commands to execute when connecting to any database,
+# including background connections.
 [init-commands]
 # read_only = "SET SESSION TRANSACTION READ ONLY"
 
