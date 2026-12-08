@@ -53,6 +53,7 @@ class FakeDataFrame:
         return len(self.rows)
 
     def write_parquet(self, path: str, *, metadata: dict[str, str]) -> None:
+        Path(path).touch()
         self.parquet_paths.append(path)
         self.written_paths.append(path)
         self.written_dataframes.append(self)
@@ -1097,7 +1098,8 @@ def test_run_polars_transform_renders_series(
     assert result == SQLResult(header=header, rows=rows)
 
 
-def test_run_polars_transform_writes_raw_dataframe_to_parquet() -> None:
+def test_run_polars_transform_writes_raw_dataframe_to_parquet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
     transform = make_transform('df')
     FakeDataFrame.written_paths = []
     FakeDataFrame.written_dataframes = []
@@ -1111,7 +1113,8 @@ def test_run_polars_transform_writes_raw_dataframe_to_parquet() -> None:
     )
 
     assert result == SQLResult(status='Wrote 2 rows to orders.parquet.')
-    assert FakeDataFrame.written_paths == ['orders.parquet']
+    assert [Path(path).name for path in FakeDataFrame.written_paths] == ['orders.parquet']
+    assert list(tmp_path.iterdir()) == [tmp_path / 'orders.parquet']
     assert FakeDataFrame.written_metadata == [{polars_transform.PARQUET_QUERY_METADATA_KEY: 'SELECT * FROM orders .> orders.parquet'}]
 
 
@@ -1150,7 +1153,10 @@ def test_run_polars_transform_writes_series_to_parquet(
     expression: str,
     column_name: str,
     rows: list[tuple[Any, ...]],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.chdir(tmp_path)
     FakeDataFrame.written_paths = []
     FakeDataFrame.written_dataframes = []
     FakeDataFrame.written_metadata = []
@@ -1163,7 +1169,8 @@ def test_run_polars_transform_writes_series_to_parquet(
     )
 
     assert result == SQLResult(status=f'Wrote {len(rows)} rows to series.parquet.')
-    assert FakeDataFrame.written_paths == ['series.parquet']
+    assert [Path(path).name for path in FakeDataFrame.written_paths] == ['series.parquet']
+    assert list(tmp_path.iterdir()) == [tmp_path / 'series.parquet']
     assert FakeDataFrame.written_dataframes[-1].columns == [column_name]
     assert FakeDataFrame.written_dataframes[-1].rows == rows
     assert FakeDataFrame.written_metadata == [
@@ -1200,6 +1207,26 @@ def test_run_polars_transform_reports_parquet_write_error() -> None:
             iter([SQLResult(header=['id'], rows=[(1,)])]),
             'orders.parquet',
         )
+
+
+def test_run_polars_transform_parquet_write_error_keeps_existing_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_partway(self: FakeDataFrame, path: str, *, metadata: dict[str, str]) -> None:
+        Path(path).write_bytes(b'PAR1')
+        raise OSError('disk full')
+
+    monkeypatch.setattr(FakeDataFrame, 'write_parquet', fail_partway)
+    path = tmp_path / 'orders.parquet'
+    path.write_bytes(b'previous export')
+
+    with pytest.raises(PolarsTransformError, match='disk full'):
+        run_polars_transform(
+            make_transform('df'),
+            iter([SQLResult(header=['id'], rows=[(1,)])]),
+            str(path),
+        )
+
+    assert path.read_bytes() == b'previous export'
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_run_polars_transform_reports_disabled_altair_plot_output() -> None:

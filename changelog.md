@@ -5,6 +5,7 @@ Bug Fixes
 --------
 * Reject favorite query names containing a semicolon in `/fs`.
 * Fix a startup crash when `~/.myclirc` sets an output format such as `sql-insert`.
+* Keep an existing Parquet file intact when a `.>` save fails partway through.
 
 
 Documentation
