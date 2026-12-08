@@ -6,6 +6,8 @@ import datetime
 import decimal
 import fractions
 from io import BytesIO
+import os
+import tempfile
 from types import CodeType
 from typing import TYPE_CHECKING, Any, Iterable, Sequence
 
@@ -536,4 +538,9 @@ def run_polars_transform(
 
 
 def _write_parquet(dataframe: Any, parquet_path: str, original_query: str) -> None:
-    dataframe.write_parquet(parquet_path, metadata={PARQUET_QUERY_METADATA_KEY: original_query})
+    # Write to a temporary file first, so a failed write does not truncate an existing file.
+    parquet_path = os.path.realpath(os.path.expanduser(parquet_path))
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(parquet_path)) as temp_directory:
+        temp_path = os.path.join(temp_directory, os.path.basename(parquet_path))
+        dataframe.write_parquet(temp_path, metadata={PARQUET_QUERY_METADATA_KEY: original_query})
+        os.replace(temp_path, parquet_path)
