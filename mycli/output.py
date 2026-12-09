@@ -8,11 +8,11 @@ import itertools
 import os
 import shlex
 import shutil
-from typing import Generator, Literal, Protocol
+from typing import Any, Generator, Iterable, Literal, Protocol, Sequence
 
 from cli_helpers.tabular_output import TabularOutputFormatter, preprocessors
 from cli_helpers.tabular_output.output_formatter import MISSING_VALUE as DEFAULT_MISSING_VALUE
-from cli_helpers.utils import strip_ansi
+from cli_helpers.utils import strip_ansi, to_hex_if_bin
 import click
 from configobj import ConfigObj
 import prompt_toolkit
@@ -37,6 +37,14 @@ from mycli.packages.execution.background_runner import rendering_output, runner_
 from mycli.packages.execution.sql_execute import FIELD_TYPES
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.tabular_output import sql_format
+
+
+def _bytes_to_hex_preprocessor(
+    data: Iterable[Sequence[Any]],
+    headers: Sequence[Any],
+    **_: Any,
+) -> tuple[Iterable[list[Any]], list[Any]]:
+    return ([to_hex_if_bin(value) for value in row] for row in data), [to_hex_if_bin(header) for header in headers]
 
 
 class MyCliState(Protocol):
@@ -280,8 +288,11 @@ class OutputMixin(MyCliState):
         if null_string is not None and default_kwargs.get('missing_value') == DEFAULT_MISSING_VALUE:
             output_kwargs['missing_value'] = null_string
 
-        if use_formatter.format_name not in sql_format.supported_formats and binary_display != 'utf8':
-            output_kwargs["preprocessors"] = (preprocessors.convert_to_undecoded_string,)
+        if binary_display != 'utf8':
+            if use_formatter.format_name in ('jsonl', 'jsonl_escaped'):
+                output_kwargs['preprocessors'] = (_bytes_to_hex_preprocessor,)
+            elif use_formatter.format_name not in sql_format.supported_formats:
+                output_kwargs["preprocessors"] = (preprocessors.convert_to_undecoded_string,)
 
         if result.preamble:
             output = itertools.chain(output, [result.preamble])

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import itertools
+import json
 import shutil
 import sys
 from threading import Event
@@ -606,6 +607,42 @@ def test_output_displays_final_streaming_count(streaming_output_cli: Any, monkey
     OutputMixin.output(cli, OutputMixin.format_sqlresult(cli, result), result)
 
     assert printed == ['2 rows in set']
+
+
+@pytest.mark.parametrize('format_name', ['jsonl', 'jsonl_escaped'])
+@pytest.mark.parametrize('redirected', [False, True])
+@pytest.mark.parametrize(('binary_display', 'expected'), [(None, '0x616263'), ('hex', '0x616263'), ('utf8', 'abc')])
+def test_format_sqlresult_jsonl_respects_binary_display(
+    format_name: str, redirected: bool, binary_display: str | None, expected: str
+) -> None:
+    cli = make_bare_mycli()
+    formatter = TabularOutputFormatter(format_name=format_name)
+    if redirected:
+        cli.redirect_formatter = formatter
+    else:
+        cli.main_formatter = formatter
+    result = SQLResult(header=['binary'], rows=iter([(b'abc',), (b'\xff\x00',)]))
+
+    output = list(OutputMixin.format_sqlresult(cli, result, is_redirected=redirected, binary_display=binary_display))
+
+    assert [json.loads(line) for line in output] == [{'binary': expected}, {'binary': '0xff00'}]
+
+
+@pytest.mark.parametrize('format_name', ['jsonl', 'jsonl_escaped'])
+def test_format_sqlresult_jsonl_hex_preserves_nonbinary_types(format_name: str) -> None:
+    cli = make_bare_mycli()
+    cli.main_formatter = TabularOutputFormatter(format_name=format_name)
+    result = SQLResult(header=['integer', 'float', 'boolean', 'null', 'text'], rows=[(42, 1.25, True, None, 'caf\u00e9')])
+
+    output = list(OutputMixin.format_sqlresult(cli, result, binary_display='hex'))
+
+    assert output == [
+        json.dumps(
+            {'integer': 42, 'float': 1.25, 'boolean': True, 'null': None, 'text': 'caf\u00e9'},
+            ensure_ascii=format_name == 'jsonl_escaped',
+            separators=(',', ':'),
+        )
+    ]
 
 
 def test_format_sqlresult_uses_redirect_formatter_and_appends_preamble_postamble() -> None:
