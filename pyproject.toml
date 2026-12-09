@@ -86,7 +86,7 @@ dev = [
     "virtualenv ~= 21.14.9",                # force transitive dependency for uv audit
     "filelock ~= 4.2.1",                    # force transitive dependency for uv audit
     "pdbpp ~= 0.12.1",
-    "ruff ~= 0.17.3",                       # keep in sync with the tool.tox.env.style stanza below
+    "ruff ~= 0.17.6",                       # keep in sync with the tool.tox.env.style stanza below
 ]
 
 [project.scripts]
@@ -166,7 +166,7 @@ allowlist_externals = ['rm', 'uv']
 
 [tool.tox.env.style]
 skip_install = true
-deps = ['ruff~=0.17.3']  # keep in sync with dev dependency group above
+deps = ['ruff~=0.17.6']  # keep in sync with dev dependency group above
 commands = [['ruff', 'check'],
             ['ruff', 'format', '--diff']]
 
