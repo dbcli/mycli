@@ -1983,6 +1983,24 @@ def test_2_statements_2nd_current():
     ])
 
 
+def test_2_statements_2nd_current_with_partial_word():
+    suggestions = suggest_type("select * from a; select * from b where x", "select * from a; select * from b where x")
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {"type": "alias", "aliases": ["b"]},
+        {"type": "column", "tables": [(None, "b", None)]},
+        {"type": "function", "schema": []},
+        {"type": "introducer"},
+    ])
+
+    suggestions = suggest_type("select * from a; select * from b y where y.x", "select * from a; select * from b y where y.x")
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {"type": "column", "tables": [(None, "b", "y")]},
+        {"type": "table", "schema": "y"},
+        {"type": "view", "schema": "y"},
+        {"type": "function", "schema": "y"},
+    ])
+
+
 def test_2_statements_1st_current():
     suggestions = suggest_type("select * from ; select * from b", "select * from ")
     assert sorted_dicts(suggestions) == sorted_dicts([
