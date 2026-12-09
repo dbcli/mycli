@@ -8,6 +8,7 @@ Bug Fixes
 * Fix a startup crash when `~/.myclirc` sets an output format such as `sql-insert`.
 * Keep an existing Parquet file intact when a `.>` save fails partway through.
 * Keep `~/.myclirc` intact when saving a favorite query or DSN alias fails partway through.
+* Don't stringify numeric values in JSONL output formats.
 
 
 Documentation
