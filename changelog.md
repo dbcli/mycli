@@ -18,6 +18,7 @@ Documentation
 Internal
 --------
 * Update `cli_helpers` dependency to v2.15.7.
+* Update `rapidfuzz` dependency to v3.14.7.
 
 
 v2.33.0 (2026/12/05)
