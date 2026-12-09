@@ -810,13 +810,15 @@ def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]
         # cumulatively summing statement lengths to find the one that bounds the
         # current position
         current_pos = len(text_before_cursor)
+        # A partially typed word is not parsed, so the statements can end before the cursor.
+        parsed_end = sum(len(str(statement)) for statement in parsed)
         stmt_start, stmt_end = 0, 0
 
         for statement in parsed:
             stmt_len = len(str(statement))
             stmt_start, stmt_end = stmt_end, stmt_end + stmt_len
 
-            if stmt_end >= current_pos:
+            if stmt_end >= parsed_end:
                 text_before_cursor = full_text[stmt_start:current_pos]
                 full_text = full_text[stmt_start:]
                 break

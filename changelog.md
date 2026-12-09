@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Bug Fixes
+--------
+* Scope completions to the current statement when a word is partially typed after a semicolon.
+
+
 v2.33.1 (2026/12/09)
 ==============
 
