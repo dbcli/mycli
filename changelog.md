@@ -15,6 +15,11 @@ Documentation
 * Use a current OpenAI model in the `/llm models default` example.
 
 
+Internal
+--------
+* Update `cli_helpers` dependency to v2.15.7.
+
+
 v2.33.0 (2026/12/05)
 ==============
 
