@@ -21,6 +21,7 @@ Internal
 * Update `cli_helpers` dependency to v2.15.7.
 * Update `rapidfuzz` dependency to v3.14.7.
 * Update `ruff` dev dependency to v0.17.6.
+* Improve test coverage for `packages/dataframes/transform.py`.
 
 
 v2.33.0 (2026/12/05)

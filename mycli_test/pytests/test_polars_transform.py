@@ -385,6 +385,22 @@ def test_parse_polars_transform_reports_tokenizer_error(monkeypatch: pytest.Monk
         parse_polars_transform('SELECT 1 .| df')
 
 
+@pytest.mark.parametrize('suffix', ['$| cat', '$> output.csv', '$>> output.csv'])
+def test_parse_polars_transform_reports_shell_tokenizer_error(monkeypatch: pytest.MonkeyPatch, suffix: str) -> None:
+    error = polars_transform.sqlglot.errors.TokenError('invalid shell suffix')
+
+    def fail_tokenize_shell_suffix(text: str) -> list[Any]:
+        assert text == suffix
+        raise error
+
+    monkeypatch.setattr(polars_transform, 'tokenize_shell_suffix', fail_tokenize_shell_suffix)
+
+    with pytest.raises(PolarsTransformError, match='Unable to parse shell redirection: invalid shell suffix') as exc_info:
+        parse_polars_transform(f'SELECT 1 .| df {suffix}')
+
+    assert exc_info.value.__cause__ is error
+
+
 def test_parse_polars_transform_reports_sql_parser_error(monkeypatch: pytest.MonkeyPatch) -> None:
     def fail_parse(sql: str, *, read: str) -> list[Any]:
         raise polars_transform.sqlglot.errors.ParseError('bad SQL')
