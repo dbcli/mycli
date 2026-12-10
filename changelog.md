@@ -3,7 +3,6 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
-* Complete native Windows paths and mixed separators in `/source` filenames.
 * Scope completions to the current statement when a word is partially typed after a semicolon.
 * Accept a bare filename, such as `mycli.log`, for the history and log files.
 * Suggest columns after `GROUP BY`, as after `ORDER BY`.
@@ -13,6 +12,7 @@ Bug Fixes
 * Suggest the target table's columns after `ON DUPLICATE KEY UPDATE`.
 * Suggest columns after `PARTITION BY` in a window specification, as after `ORDER BY`.
 * Match NULL key values with `IS NULL` in the `WHERE` clause of `sql-update` output.
+* Complete native Windows paths and mixed separators in `/source` filenames.
 
 
 v2.33.1 (2026/12/09)
