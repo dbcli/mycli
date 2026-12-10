@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Scope completions to the current statement when a word is partially typed after a semicolon.
+* Accept a bare filename, such as `mycli.log`, for the history and log files.
 
 
 v2.33.1 (2026/12/09)
