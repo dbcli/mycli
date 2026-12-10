@@ -27,6 +27,26 @@ cleanup_regex: dict[str, re.Pattern] = {
 }
 
 
+_JOIN_KEYWORDS: frozenset[str] = frozenset({
+    'JOIN',
+    'INNER JOIN',
+    'LEFT JOIN',
+    'LEFT OUTER JOIN',
+    'RIGHT JOIN',
+    'RIGHT OUTER JOIN',
+    'FULL JOIN',
+    'FULL OUTER JOIN',
+    'CROSS JOIN',
+    'STRAIGHT_JOIN',
+    'NATURAL JOIN',
+    'NATURAL INNER JOIN',
+    'NATURAL LEFT JOIN',
+    'NATURAL LEFT OUTER JOIN',
+    'NATURAL RIGHT JOIN',
+    'NATURAL RIGHT OUTER JOIN',
+})
+
+
 def last_word(
     text: str,
     include: Literal[
@@ -131,6 +151,7 @@ def get_last_select(parsed: TokenList) -> TokenList:
 def extract_from_part(parsed: TokenList, stop_at_punctuation: bool = True) -> Generator[Any, None, None]:
     tbl_prefix_seen = False
     for item in parsed.tokens:
+        is_join = item.ttype is Keyword and ' '.join(item.value.upper().split()) in _JOIN_KEYWORDS
         if tbl_prefix_seen:
             if is_subselect(item):
                 yield from extract_from_part(item, stop_at_punctuation)
@@ -151,17 +172,12 @@ def extract_from_part(parsed: TokenList, stop_at_punctuation: bool = True) -> Ge
             # Also 'SELECT * FROM abc JOIN def' will trigger this elif
             # condition. So we need to ignore the keyword JOIN and its variants
             # INNER JOIN, FULL OUTER JOIN, etc.
-            elif item.ttype is Keyword and (not item.value.upper() == "FROM") and (not item.value.upper().endswith("JOIN")):
+            elif item.ttype is Keyword and item.value.upper() != "FROM" and not is_join:
                 return None
             else:
                 yield item
-        elif (item.ttype is Keyword or item.ttype is Keyword.DML) and item.value.upper() in (
-            "COPY",
-            "FROM",
-            "INTO",
-            "UPDATE",
-            "TABLE",
-            "JOIN",
+        elif is_join or (
+            (item.ttype is Keyword or item.ttype is Keyword.DML) and item.value.upper() in ("COPY", "FROM", "INTO", "UPDATE", "TABLE")
         ):
             tbl_prefix_seen = True
         # 'SELECT a, FROM abc' will detect FROM as part of the column list.

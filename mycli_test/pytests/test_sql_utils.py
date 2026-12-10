@@ -2,11 +2,15 @@
 
 from types import SimpleNamespace
 
+from prompt_toolkit.completion import CompleteEvent
+from prompt_toolkit.document import Document
 import pytest
 import sqlparse
 from sqlparse.sql import Identifier, IdentifierList, Token, TokenList
 from sqlparse.tokens import DML, Keyword, Punctuation
 
+from mycli.packages.completion.completion_engine import suggest_type
+from mycli.packages.completion.sql_completer import SQLCompleter
 from mycli.packages.utils import sql_utils, sqlparse_utils
 from mycli.packages.utils.sql_utils import (
     extract_columns_from_select,
@@ -143,6 +147,76 @@ def test_join_table_schema_qualified():
 def test_join_as_table():
     tables = extract_tables('SELECT * FROM my_table AS m WHERE m.a > 5')
     assert tables == [(None, 'my_table', 'm')]
+
+
+JOIN_VARIANTS: list[tuple[str, bool]] = [
+    ('JOIN', True),
+    ('LEFT JOIN', True),
+    ('RIGHT JOIN', True),
+    ('INNER JOIN', True),
+    ('LEFT OUTER JOIN', True),
+    ('RIGHT OUTER JOIN', True),
+    ('CROSS JOIN', True),
+    ('STRAIGHT_JOIN', True),
+    ('NATURAL JOIN', False),
+    ('NATURAL INNER JOIN', False),
+    ('NATURAL LEFT JOIN', False),
+    ('NATURAL RIGHT JOIN', False),
+    ('NATURAL LEFT OUTER JOIN', False),
+    ('NATURAL RIGHT OUTER JOIN', False),
+    ('left\njoin', True),
+    ('RIGHT\tOUTER JOIN', True),
+    ('INNER   JOIN', True),
+]
+
+
+def _query_with_second_join(join: str, has_condition: bool, suffix: str) -> str:
+    condition = ' ON b.id = c.id' if has_condition else ''
+    return f'SELECT * FROM alpha a JOIN beta b ON a.id = b.id {join} gamma c{condition} WHERE {suffix}'
+
+
+@pytest.mark.parametrize(('join', 'has_condition'), JOIN_VARIANTS)
+def test_extract_tables_after_join_condition(join: str, has_condition: bool) -> None:
+    query = _query_with_second_join(join, has_condition, 'c.gamma_key = 1')
+    assert extract_tables(query) == [(None, 'alpha', 'a'), (None, 'beta', 'b'), (None, 'gamma', 'c')]
+
+
+@pytest.mark.parametrize(('join', 'has_condition'), JOIN_VARIANTS)
+def test_column_suggestions_after_join_condition(join: str, has_condition: bool) -> None:
+    query = _query_with_second_join(join, has_condition, 'c.')
+    columns = [suggestion for suggestion in suggest_type(query, query) if suggestion['type'] == 'column']
+    assert columns == [{'type': 'column', 'tables': [(None, 'gamma', 'c')]}]
+
+
+@pytest.mark.parametrize(('join', 'has_condition'), JOIN_VARIANTS)
+def test_column_completions_after_join_condition(join: str, has_condition: bool) -> None:
+    query = _query_with_second_join(join, has_condition, 'c.')
+    completer = SQLCompleter()
+    completer.set_dbname('test_schema')
+    completer.extend_schemata('test_schema')
+    completer.extend_relations([('alpha',), ('beta',), ('gamma',)], kind='tables')
+    completer.extend_columns([('alpha', 'alpha_key'), ('beta', 'beta_key'), ('gamma', 'gamma_key')], kind='tables')
+    completions = completer.get_completions(Document(query), CompleteEvent(completion_requested=True))
+    assert {completion.text for completion in completions} == {'*', 'gamma_key'}
+
+
+@pytest.mark.parametrize(
+    ('query', 'expected'),
+    [
+        (
+            'SELECT * FROM alpha a JOIN beta b ON a.id = b.id ORDER BY a.id',
+            [(None, 'alpha', 'a'), (None, 'beta', 'b')],
+        ),
+        ("SELECT 'LEFT JOIN gamma' FROM alpha a WHERE a.name = 'STRAIGHT_JOIN'", [(None, 'alpha', 'a')]),
+        ('SELECT * FROM alpha a WHERE a.id IN (SELECT id FROM beta)', [(None, 'alpha', 'a')]),
+        (
+            'SELECT * FROM alpha a JOIN beta b ON a.id = b.id UNION SELECT * FROM gamma c',
+            [(None, 'alpha', 'a'), (None, 'beta', 'b'), (None, 'gamma', 'c')],
+        ),
+    ],
+)
+def test_extract_tables_preserves_keyword_and_subquery_scope(query: str, expected: list[tuple[str | None, str, str | None]]) -> None:
+    assert extract_tables(query) == expected
 
 
 def test_extract_tables_from_complete_statements():

@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Scope completions to the current statement when a word is partially typed after a semicolon.
+* Keep column completions scoped to table aliases after chained JOIN variants.
 
 
 v2.33.1 (2026/12/09)
