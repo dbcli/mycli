@@ -1702,6 +1702,19 @@ def test_insert_into_lparen_comma_suggests_cols():
     assert suggestions == [{"type": "column", "tables": [(None, "abc", None)]}]
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "INSERT INTO abc VALUES (1) ON DUPLICATE KEY UPDATE ",
+        "INSERT INTO abc VALUES (1) ON DUPLICATE KEY UPDATE id = 1, ",
+        "INSERT INTO abc SET id = 1 ON DUPLICATE KEY UPDATE ",
+    ],
+)
+def test_on_duplicate_key_update_suggests_cols(text):
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{"type": "column", "tables": [(None, "abc", None)]}]
+
+
 def test_partially_typed_col_name_suggests_col_names():
     suggestions = suggest_type("SELECT * FROM tabl WHERE col_n", "SELECT * FROM tabl WHERE col_n")
     assert sorted_dicts(suggestions) == sorted_dicts([

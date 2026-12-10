@@ -9,6 +9,7 @@ Bug Fixes
 * Keep column completions scoped to table aliases after chained JOIN variants.
 * Suggest columns after `ASC,` or `DESC,` in an `ORDER BY` list.
 * Fix invalid SQL export of empty binary values and of empty results with `sql-insert`.
+* Suggest the target table's columns after `ON DUPLICATE KEY UPDATE`.
 
 
 v2.33.1 (2026/12/09)

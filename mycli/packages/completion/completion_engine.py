@@ -23,6 +23,7 @@ _ENUM_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 _QUOTED_ENUM_TOKENS = re.compile(r"""--(?=\s|$)[^\n]*|\#[^\n]*|/\*[\s\S]*?(?:\*/|$)|`(?:``|[^`])*`|['"]""")
+_ON_DUPLICATE_KEY_UPDATE_RE = re.compile(r"\bon\s+duplicate\s+key\s+update\s*$", re.IGNORECASE)
 
 # missing because not binary
 #   BETWEEN
@@ -481,6 +482,15 @@ def _token_is_lparen(ctx: SuggestContext) -> bool:
     return bool(ctx.token_value and ctx.token_value.endswith('('))
 
 
+def _token_is_on_duplicate_key_update(ctx: SuggestContext) -> bool:
+    if not _token_value_is(ctx, 'update'):
+        return False
+    text = ctx.text_before_cursor
+    if ctx.word_before_cursor:
+        text = text[: -len(ctx.word_before_cursor)]
+    return bool(_ON_DUPLICATE_KEY_UPDATE_RE.search(text))
+
+
 def _token_is_relation_keyword(ctx: SuggestContext) -> bool:
     return bool(
         (ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
@@ -606,6 +616,11 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         'select_where_having',
         lambda ctx: _token_value_is(ctx, 'select', 'where', 'having'),
         _emit_select_like,
+    ),
+    SuggestRule(
+        'on_duplicate_key_update',
+        _token_is_on_duplicate_key_update,
+        _emit_column_for_tables,
     ),
     SuggestRule(
         'relation_keyword',
