@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Scope completions to the current statement when a word is partially typed after a semicolon.
+* Suggest columns after `GROUP BY`, as after `ORDER BY`.
 
 
 v2.33.1 (2026/12/09)
