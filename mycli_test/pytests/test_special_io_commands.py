@@ -1907,6 +1907,17 @@ def test_execute_system_command_undecodable_output(monkeypatch) -> None:
     assert result.status is None
 
 
+def test_execute_system_command_keeps_stdout_on_successful_stderr(monkeypatch) -> None:
+    monkeypatch.setattr(io_commands.locale, 'getpreferredencoding', lambda do_setlocale: 'utf-8')
+    process = FakeProcess(stdout=b'result\n', stderr=b'warning\n', returncode=0)
+    monkeypatch.setattr(io_commands.subprocess, 'Popen', lambda command, stdout, stderr: process)
+
+    result = io_commands.execute_system_command('echo x')[0]
+
+    assert result.preamble == 'result\nwarning\n'
+    assert result.status is None
+
+
 def test_execute_system_command_nonraw_paths(monkeypatch) -> None:
     monkeypatch.setattr(io_commands.locale, 'getpreferredencoding', lambda do_setlocale: 'utf-8')
 
