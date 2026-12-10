@@ -166,7 +166,8 @@ def dir_path_exists(path: str) -> bool:
     :return: Whether or not the directory path exists.
 
     """
-    return os.path.exists(os.path.dirname(path))
+    # A bare filename, such as "mycli.log", is in the current directory.
+    return os.path.exists(os.path.dirname(path) or os.curdir)
 
 
 def guess_socket_location() -> str | None:
