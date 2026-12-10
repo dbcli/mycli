@@ -25,8 +25,9 @@ SELECT <tab>
 
 ## Windows limitations
 
-Mycli is only partially tested on Windows, and several features such as
-filename completion after `/source` may not work as expected.
+Mycli is only partially tested on Windows. Filename completion after `/source`
+supports native Windows paths and mixed separators; other Windows-specific
+limitations may remain.
 
 ## double-dash with shell redirections
 

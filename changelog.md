@@ -12,6 +12,7 @@ Bug Fixes
 * Suggest the target table's columns after `ON DUPLICATE KEY UPDATE`.
 * Suggest columns after `PARTITION BY` in a window specification, as after `ORDER BY`.
 * Match NULL key values with `IS NULL` in the `WHERE` clause of `sql-update` output.
+* Complete native Windows paths and mixed separators in `/source` filenames.
 
 
 v2.33.1 (2026/12/09)

@@ -1977,7 +1977,7 @@ class SQLCompleter(Completer):
         :return: iterable
 
         """
-        if '/' in word:
+        if '/' in word or (os.sep != '/' and os.sep in word):
             if 'slash_words' in self.completion_match_order:
                 for path in suggest_path_by_prefix(word, sql_only=sql_only):
                     yield (path, Fuzziness.SLASH_WORDS)

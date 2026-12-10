@@ -134,9 +134,9 @@ def test_suggest_path_by_prefix_preserves_path_anchors(tmp_path: Path, monkeypat
     nested.mkdir(parents=True)
     (nested / 'example.sql').touch()
 
-    absolute_prefix = f'{tmp_path}/dir/sub/exa'
+    absolute_prefix = f'{tmp_path.as_posix()}/dir/sub/exa'
     assert path_utils.suggest_path_by_prefix(absolute_prefix) == [
-        f'{tmp_path}/directory/subdirectory/example.sql',
+        f'{tmp_path.as_posix()}/directory/subdirectory/example.sql',
     ]
 
     home = tmp_path / 'home'
