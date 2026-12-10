@@ -12,6 +12,7 @@ Bug Fixes
 * Suggest the target table's columns after `ON DUPLICATE KEY UPDATE`.
 * Suggest columns after `PARTITION BY` in a window specification, as after `ORDER BY`.
 * Match NULL key values with `IS NULL` in the `WHERE` clause of `sql-update` output.
+* Expand `~` in the filename given to `\e` and `/edit`.
 
 
 v2.33.1 (2026/12/09)
@@ -53,7 +54,6 @@ Bug Fixes
 --------
 * Display `DATE` and `TIME` scalars returned by `.|` transforms.
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
-* Expand `~` in the filename given to `\e` and `/edit`.
 * Allow backslash-escaped apostrophes in REPL queries with Polars transforms.
 * Refresh `/llm` schema and sample data when completions are refreshed, such as after DDL.
 
