@@ -19,7 +19,7 @@ def formatter(monkeypatch: pytest.MonkeyPatch) -> Mock:
 
 @pytest.mark.parametrize(
     ('value', 'expected'),
-    [(b'\x00\xab\xff', '0x00abff'), (b'', '0x'), ("it's", "'it\\'s'"), (None, 'NULL'), (42, '42')],
+    [(b'\x00\xab\xff', '0x00abff'), (b'', "X''"), ("it's", "'it\\'s'"), (None, 'NULL'), (42, '42')],
 )
 def test_escape_sql_value(formatter: Mock, value: object, expected: str) -> None:
     assert sql_format.escape_for_sql_statement(cast(Any, value)) == expected
@@ -45,6 +45,10 @@ def test_insert_uses_first_query_table(formatter: Mock, query: str, table: str) 
         '  (1)',
         ';',
     ]
+
+
+def test_insert_without_rows_emits_nothing(formatter: Mock) -> None:
+    assert list(sql_format.adapter(cast(Any, []), ['id'], table_format='sql-insert')) == []
 
 
 def test_insert_separates_multiple_rows(formatter: Mock) -> None:

@@ -8,6 +8,7 @@ Bug Fixes
 * Suggest columns after `GROUP BY`, as after `ORDER BY`.
 * Keep column completions scoped to table aliases after chained JOIN variants.
 * Suggest columns after `ASC,` or `DESC,` in an `ORDER BY` list.
+* Fix invalid SQL export of empty binary values and of empty results with `sql-insert`.
 * Suggest the target table's columns after `ON DUPLICATE KEY UPDATE`.
 
 
@@ -22,6 +23,7 @@ Bug Fixes
 * Keep an existing Parquet file intact when a `.>` save fails partway through.
 * Keep `~/.myclirc` intact when saving a favorite query or DSN alias fails partway through.
 * Don't stringify numeric values in JSONL output formats.
+* Keep `/system` output when a successful command also writes to stderr.
 
 
 Documentation
