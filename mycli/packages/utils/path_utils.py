@@ -98,6 +98,8 @@ def suggest_path(root_dir: str, *, sql_only: bool = True) -> list[str]:
 
 def suggest_path_by_prefix(root_dir: str, *, sql_only: bool = True) -> list[str]:
     """Complete each slash-separated component of a pathname by prefix."""
+    if os.sep != '/':
+        root_dir = root_dir.replace(os.sep, '/')
     drive, path = os.path.splitdrive(root_dir)
     if drive and path.startswith('/'):
         search_root = f'{drive}{os.sep}'
