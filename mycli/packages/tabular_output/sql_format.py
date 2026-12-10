@@ -22,7 +22,8 @@ formatter: TabularOutputFormatter
 
 def escape_for_sql_statement(value: Union[bytes, str]) -> str:
     if isinstance(value, bytes):
-        return f"0x{value.hex()}"
+        # MySQL rejects "0x" with no digits.
+        return f"0x{value.hex()}" if value else "X''"
     else:
         return formatter.mycli.sql_execute.conn.escape(value)
 
@@ -43,14 +44,17 @@ def adapter(data: list[str], headers: list[str], table_format: Union[str, None] 
         table_name = "`DUAL`"
     if table_format == "sql-insert":
         h = ", ".join(quote_identifier(header) for header in headers)
-        yield f'INSERT INTO {table_name} ({h}) VALUES'
         prefix = "  "
         for d in data:
+            # Emit the header lazily, as INSERT without any rows is not valid SQL.
+            if prefix == "  ":
+                yield f'INSERT INTO {table_name} ({h}) VALUES'
             values = ", ".join(escape_for_sql_statement(v) for i, v in enumerate(d))
             yield f'{prefix}({values})'
             if prefix == "  ":
                 prefix = ", "
-        yield ";"
+        if prefix == ", ":
+            yield ";"
     if table_format and table_format.startswith("sql-update"):
         s = table_format.split("-")
         keys = 1
