@@ -2161,6 +2161,25 @@ def test_group_by():
     assert suggestions == [{"tables": [(None, "foo", None)], "type": "column"}]
 
 
+@pytest.mark.parametrize(
+    ("full_text", "text_before_cursor"),
+    [
+        ("select row_number() over (partition by ) from foo", "select row_number() over (partition by "),
+        ("select row_number() over (partition by a, ) from foo", "select row_number() over (partition by a, "),
+        ("select a from foo window w as (partition by ", "select a from foo window w as (partition by "),
+    ],
+)
+def test_window_partition_by(full_text, text_before_cursor):
+    suggestions = suggest_type(full_text, text_before_cursor)
+    assert suggestions == [{"tables": [(None, "foo", None)], "type": "column"}]
+
+
+def test_table_partition_by_suggests_keywords():
+    text = "create table foo (a int) partition by "
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{"type": "keyword"}]
+
+
 @pytest.mark.parametrize('direction', ['asc', 'desc'])
 def test_order_by_after_sort_direction(direction):
     text = f"select * from foo order by a {direction}, "
