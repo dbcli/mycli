@@ -10,6 +10,7 @@ Bug Fixes
 * Suggest columns after `ASC,` or `DESC,` in an `ORDER BY` list.
 * Fix invalid SQL export of empty binary values and of empty results with `sql-insert`.
 * Suggest the target table's columns after `ON DUPLICATE KEY UPDATE`.
+* Match NULL key values with `IS NULL` in the `WHERE` clause of `sql-update` output.
 
 
 v2.33.1 (2026/12/09)

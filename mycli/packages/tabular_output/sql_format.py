@@ -32,6 +32,13 @@ def quote_identifier(name: str) -> str:
     return "`" + name.replace("`", "``") + "`"
 
 
+def key_condition(name: str, value: Union[bytes, str, None]) -> str:
+    # "= NULL" never matches a row, so a NULL key needs "IS NULL".
+    if value is None:
+        return f'{quote_identifier(name)} IS NULL'
+    return f'{quote_identifier(name)} = {escape_for_sql_statement(value)}'
+
+
 def adapter(data: list[str], headers: list[str], table_format: Union[str, None] = None, **kwargs) -> Generator[str, None, None]:
     tables = extract_tables_from_complete_statements(formatter.query)
     if len(tables) > 0:
@@ -67,7 +74,7 @@ def adapter(data: list[str], headers: list[str], table_format: Union[str, None] 
                 yield f'{prefix}{quote_identifier(headers[i])} = {escape_for_sql_statement(v)}'
                 if prefix == "  ":
                     prefix = ", "
-            where = (f'{quote_identifier(headers[i])} = {escape_for_sql_statement(d[i])}' for i in range(keys))
+            where = (key_condition(headers[i], d[i]) for i in range(keys))
             yield f'WHERE {" AND ".join(where)};'
 
 
