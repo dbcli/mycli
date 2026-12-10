@@ -7,6 +7,7 @@ Bug Fixes
 * Accept a bare filename, such as `mycli.log`, for the history and log files.
 * Suggest columns after `GROUP BY`, as after `ORDER BY`.
 * Keep column completions scoped to table aliases after chained JOIN variants.
+* Suggest columns after `ASC,` or `DESC,` in an `ORDER BY` list.
 
 
 v2.33.1 (2026/12/09)

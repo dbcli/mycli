@@ -338,6 +338,10 @@ def find_prev_keyword(sql: str) -> tuple[Token | None, str]:
     logical_operators = ("AND", "OR", "NOT", "BETWEEN")
 
     for t in reversed(flattened):
+        # ASC and DESC only qualify the expression before them, so look past
+        # them to the clause they belong to, such as ORDER BY.
+        if t.ttype is Keyword.Order:
+            continue
         if t.value == "(" or (t.is_keyword and (t.value.upper() not in logical_operators)):
             # Find the location of token t in the original parsed statement
             # We can't use parsed.token_index(t) because t may be a child token
