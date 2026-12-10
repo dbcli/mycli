@@ -88,6 +88,16 @@ def test_update_uses_composite_key(formatter: Mock) -> None:
     ]
 
 
+def test_update_matches_null_key_with_is_null(formatter: Mock) -> None:
+    rows = [[1, None, 'value']]
+
+    assert list(sql_format.adapter(cast(Any, rows), ['id', 'group', 'name'], table_format='sql-update-2')) == [
+        'UPDATE `records` SET',
+        "  `name` = 'value'",
+        'WHERE `id` = 1 AND `group` IS NULL;',
+    ]
+
+
 def test_insert_escapes_backticks_in_column_names(formatter: Mock) -> None:
     assert list(sql_format.adapter(cast(Any, [[1, 2]]), ['id', 'a`b'], table_format='sql-insert')) == [
         'INSERT INTO `records` (`id`, `a``b`) VALUES',
