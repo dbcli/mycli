@@ -878,7 +878,10 @@ def execute_system_command(arg: str, **_) -> list[SQLResult]:
             except subprocess.TimeoutExpired:
                 process.kill()
                 output, error = process.communicate()
-            response = output if not error else error
+            if process.returncode == 0:
+                response = output + error
+            else:
+                response = error or output
             encoding = locale.getpreferredencoding(False)
             response_str = response.decode(encoding, errors='replace')
             if process.returncode:
