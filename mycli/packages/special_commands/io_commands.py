@@ -280,7 +280,7 @@ def open_external_editor(filename: str | None = None, sql: str | None = None) ->
     the query.
     """
 
-    filename = filename.strip().split(" ", 1)[0] if filename else None
+    filename = os.path.expanduser(filename.strip().split(" ", 1)[0]) if filename else None
     sql = sql or ""
     MARKER = "# Type your query above this line.\n"
 

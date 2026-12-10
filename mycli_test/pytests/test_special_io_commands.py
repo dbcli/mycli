@@ -624,6 +624,20 @@ def test_open_external_editor_filename_paths(monkeypatch, tmp_path: Path) -> Non
     assert message == f'Error reading file: {filename}'
 
 
+def test_open_external_editor_expands_user_in_filename(monkeypatch, tmp_path: Path) -> None:
+    (tmp_path / 'query.sql').write_text('select 1\n', encoding='utf-8')
+    edit_calls: list[str] = []
+
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+    monkeypatch.setattr(io_commands.click, 'edit', lambda filename: edit_calls.append(filename))
+    query, message = io_commands.open_external_editor(filename='~/query.sql')
+
+    assert query == 'select 1'
+    assert message is None
+    assert edit_calls == [os.path.expanduser('~/query.sql')]
+
+
 def test_open_external_editor_filename_does_not_use_locale_encoding(tmp_path: Path) -> None:
     # EncodingWarning is raised for any open() that falls back to the locale encoding.
     filename = tmp_path / 'query.sql'
