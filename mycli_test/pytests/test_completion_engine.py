@@ -2142,6 +2142,12 @@ def test_order_by():
     assert suggestions == [{"tables": [(None, "foo", None)], "type": "column"}]
 
 
+def test_group_by():
+    text = "select * from foo group by "
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{"tables": [(None, "foo", None)], "type": "column"}]
+
+
 def test_quoted_where():
     text = "'where i=';"
     suggestions = suggest_type(text, text)

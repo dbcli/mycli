@@ -5,6 +5,7 @@ Bug Fixes
 --------
 * Scope completions to the current statement when a word is partially typed after a semicolon.
 * Accept a bare filename, such as `mycli.log`, for the history and log files.
+* Suggest columns after `GROUP BY`, as after `ORDER BY`.
 * Keep column completions scoped to table aliases after chained JOIN variants.
 
 

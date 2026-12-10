@@ -560,7 +560,7 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
     ),
     SuggestRule(
         'set_order_by_distinct',
-        lambda ctx: _token_value_is(ctx, 'set', 'order by', 'distinct'),
+        lambda ctx: _token_value_is(ctx, 'set', 'order by', 'group by', 'distinct'),
         _emit_column_for_tables,
     ),
     SuggestRule(
