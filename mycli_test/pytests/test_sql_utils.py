@@ -415,6 +415,7 @@ def test_extract_table_identifiers_uses_name_when_identifier_has_no_real_name():
         ('select * from foo where a = 1 and b = 2', 'where', 'select * from foo where'),
         ('select * from foo where a between 1 and 2', 'where', 'select * from foo where'),
         ('select count(', '(', 'select count('),
+        ('select * from foo order by a desc, ', 'order by', 'select * from foo order by'),
     ],
 )
 def test_find_prev_keyword(sql, expected_keyword, expected_text):
