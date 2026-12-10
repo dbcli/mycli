@@ -2148,6 +2148,13 @@ def test_group_by():
     assert suggestions == [{"tables": [(None, "foo", None)], "type": "column"}]
 
 
+@pytest.mark.parametrize('direction', ['asc', 'desc'])
+def test_order_by_after_sort_direction(direction):
+    text = f"select * from foo order by a {direction}, "
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{"tables": [(None, "foo", None)], "type": "column"}]
+
+
 def test_quoted_where():
     text = "'where i=';"
     suggestions = suggest_type(text, text)
