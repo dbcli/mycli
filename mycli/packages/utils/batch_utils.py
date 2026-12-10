@@ -2,6 +2,7 @@ import re
 from typing import IO, Generator
 
 import sqlglot
+from sqlglot.tokens import TokenType
 import sqlparse
 
 from mycli.packages.utils.sqlparse_utils import use_mysql_hash_comments
@@ -59,7 +60,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             tokens = sqlglot.tokenize(statements, read='mysql')
             if not tokens:
                 continue
-            if tokens[-1].text == ';':
+            if tokens[-1].token_type == TokenType.SEMICOLON:
                 # The advantage of sqlparse for splitting is that it preserves the input.
                 # https://github.com/tobymao/sqlglot/issues/2587#issuecomment-1823109501
                 for statement in sqlparse.split(statements):
