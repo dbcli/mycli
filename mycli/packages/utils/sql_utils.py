@@ -4,6 +4,7 @@ import re
 from typing import Any, Generator, Literal
 
 import sqlglot
+from sqlglot.optimizer.scope import traverse_scope
 import sqlglot.tokens
 import sqlparse
 from sqlparse.sql import Function, Identifier, IdentifierList, Token, TokenList
@@ -311,8 +312,12 @@ def extract_tables_from_complete_statements(sql: str) -> list[tuple[str | None, 
 
     tables = []
     for fine_statement in finely_parsed:
+        cte_references: set[int] = set()
+        for scope in traverse_scope(fine_statement):
+            cte_names = {name.lower() for name in scope.cte_sources}
+            cte_references.update(id(table) for table in scope.tables if not table.db and table.name.lower() in cte_names)
         for identifier in fine_statement.find_all(sqlglot.exp.Table):
-            if identifier.parent_select and identifier.parent_select.sql().startswith('WITH'):
+            if id(identifier) in cte_references:
                 continue
             tables.append((
                 None if identifier.db == '' else identifier.db,
