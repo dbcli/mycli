@@ -8,7 +8,7 @@ import sqlparse
 from mycli.compat import WIN
 from mycli.packages import special_commands
 from mycli.packages.special_commands import main as special_main
-from mycli.packages.special_commands.io_commands import expand_favorite_query
+from mycli.packages.special_commands.io_commands import _strip_matching_quotes, expand_favorite_query
 
 INVALID_SOURCE_FILENAME = 'Source accepts exactly one filename; filenames containing spaces must be quoted.'
 SOURCE_BOOLEAN_OPTIONS = ('--special', '--show', '--page')
@@ -107,12 +107,19 @@ def _favorite_source_command_is_safe(arg: str) -> bool:
     return not any(special_commands.is_special_command(statement.rstrip(';')) for statement in sqlparse.split(query))
 
 
+def _parse_source_throttle(value: str) -> float:
+    try:
+        return float(_strip_matching_quotes(value) if WIN else value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'invalid float value: {value!r}') from None
+
+
 def _create_source_argument_parser() -> _SourceArgumentParser:
     parser = _SourceArgumentParser(prog='/source', add_help=False, allow_abbrev=False)
     parser.add_argument('--special', dest='allow_special', action='store_true')
     parser.add_argument('--show', dest='show_queries', action='store_true')
     parser.add_argument('--page', dest='page_output', action='store_true')
-    parser.add_argument('--throttle', type=float, default=0.0)
+    parser.add_argument('--throttle', type=_parse_source_throttle, default=0.0)
     parser.add_argument('--help', nargs=0, action=_SourceHelpAction)
     parser.add_argument('filename', nargs='?')
     return parser
