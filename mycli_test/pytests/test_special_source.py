@@ -34,7 +34,13 @@ from mycli.packages.special_commands import source
         ('ignored.sql --help', source.SourceArguments(show_help=True)),
     ],
 )
-def test_parse_source_arguments(arg: str, expected: source.SourceArguments) -> None:
+def test_parse_source_arguments(
+    monkeypatch: pytest.MonkeyPatch,
+    arg: str,
+    expected: source.SourceArguments,
+) -> None:
+    monkeypatch.setattr(source, 'WIN', False)
+
     assert source.parse_source_arguments(arg) == expected
 
 
@@ -185,3 +191,68 @@ def test_source_favorite_run_uses_expansion_policy(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(source, '_favorite_source_command_is_safe', lambda favorite_arg: False)
 
     assert source.source_special_command_is_safe('/favorite') is False
+
+
+@pytest.mark.parametrize('windows', [False, True])
+@pytest.mark.parametrize(
+    ('arg', 'expected'),
+    [
+        (
+            '--throttle "0.25" "query file.sql"',
+            source.SourceArguments(filename='query file.sql', throttle=0.25),
+        ),
+        (
+            "--throttle '1e-2' 'query file.sql'",
+            source.SourceArguments(filename='query file.sql', throttle=0.01),
+        ),
+        (
+            "'query file.sql' --throttle \"-0.5\"",
+            source.SourceArguments(filename='query file.sql', throttle=-0.5),
+        ),
+        (
+            '--show --page --special --throttle "0.25" "query file.sql"',
+            source.SourceArguments(
+                filename='query file.sql',
+                allow_special=True,
+                show_queries=True,
+                page_output=True,
+                throttle=0.25,
+            ),
+        ),
+        (
+            '--throttle="0.25" "query file.sql"',
+            source.SourceArguments(filename='query file.sql', throttle=0.25),
+        ),
+    ],
+)
+def test_parse_source_arguments_accepts_quoted_options(
+    monkeypatch: pytest.MonkeyPatch,
+    windows: bool,
+    arg: str,
+    expected: source.SourceArguments,
+) -> None:
+    monkeypatch.setattr(source, 'WIN', windows)
+
+    assert source.parse_source_arguments(arg) == expected
+
+
+@pytest.mark.parametrize('windows', [False, True])
+@pytest.mark.parametrize('arg', ['--throttle "nope" query.sql', "--throttle '' query.sql"])
+def test_parse_source_arguments_rejects_invalid_quoted_throttle(
+    monkeypatch: pytest.MonkeyPatch,
+    windows: bool,
+    arg: str,
+) -> None:
+    monkeypatch.setattr(source, 'WIN', windows)
+
+    with pytest.raises(ValueError, match='float'):
+        source.parse_source_arguments(arg)
+
+
+def test_parse_source_arguments_preserves_quoted_windows_option_like_filenames(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(source, 'WIN', True)
+
+    for filename in ('--show', '--show.sql', '--show report.sql'):
+        assert source.parse_source_arguments(f'"{filename}"') == source.SourceArguments(filename=filename)
