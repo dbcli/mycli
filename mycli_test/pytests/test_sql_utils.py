@@ -491,24 +491,7 @@ def test_extract_tables_from_complete_statements_returns_empty_for_falsey_rough_
     assert extract_tables_from_complete_statements('select * from t') == []
 
 
-def test_extract_tables_from_complete_statements_skips_cte_table_identifiers(monkeypatch):
-    class FakeParentSelect:
-        def sql(self):
-            return 'WITH cte AS (SELECT 1) SELECT * FROM cte'
-
-    class FakeIdentifier:
-        parent_select = FakeParentSelect()
-        db = ''
-        name = 'cte'
-        alias = ''
-
-    class FakeStatement:
-        def find_all(self, _table_type):
-            return [FakeIdentifier()]
-
-    monkeypatch.setattr(sql_utils.sqlparse, 'parse', lambda _sql: ['stmt'])
-    monkeypatch.setattr(sql_utils.sqlglot, 'parse_one', lambda *_args, **_kwargs: FakeStatement())
-
+def test_extract_tables_from_complete_statements_skips_cte_table_identifiers() -> None:
     assert extract_tables_from_complete_statements('with cte as (select 1) select * from cte') == []
 
 
@@ -878,3 +861,60 @@ def test_is_mutating(status_plain, expected):
 )
 def test_is_select(status_plain, expected):
     assert is_select(status_plain) is expected
+
+
+@pytest.mark.parametrize(
+    ('query', 'expected'),
+    [
+        (
+            'WITH limits AS (SELECT 1 AS minimum) SELECT * FROM records',
+            [(None, 'records', None)],
+        ),
+        (
+            'WITH records AS (SELECT 1 AS id) SELECT * FROM app.records',
+            [('app', 'records', None)],
+        ),
+        (
+            'WITH limits AS (SELECT 1 AS minimum) SELECT * FROM records r JOIN limits l ON r.id >= l.minimum',
+            [(None, 'records', 'r')],
+        ),
+        (
+            'WITH filtered AS (SELECT id FROM app.items) SELECT * FROM app.records JOIN filtered ON records.id = filtered.id',
+            [('app', 'records', None), ('app', 'items', None)],
+        ),
+        (
+            'WITH limits AS (SELECT 1 AS id) SELECT * FROM records WHERE id IN (SELECT id FROM limits)',
+            [(None, 'records', None)],
+        ),
+        (
+            'WITH RECURSIVE seq AS (SELECT 1 AS id UNION ALL SELECT id + 1 FROM seq WHERE id < 3) '
+            'SELECT * FROM records JOIN seq ON records.id = seq.id',
+            [(None, 'records', None)],
+        ),
+        (
+            'WITH limits AS (SELECT 1 AS id) SELECT * FROM records WHERE id IN '
+            '(WITH limits AS (SELECT id FROM app.allowed) SELECT id FROM limits)',
+            [(None, 'records', None), ('app', 'allowed', None)],
+        ),
+        (
+            'WITH limits AS (SELECT 1 AS id) SELECT * FROM records AS limits',
+            [(None, 'records', 'limits')],
+        ),
+        (
+            'WITH Limits AS (SELECT 1 AS id) SELECT * FROM records WHERE id IN (SELECT id FROM limits)',
+            [(None, 'records', None)],
+        ),
+    ],
+)
+def test_extract_physical_tables_with_ctes(query: str, expected: list[tuple[str | None, str, str | None]]) -> None:
+    assert extract_tables_from_complete_statements(query) == expected
+
+
+def test_extract_physical_tables_preserves_non_cte_statement_order() -> None:
+    query = 'SELECT * FROM first_table f; INSERT INTO app.second_table (id) VALUES (1); UPDATE third_table SET id = 2'
+
+    assert extract_tables_from_complete_statements(query) == [
+        (None, 'first_table', 'f'),
+        ('app', 'second_table', None),
+        (None, 'third_table', None),
+    ]
