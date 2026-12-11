@@ -128,3 +128,22 @@ def test_registers_all_sql_formats(formatter: Mock) -> None:
     assert replacement.register_new_formatter.call_args_list == [
         call(name, sql_format.adapter, (), {'table_format': name}) for name in ('sql-insert', 'sql-update', 'sql-update-1', 'sql-update-2')
     ]
+
+
+@pytest.mark.parametrize(
+    'query',
+    [
+        'WITH limits AS (SELECT 1 AS minimum) SELECT id, name FROM app.records',
+        'WITH records AS (SELECT 1 AS id) SELECT id, name FROM app.records',
+        'WITH limits AS (SELECT 1 AS minimum) SELECT r.id, r.name FROM app.records r JOIN limits l ON r.id >= l.minimum',
+    ],
+)
+@pytest.mark.parametrize('table_format', ['sql-insert', 'sql-update'])
+def test_sql_export_with_cte_targets_physical_table(formatter: Mock, query: str, table_format: str) -> None:
+    formatter.query = query
+    lines = list(sql_format.adapter(cast(Any, [[1, 'first']]), ['id', 'name'], table_format=table_format))
+
+    if table_format == 'sql-insert':
+        assert lines == ['INSERT INTO `app`.`records` (`id`, `name`) VALUES', "  (1, 'first')", ';']
+    else:
+        assert lines == ['UPDATE `app`.`records` SET', "  `name` = 'first'", 'WHERE `id` = 1;']

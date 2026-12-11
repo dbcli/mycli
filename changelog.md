@@ -15,6 +15,7 @@ Bug Fixes
 * Complete native Windows paths and mixed separators in `/source` filenames.
 * Keep quoted semicolons inside multiline statements in batch input.
 * Expand `~` in the filename given to `\e` and `/edit`.
+* Keep real table names in SQL export when a query uses a `WITH` clause.
 
 
 v2.33.1 (2026/12/09)
