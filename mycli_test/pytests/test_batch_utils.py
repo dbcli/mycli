@@ -156,3 +156,41 @@ def test_statements_from_filehandle_preserves_commands_inside_multiline_string(c
         (query, 0),
         ('select 2;', 1),
     ]
+
+
+@pytest.mark.parametrize('expression', ["';'", '";"', '`;`'])
+def test_statements_from_filehandle_preserves_quoted_semicolon_at_line_end(expression: str) -> None:
+    query = f'select {expression}\nas semicolon_value;'
+
+    assert collect_statements(query + '\nselect 2;\n') == [
+        (query, 0),
+        ('select 2;', 1),
+    ]
+
+
+def test_statements_from_filehandle_preserves_semicolon_in_multiline_function_argument() -> None:
+    query = "select concat(';'\n, 'suffix') as joined;"
+
+    assert collect_statements(query + '\nselect 2;\n') == [
+        (query, 0),
+        ('select 2;', 1),
+    ]
+
+
+def test_statements_from_filehandle_preserves_semicolon_literal_before_another_predicate() -> None:
+    query = "select value from records\nwhere value = ';'\nand active = 1;"
+
+    assert collect_statements(query + '\nselect 2;\n') == [
+        (query, 0),
+        ('select 2;', 1),
+    ]
+
+
+@pytest.mark.parametrize('comment', ['-- wait', '#wait', '/* wait */'])
+def test_statements_from_filehandle_preserves_semicolon_literal_before_comment(comment: str) -> None:
+    query = f"select ';' {comment}\nas semicolon_value;"
+
+    assert collect_statements(query + '\nselect 2;\n') == [
+        (query, 0),
+        ('select 2;', 1),
+    ]
