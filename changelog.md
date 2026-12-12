@@ -1,4 +1,4 @@
-Upcoming (TBD)
+v2.33.2 (2026/12/12)
 ==============
 
 Bug Fixes
@@ -6,7 +6,7 @@ Bug Fixes
 * Scope completions to the current statement when a word is partially typed after a semicolon.
 * Accept a bare filename, such as `mycli.log`, for the history and log files.
 * Suggest columns after `GROUP BY`, as after `ORDER BY`.
-* Keep column completions scoped to table aliases after chained JOIN variants.
+* Keep column completions scoped to table aliases after chained `JOIN` variants.
 * Suggest columns after `ASC,` or `DESC,` in an `ORDER BY` list.
 * Fix invalid SQL export of empty binary values and of empty results with `sql-insert`.
 * Suggest the target table's columns after `ON DUPLICATE KEY UPDATE`.
