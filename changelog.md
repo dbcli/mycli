@@ -3,10 +3,18 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Expand `~` in the CA directory from a DSN `ssl_capath`.
+
+
+v2.33.2 (2026/12/12)
+==============
+
+Bug Fixes
+--------
 * Scope completions to the current statement when a word is partially typed after a semicolon.
 * Accept a bare filename, such as `mycli.log`, for the history and log files.
 * Suggest columns after `GROUP BY`, as after `ORDER BY`.
-* Keep column completions scoped to table aliases after chained JOIN variants.
+* Keep column completions scoped to table aliases after chained `JOIN` variants.
 * Suggest columns after `ASC,` or `DESC,` in an `ORDER BY` list.
 * Fix invalid SQL export of empty binary values and of empty results with `sql-insert`.
 * Suggest the target table's columns after `ON DUPLICATE KEY UPDATE`.
@@ -17,7 +25,12 @@ Bug Fixes
 * Expand `~` in the filename given to `\e` and `/edit`.
 * Keep real table names in SQL export when a query uses a `WITH` clause.
 * Accept quoted `/source --throttle` values on Windows.
-* Expand `~` in the CA directory from a DSN `ssl_capath`.
+
+
+Internal
+--------
+* Update `wcwidth` dependency to v0.9.6.
+* Update `cryptography` dependency to v51.0.1.
 
 
 v2.33.1 (2026/12/09)
