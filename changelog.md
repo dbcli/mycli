@@ -3,6 +3,7 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Restore DSN alias and option completion in Zsh when command is a shell builtin.
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
 
 
