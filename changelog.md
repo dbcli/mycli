@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Bug Fixes
+--------
+* Expand `~` in the CA directory from a DSN `ssl_capath`.
+
+
 v2.33.2 (2026/12/12)
 ==============
 
