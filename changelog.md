@@ -3,7 +3,6 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
-* Honor default_ssl_ca, capath, cert, key, cipher, and verify in myclirc.
 * Scope completions to the current statement when a word is partially typed after a semicolon.
 * Accept a bare filename, such as `mycli.log`, for the history and log files.
 * Suggest columns after `GROUP BY`, as after `ORDER BY`.
@@ -18,6 +17,7 @@ Bug Fixes
 * Expand `~` in the filename given to `\e` and `/edit`.
 * Keep real table names in SQL export when a query uses a `WITH` clause.
 * Accept quoted `/source --throttle` values on Windows.
+* Honor default_ssl_ca, capath, cert, key, cipher, and verify in myclirc.
 
 
 v2.33.1 (2026/12/09)
