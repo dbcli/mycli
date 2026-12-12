@@ -22,6 +22,7 @@ Bug Fixes
 Internal
 --------
 * Update `wcwidth` dependency to v0.9.6.
+* Update `cryptography` dependency to v51.0.1.
 
 
 v2.33.1 (2026/12/09)
