@@ -19,6 +19,11 @@ Bug Fixes
 * Accept quoted `/source --throttle` values on Windows.
 
 
+Internal
+--------
+* Update `wcwidth` dependency to v0.9.6.
+
+
 v2.33.1 (2026/12/09)
 ==============
 
