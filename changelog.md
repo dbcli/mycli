@@ -17,6 +17,7 @@ Bug Fixes
 * Expand `~` in the filename given to `\e` and `/edit`.
 * Keep real table names in SQL export when a query uses a `WITH` clause.
 * Accept quoted `/source --throttle` values on Windows.
+* Honor default_ssl_ca, capath, cert, key, cipher, and verify in myclirc.
 
 
 Internal
