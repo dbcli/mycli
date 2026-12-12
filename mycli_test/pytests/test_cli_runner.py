@@ -1104,7 +1104,7 @@ def test_run_from_cli_args_prefers_cli_ssh_jump_over_dsn_parameter(
 def test_run_from_cli_args_maps_dsn_ssl_parameters(monkeypatch: pytest.MonkeyPatch) -> None:
     cli_args = make_cli_args()
     cli_args.dsn = (
-        'mysql://user:pass@host:3306/db?ssl_mode=on&ssl_ca=~/ca.pem&ssl_capath=/capath'
+        'mysql://user:pass@host:3306/db?ssl_mode=on&ssl_ca=~/ca.pem&ssl_capath=~/capath'
         '&ssl_cert=~/cert.pem&ssl_key=~/key.pem&ssl_cipher=AES256&tls_version=TLSv1.3'
         '&ssl_verify_server_cert=true'
     )
@@ -1118,7 +1118,7 @@ def test_run_from_cli_args_maps_dsn_ssl_parameters(monkeypatch: pytest.MonkeyPat
     assert ssl == {
         'mode': 'on',
         'ca': cli_runner.os.path.expanduser('~/ca.pem'),
-        'capath': '/capath',
+        'capath': cli_runner.os.path.expanduser('~/capath'),
         'cert': cli_runner.os.path.expanduser('~/cert.pem'),
         'key': cli_runner.os.path.expanduser('~/key.pem'),
         'cipher': 'AES256',
