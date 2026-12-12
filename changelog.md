@@ -17,6 +17,7 @@ Bug Fixes
 * Expand `~` in the filename given to `\e` and `/edit`.
 * Keep real table names in SQL export when a query uses a `WITH` clause.
 * Accept quoted `/source --throttle` values on Windows.
+* Expand `~` in the CA directory from a DSN `ssl_capath`.
 
 
 Internal

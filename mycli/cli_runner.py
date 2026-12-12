@@ -398,7 +398,7 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
                 "ca": cli_args.ssl_ca and os.path.expanduser(cli_args.ssl_ca),
                 "cert": cli_args.ssl_cert and os.path.expanduser(cli_args.ssl_cert),
                 "key": cli_args.ssl_key and os.path.expanduser(cli_args.ssl_key),
-                "capath": cli_args.ssl_capath,
+                "capath": cli_args.ssl_capath and os.path.expanduser(cli_args.ssl_capath),
                 "cipher": cli_args.ssl_cipher,
                 "tls_version": cli_args.tls_version,
                 "check_hostname": cli_args.ssl_verify_server_cert,
