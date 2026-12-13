@@ -24,6 +24,6 @@ def is_valid_connection_scheme(text: str) -> tuple[bool, str | None]:
     if "://" not in text:
         return False, None
     scheme = text.split("://")[0].split("+")[0]
-    if scheme in ("mysql", "mysqlx"):
+    if scheme.lower() in ("mysql", "mysqlx"):
         return True, None
     return False, scheme

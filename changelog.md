@@ -3,6 +3,7 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Accept case-insensitive mysql and mysqlx schemes in DSN URIs.
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
 
 
