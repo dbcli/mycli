@@ -3,6 +3,7 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Preserve quoted filenames and literal backslashes in `/source` completions.
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
 
 
