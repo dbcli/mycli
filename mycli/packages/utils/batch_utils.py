@@ -52,12 +52,18 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             statements = ''
             line_counter = 0
             continue
-        if LINE_COMMAND_RE.match(batch_text) and not _has_tokens(statements) and not batch_text.rstrip().endswith(delimiter):
-            yield (batch_text.strip(), batch_counter)
-            batch_counter += 1
-            statements = ''
-            line_counter = 0
-            continue
+        if LINE_COMMAND_RE.match(batch_text) and not _has_tokens(statements):
+            command = batch_text.strip()
+            terminated = command.endswith(delimiter)
+            if not terminated or delimiter != ';':
+                # A source filename can contain SQL comment markers such as '#'.
+                if terminated:
+                    command = command[: -len(delimiter)].rstrip()
+                yield (command, batch_counter)
+                batch_counter += 1
+                statements = ''
+                line_counter = 0
+                continue
         statements += batch_text
         if delimiter != ';':
             statement = statements.rstrip()

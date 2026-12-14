@@ -145,6 +145,11 @@ def test_statements_from_filehandle_ends_statement_at_backslash_g() -> None:
     ]
 
 
+def test_custom_delimiter_after_source_filename() -> None:
+    sql = 'DELIMITER //\n/source dump#1.sql//\nSELECT 2//\n'
+    assert collect_statements(sql) == [('/source dump#1.sql', 0), ('SELECT 2', 1)]
+
+
 def test_statements_from_filehandle_ends_use_at_newline() -> None:
     statements = collect_statements('select 1;\nuse mysql\nselect database();\n')
 
