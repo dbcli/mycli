@@ -23,6 +23,19 @@ def _has_tokens(text: str) -> bool:
         return True
 
 
+def _ends_with_custom_delimiter(statement: str, delimiter: str) -> bool:
+    if not statement.endswith(delimiter):
+        return False
+    # Probe the same position with a semicolon so the tokenizer needn't
+    # recognize arbitrary delimiters. A comment can hide it after an earlier ';'.
+    body = statement[: -len(delimiter)]
+    try:
+        tokens = sqlglot.tokenize(body + ';', read='mysql')
+    except sqlglot.errors.TokenError:
+        return False
+    return bool(tokens) and tokens[-1].token_type == TokenType.SEMICOLON and tokens[-1].start == len(body)
+
+
 def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, None]:
     statements = ''
     line_counter = 0
@@ -50,7 +63,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             statement = statements.rstrip()
             # A custom delimiter is only recognized at the end of a line, so
             # two statements on one line are sent together as one
-            if statement.endswith(delimiter):
+            if _ends_with_custom_delimiter(statement, delimiter):
                 yield (statement[: -len(delimiter)].strip(), batch_counter)
                 batch_counter += 1
                 statements = ''

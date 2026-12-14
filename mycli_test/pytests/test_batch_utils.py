@@ -110,6 +110,23 @@ def test_statements_from_filehandle_handles_delimiter_blocks() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ('delimiter', 'query'),
+    [
+        ('//', "SELECT 'https://\nexample.test'"),
+        (';;', 'SELECT "ab;;\ncd"'),
+        ('$$', 'SELECT 1 AS `a$$\nb`'),
+        ('//', 'SELECT 1 /* //\n*/ + 2'),
+        ('//', 'SELECT 1 -- //\n+ 2'),
+        ('//', 'SELECT 1 # //\n+ 2'),
+        ('//', 'CREATE PROCEDURE p()\nBEGIN\nSELECT 1; -- //\nEND'),
+    ],
+)
+def test_custom_delimiter_inside_quotes_or_comments(delimiter: str, query: str) -> None:
+    sql = f'DELIMITER {delimiter}\n{query}{delimiter}\nDELIMITER ;\nSELECT 2;\n'
+    assert collect_statements(sql) == [(query, 0), ('SELECT 2;', 1)]
+
+
 def test_statements_from_filehandle_keeps_hash_comment_without_a_space_whole() -> None:
     statements = collect_statements('select 1;\n#DROP TABLE t; DROP TABLE u;\nselect 2;\n')
 
