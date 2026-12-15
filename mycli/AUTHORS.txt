@@ -135,6 +135,7 @@ Contributors:
   * Faris Basha
   * Xeltic69
   * cowdedroyal
+  * Thomas Bechtold
 
 
 Created by:

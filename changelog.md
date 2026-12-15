@@ -6,6 +6,11 @@ Bug Fixes
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
 
 
+Internal
+--------
+* Decrypt the login path file with `cryptography` and drop the `pycryptodomex` dependency.
+
+
 v2.33.2 (2026/12/12)
 ==============
 
