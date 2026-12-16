@@ -248,8 +248,39 @@ class ClientConnectionMixin:
             except (TypeError, ValueError):
                 pass
 
-        if 'default_ssl_ca_path' in self.config['connection'] and (not ssl_config or not ssl_config.get('capath')):
-            ssl_config['capath'] = self.config['connection']['default_ssl_ca_path'] or False
+        # Documented [connection] defaults apply when that option was not passed.
+        # An explicit value already in ssl_config wins. Skip this when SSL is
+        # off so a configured CA cannot turn a cleartext connection into SSL.
+        connection = self.config.get('connection', {})
+        if ssl is not None and ssl_config.get('mode') != 'off':
+            for config_key, ssl_key in (
+                ('default_ssl_ca', 'ca'),
+                ('default_ssl_capath', 'capath'),
+                ('default_ssl_cert', 'cert'),
+                ('default_ssl_key', 'key'),
+            ):
+                if ssl_config.get(ssl_key):
+                    continue
+                value = connection.get(config_key)
+                if not isinstance(value, str) or not value.strip():
+                    continue
+                ssl_config[ssl_key] = os.path.expanduser(value)
+            if not ssl_config.get('cipher'):
+                cipher = connection.get('default_ssl_cipher')
+                if isinstance(cipher, str) and cipher.strip():
+                    ssl_config['cipher'] = cipher
+            # --ssl-verify-server-cert is a flag, so False means it was omitted.
+            if not ssl_config.get('check_hostname'):
+                try:
+                    verify_server = str_to_bool(connection.get('default_ssl_verify_server_cert'))
+                except (TypeError, ValueError):
+                    verify_server = False
+                if verify_server:
+                    ssl_config['check_hostname'] = True
+
+        # Legacy key. default_ssl_capath above wins when both are set.
+        if 'default_ssl_ca_path' in connection and not ssl_config.get('capath'):
+            ssl_config['capath'] = connection['default_ssl_ca_path'] or False
 
         # prune lone check_hostname=False
         if not any(v for v in ssl_config.values()):
