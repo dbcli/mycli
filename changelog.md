@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
+* Skip a trailing comment-only statement in batch and `/source` files.
 
 
 Internal

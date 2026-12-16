@@ -64,6 +64,11 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
                 # The advantage of sqlparse for splitting is that it preserves the input.
                 # https://github.com/tobymao/sqlglot/issues/2587#issuecomment-1823109501
                 for statement in sqlparse.split(statements):
+                    # A comment-only chunk, such as the "-- Dump completed on ..." line
+                    # that ends a mysqldump file, is not a statement: the server would
+                    # reject it as an empty query
+                    if not _has_tokens(statement):
+                        continue
                     yield (statement, batch_counter)
                     batch_counter += 1
                 statements = ''
@@ -78,5 +83,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             continue
     if statements:
         for statement in sqlparse.split(statements):
+            if not _has_tokens(statement):
+                continue
             yield (statement, batch_counter)
             batch_counter += 1
