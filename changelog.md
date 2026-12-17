@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
+* Emit no `sql-update` statements when every column is a key, instead of invalid SQL or an error.
 
 
 Internal
