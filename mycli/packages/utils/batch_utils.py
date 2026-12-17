@@ -14,6 +14,7 @@ MAX_MULTILINE_BATCH_STATEMENT = 5000
 DELIMITER_RE = re.compile(r'^\s*delimiter\s+(\S+)\s*$', re.IGNORECASE)
 # Client commands the vendor client ends at the newline, without a delimiter
 LINE_COMMAND_RE = re.compile(r'^\s*(/?use|/?source|[/\\]u|[/\\]\.)\s+\S', re.IGNORECASE)
+EXECUTABLE_COMMENT_RE = re.compile(r'/\*M?!')
 
 
 def _has_tokens(text: str) -> bool:
@@ -21,6 +22,12 @@ def _has_tokens(text: str) -> bool:
         return bool(sqlglot.tokenize(text, read='mysql'))
     except sqlglot.errors.TokenError:
         return True
+
+
+def _is_statement(text: str) -> bool:
+    # sqlglot reads an executable comment such as /*!50003 ... */ or
+    # /*M!100616 ... */ as a plain comment, but the server runs it
+    return _has_tokens(text) or EXECUTABLE_COMMENT_RE.search(text) is not None
 
 
 def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, None]:
@@ -67,7 +74,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
                     # A comment-only chunk, such as the "-- Dump completed on ..." line
                     # that ends a mysqldump file, is not a statement: the server would
                     # reject it as an empty query
-                    if not _has_tokens(statement):
+                    if not _is_statement(statement):
                         continue
                     yield (statement, batch_counter)
                     batch_counter += 1
@@ -83,7 +90,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             continue
     if statements:
         for statement in sqlparse.split(statements):
-            if not _has_tokens(statement):
+            if not _is_statement(statement):
                 continue
             yield (statement, batch_counter)
             batch_counter += 1
