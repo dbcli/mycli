@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
+* Don't page a result that fits the terminal because its styled lines are long.
 
 
 Internal
