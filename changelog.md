@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
+* Don't crash the destructive-statement check on input made only of comments.
 
 
 Internal

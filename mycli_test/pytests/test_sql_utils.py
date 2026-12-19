@@ -248,6 +248,12 @@ def test_query_starts_with_comment():
     assert query_starts_with(query, ('use',)) is True
 
 
+def test_query_starts_with_only_comments():
+    query = '-- first\n\n-- second'
+    assert query_starts_with(query, ('use',)) is False
+    assert is_destructive(['drop'], query) is False
+
+
 def test_queries_start_with():
     sql = '# comment\nshow databases;use foo;'
     assert queries_start_with(sql, ['show', 'select']) is True
