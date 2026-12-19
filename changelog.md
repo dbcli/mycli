@@ -4,12 +4,15 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
+* Restore DSN alias and option completion in Zsh when command is a shell builtin.
+* Keep custom delimiters inside quoted text and comments in batch input.
 * Emit no `sql-update` statements when every column is a key, instead of invalid SQL or an error.
 
 
 Internal
 --------
 * Decrypt the login path file with `cryptography` and drop the `pycryptodomex` dependency.
+* Direct agents to append changelog entries, rather than prepending them.
 
 
 v2.33.2 (2026/12/12)
