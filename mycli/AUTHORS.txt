@@ -135,6 +135,8 @@ Contributors:
   * Faris Basha
   * Xeltic69
   * cowdedroyal
+  * Thomas Bechtold
+  * luxiaoyu070
   * ChinesePrince07
 
 
