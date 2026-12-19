@@ -9,6 +9,7 @@ Bug Fixes
 * Emit no `sql-update` statements when every column is a key, instead of invalid SQL or an error.
 * Count terminal columns when choosing vertical output for wide or combining characters.
 * Don't page needlessly due to style escapes.
+* Don't crash the destructive-statement check on input made only of comments.
 
 
 Internal

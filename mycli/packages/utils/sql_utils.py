@@ -410,7 +410,8 @@ def query_starts_with(query: str, prefixes: list[str]) -> bool:
     """Check if the query starts with any item from *prefixes*."""
     prefixes = [prefix.lower() for prefix in prefixes]
     formatted_sql = strip_comments(query.lower())
-    return bool(formatted_sql) and formatted_sql.split()[0] in prefixes
+    words = formatted_sql.split()
+    return bool(words) and words[0] in prefixes
 
 
 def queries_start_with(queries: str, prefixes: list[str]) -> bool:
