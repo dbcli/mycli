@@ -216,3 +216,24 @@ def test_statements_from_filehandle_preserves_semicolon_literal_before_comment(c
         (query, 0),
         ('select 2;', 1),
     ]
+
+
+@pytest.mark.parametrize('comment', ['-- Dump completed on 2026-01-01 00:00:00', '# done', '/* done */'])
+def test_statements_from_filehandle_skips_trailing_comment(comment: str) -> None:
+    assert collect_statements(f'select 1;\n\n{comment}\n') == [('select 1;', 0)]
+    assert collect_statements(f'select 1;\n{comment}') == [('select 1;', 0)]
+
+
+def test_statements_from_filehandle_skips_trailing_comment_after_custom_delimiter() -> None:
+    assert collect_statements('delimiter $$\nselect 1$$\n-- done\n') == [('select 1', 0)]
+
+
+def test_statements_from_filehandle_keeps_comment_before_statement_and_unterminated_statement() -> None:
+    assert collect_statements('-- note\nselect 1\n') == [('-- note\nselect 1', 0)]
+    assert collect_statements('select 1;\nselect 2 -- end\n') == [('select 1;', 0), ('select 2 -- end', 1)]
+
+
+@pytest.mark.parametrize('comment', ['/*!50003 select 2 */', '/*M!100616 select 2 */'])
+def test_statements_from_filehandle_keeps_unterminated_executable_comment(comment: str) -> None:
+    assert collect_statements(f'select 1;\n{comment}\n') == [('select 1;', 0), (comment, 1)]
+    assert collect_statements(f'{comment}\n') == [(comment, 0)]

@@ -7,6 +7,7 @@ Bug Fixes
 * Restore DSN alias and option completion in Zsh when command is a shell builtin.
 * Keep custom delimiters inside quoted text and comments in batch input.
 * Emit no `sql-update` statements when every column is a key, instead of invalid SQL or an error.
+* Skip a trailing comment-only statement in batch and `/source` files.
 
 
 Internal
