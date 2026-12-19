@@ -5,7 +5,7 @@ import shlex
 from typing import Any, Callable, Literal
 
 import sqlparse
-from sqlparse.sql import Comparison, Having, Identifier, Token, Where
+from sqlparse.sql import Comparison, Identifier, Token, Where
 
 from mycli.constants import MYSQL_ESCAPES
 from mycli.packages.special_commands.dsn_aliases import DSN_SUBCOMMANDS
@@ -455,18 +455,6 @@ def _word_inside_single_or_double_quotes(ctx: SuggestContext) -> bool:
     return bool(ctx.word_before_cursor and _is_single_or_double_quoted(ctx))
 
 
-def _word_inside_or_starts_with_quote(ctx: SuggestContext) -> bool:
-    return _word_starts_with_quote(ctx) or _word_inside_single_or_double_quotes(ctx)
-
-
-def _word_could_be_enum_value(ctx: SuggestContext) -> bool:
-    # the check for the "=" or "having" values seem to be needed in case of failing to see a Having
-    # token, which seems to be a sqlparse bug
-    return _word_inside_or_starts_with_quote(ctx) and (
-        isinstance(ctx.token, (Having, Where)) or (isinstance(ctx.token, Token) and ctx.token.value.lower() in ['=', 'having'])
-    )
-
-
 def _token_is_none(ctx: SuggestContext) -> bool:
     return ctx.token is None
 
@@ -514,11 +502,6 @@ def _token_is_binary_or_comma(ctx: SuggestContext) -> bool:
 
 
 SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
-    SuggestRule(
-        'quoted_enum_value',
-        _word_could_be_enum_value,
-        _emit_quoted_enum_value_or_nothing,
-    ),
     SuggestRule(
         'guard_number_or_dot',
         _word_starts_with_digit_or_dot,
@@ -1160,6 +1143,12 @@ def suggest_based_on_last_token(
     identifier: Identifier,
 ) -> list[dict[str, Any]]:
     ctx = _build_suggest_context(token, text_before_cursor, word_before_cursor, full_text, identifier)
+    # After a space in a quoted value the last token can look like a keyword.
+    # Resolve the clause from the text before the opening quote first.
+    if '=' in text_before_cursor and (_word_starts_with_quote(ctx) or _is_single_or_double_quoted(ctx)):
+        if suggestions := _emit_quoted_enum_value_or_nothing(ctx):
+            return suggestions
+
     for rule in SUGGEST_BASED_ON_LAST_TOKEN_RULES:
         if rule.predicate(ctx):
             return rule.emit(ctx)

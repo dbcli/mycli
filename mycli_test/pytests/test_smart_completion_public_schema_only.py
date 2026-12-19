@@ -377,6 +377,18 @@ def test_quoted_enum_completion_preserves_closing_quote(completer, complete_even
     assert updated == f'SELECT * FROM orders o {clause} `o`.`status` = {quote}pending{quote};'
 
 
+@pytest.mark.parametrize('clause', ['WHERE', 'HAVING'])
+@pytest.mark.parametrize('quote', ["'", '"'])
+@pytest.mark.parametrize('prefix', ['On ', 'On h'])
+def test_quoted_enum_completion_after_space(completer, complete_event, clause: str, quote: str, prefix: str) -> None:
+    completer.extend_enum_values([('orders', 'status', ['On hold', 'pending'])])
+    text = f'SELECT * FROM orders {clause} status = {quote}{prefix}'
+    document = Document(text + quote + ';', cursor_position=len(text))
+
+    result = list(completer.get_completions(document, complete_event))
+    assert result == [Completion(text=quote + 'On hold', start_position=-len(prefix) - 1)]
+
+
 @pytest.mark.parametrize(
     ('prefix', 'value'),
     [('in pro', 'in progress'), ('a.b', 'a.b-c'), ("O''B", "O'Brien"), (r"O\'B", "O'Brien"), (r'a\\b', r'a\bc')],

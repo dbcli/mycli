@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Bug Fixes
+--------
+* Keep completing quoted enum values after a space in WHERE and HAVING clauses.
+
+
 v2.33.3 (2026/12/19)
 ==============
 
