@@ -765,6 +765,21 @@ def test_format_sqlresult_switches_to_vertical_when_first_line_is_too_wide() -> 
     assert list(OutputMixin.format_sqlresult(cli, result, max_width=2)) == ['vertical output']
 
 
+@pytest.mark.parametrize(
+    ('header', 'max_width', 'expanded'),
+    [('名前', 3, True), ('名前', 4, False), ('cafe\u0301', 4, False)],
+)
+def test_auto_vertical_uses_terminal_columns(header: str, max_width: int, expanded: bool) -> None:
+    cli = make_bare_mycli()
+    cli.helpers_style = 'native'
+    cli.main_formatter = TabularOutputFormatter(format_name='plain')
+    result = SQLResult(header=[header], rows=[('A',)])
+
+    output = list(OutputMixin.format_sqlresult(cli, result, max_width=max_width))
+
+    assert output == list(OutputMixin.format_sqlresult(cli, result, is_expanded=expanded))
+
+
 def test_format_sqlresult_splits_string_vertical_output_when_table_is_too_wide() -> None:
     cli = make_bare_mycli()
     cli.main_formatter = DummyFormatter()
