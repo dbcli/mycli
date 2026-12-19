@@ -9,6 +9,7 @@ Bug Fixes
 Internal
 --------
 * Decrypt the login path file with `cryptography` and drop the `pycryptodomex` dependency.
+* Direct agents to append changelog entries, rather than prepending them.
 
 
 v2.33.2 (2026/12/12)
