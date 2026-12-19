@@ -1216,6 +1216,114 @@ def test_connect_adds_default_ssl_ca_path() -> None:
     assert FakeSQLExecute.calls[-1]['ssl'] == {'mode': 'on', 'capath': '/ca/path'}
 
 
+def test_connect_applies_documented_ssl_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv('HOME', '/home/alice')
+    client = DummyClient(
+        config={
+            'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
+            'connection': {
+                'default_ssl_ca': '~/certs/ca.pem',
+                'default_ssl_capath': '~/certs',
+                'default_ssl_ca_path': '/legacy/capath',
+                'default_ssl_cert': '~/certs/client.pem',
+                'default_ssl_key': '~/certs/client.key',
+                'default_ssl_cipher': 'AES128-SHA',
+                'default_ssl_verify_server_cert': 'True',
+            },
+        }
+    )
+
+    # False is what the CLI passes when --ssl-verify-server-cert was omitted.
+    client.connect(host='db', port=3307, ssl={'mode': 'on', 'check_hostname': False})
+
+    assert FakeSQLExecute.calls[-1]['ssl'] == {
+        'mode': 'on',
+        'ca': '/home/alice/certs/ca.pem',
+        'capath': '/home/alice/certs',
+        'cert': '/home/alice/certs/client.pem',
+        'key': '/home/alice/certs/client.key',
+        'cipher': 'AES128-SHA',
+        'check_hostname': True,
+    }
+
+
+def test_connect_prefers_explicit_ssl_over_documented_defaults() -> None:
+    client = DummyClient(
+        config={
+            'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
+            'connection': {
+                'default_ssl_ca': '/default/ca.pem',
+                'default_ssl_capath': '/default/certs',
+                'default_ssl_cert': '/default/client.pem',
+                'default_ssl_key': '/default/client.key',
+                'default_ssl_cipher': 'DEFAULT-CIPHER',
+                'default_ssl_verify_server_cert': 'False',
+            },
+        }
+    )
+
+    client.connect(
+        host='db',
+        port=3307,
+        ssl={
+            'mode': 'on',
+            'ca': '/explicit/ca.pem',
+            'capath': '/explicit/certs',
+            'check_hostname': True,
+        },
+    )
+
+    assert FakeSQLExecute.calls[-1]['ssl'] == {
+        'mode': 'on',
+        'ca': '/explicit/ca.pem',
+        'capath': '/explicit/certs',
+        'cert': '/default/client.pem',
+        'key': '/default/client.key',
+        'cipher': 'DEFAULT-CIPHER',
+        'check_hostname': True,
+    }
+
+
+def test_connect_does_not_apply_ssl_defaults_when_ssl_is_disabled() -> None:
+    client = DummyClient(
+        config={
+            'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
+            'connection': {
+                'default_ssl_ca': '/certs/ca.pem',
+                'default_ssl_cert': '/certs/client.pem',
+                'default_ssl_key': '/certs/client.key',
+                'default_ssl_cipher': 'AES128-SHA',
+                'default_ssl_verify_server_cert': 'True',
+            },
+        }
+    )
+
+    client.connect(host='db', port=3307)
+
+    assert FakeSQLExecute.calls[-1]['ssl'] == {}
+
+
+def test_connect_ignores_blank_ssl_defaults() -> None:
+    client = DummyClient(
+        config={
+            'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
+            'connection': {
+                'default_ssl_ca': '',
+                'default_ssl_capath': '   ',
+                'default_ssl_cert': '',
+                'default_ssl_key': '',
+                'default_ssl_cipher': '',
+                'default_ssl_verify_server_cert': 'False',
+                'default_ssl_ca_path': '/legacy/capath',
+            },
+        }
+    )
+
+    client.connect(host='db', port=3307, ssl={'mode': 'auto', 'check_hostname': False})
+
+    assert FakeSQLExecute.calls[-1]['ssl'] == {'mode': 'auto', 'capath': '/legacy/capath', 'check_hostname': False}
+
+
 def test_connect_exits_when_ssl_retry_also_fails() -> None:
     client = DummyClient()
     FakeSQLExecute.effects = [
