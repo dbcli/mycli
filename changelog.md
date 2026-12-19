@@ -3,13 +3,15 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
-* Count terminal columns when choosing vertical output for wide or combining characters.
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
+* Restore DSN alias and option completion in Zsh when command is a shell builtin.
+* Count terminal columns when choosing vertical output for wide or combining characters.
 
 
 Internal
 --------
 * Decrypt the login path file with `cryptography` and drop the `pycryptodomex` dependency.
+* Direct agents to append changelog entries, rather than prepending them.
 
 
 v2.33.2 (2026/12/12)
