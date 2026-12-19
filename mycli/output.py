@@ -168,7 +168,7 @@ class OutputMixin(MyCliState):
                     buf.append(line)
                 elif fits or output_via_pager:
                     buf.append(line)
-                    if len(line) > size_columns or i > (size_rows - margin):
+                    if len(strip_ansi(line)) > size_columns or i > (size_rows - margin):
                         fits = False
                         if not self.explicit_pager and special_commands.is_pager_enabled():
                             output_via_pager = True

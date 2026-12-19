@@ -333,6 +333,29 @@ def test_output_switches_to_pager_when_content_does_not_fit(monkeypatch: pytest.
     assert paged_lines == ['row\n']
 
 
+def test_output_ignores_style_escapes_when_checking_width(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli = make_bare_mycli()
+    cli.prompt_session = None
+    cli.explicit_pager = False
+    cli.log_output = lambda value: None  # type: ignore[assignment]
+    cli.get_output_margin = lambda status=None: 1  # type: ignore[assignment]
+    printed_lines: list[str] = []
+    header = '| ' + ' | '.join(f'\x1b[38;5;47;01mcol{i}\x1b[39;00m' for i in range(5)) + ' |'
+    assert len(header) > output_module.DEFAULT_WIDTH
+    assert len(output_module.strip_ansi(header)) < output_module.DEFAULT_WIDTH
+    monkeypatch.setattr(output_module.special_commands, 'write_tee', lambda value: None)
+    monkeypatch.setattr(output_module.special_commands, 'write_once', lambda value: None)
+    monkeypatch.setattr(output_module.special_commands, 'write_pipe_once', lambda value: None)
+    monkeypatch.setattr(output_module.special_commands, 'is_redirected', lambda: False)
+    monkeypatch.setattr(output_module.special_commands, 'is_pager_enabled', lambda: True)
+    monkeypatch.setattr(click, 'secho', lambda value, **_kwargs: printed_lines.append(value))
+    monkeypatch.setattr(click, 'echo_via_pager', lambda values: pytest.fail('a result that fits the terminal must not be paged'))
+
+    OutputMixin.output(cli, itertools.chain([header]), SQLResult())
+
+    assert printed_lines == [header]
+
+
 def test_output_redirected_skips_screen_printing(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_bare_mycli()
     cli.prompt_session = None

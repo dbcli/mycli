@@ -8,6 +8,7 @@ Bug Fixes
 * Keep custom delimiters inside quoted text and comments in batch input.
 * Emit no `sql-update` statements when every column is a key, instead of invalid SQL or an error.
 * Count terminal columns when choosing vertical output for wide or combining characters.
+* Don't page needlessly due to style escapes.
 
 
 Internal
