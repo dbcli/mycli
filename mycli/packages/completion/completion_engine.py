@@ -66,6 +66,11 @@ class SuggestContext:
     parsed_cb: Callable[[], sqlparse.sql.Statement]
     tokens_wo_space_cb: Callable[[], list[Token]]
 
+    @functools.cached_property
+    def quoted_enum_suggestions(self) -> list[Suggestion]:
+        # Share the parse between the rule's predicate and emitter.
+        return _emit_quoted_enum_value_or_nothing(self)
+
 
 @dataclass(frozen=True)
 class SuggestRule:
@@ -455,6 +460,16 @@ def _word_inside_single_or_double_quotes(ctx: SuggestContext) -> bool:
     return bool(ctx.word_before_cursor and _is_single_or_double_quoted(ctx))
 
 
+def _word_could_be_enum_value(ctx: SuggestContext) -> bool:
+    # After a space in a quoted value the last token can look like a keyword.
+    # Let later rules handle false positives such as quotes in comments.
+    return (
+        '=' in ctx.text_before_cursor
+        and (_word_starts_with_quote(ctx) or _is_single_or_double_quoted(ctx))
+        and bool(ctx.quoted_enum_suggestions)
+    )
+
+
 def _token_is_none(ctx: SuggestContext) -> bool:
     return ctx.token is None
 
@@ -502,6 +517,11 @@ def _token_is_binary_or_comma(ctx: SuggestContext) -> bool:
 
 
 SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
+    SuggestRule(
+        'quoted_enum_value',
+        _word_could_be_enum_value,
+        lambda ctx: ctx.quoted_enum_suggestions,
+    ),
     SuggestRule(
         'guard_number_or_dot',
         _word_starts_with_digit_or_dot,
@@ -1143,12 +1163,6 @@ def suggest_based_on_last_token(
     identifier: Identifier,
 ) -> list[dict[str, Any]]:
     ctx = _build_suggest_context(token, text_before_cursor, word_before_cursor, full_text, identifier)
-    # After a space in a quoted value the last token can look like a keyword.
-    # Resolve the clause from the text before the opening quote first.
-    if '=' in text_before_cursor and (_word_starts_with_quote(ctx) or _is_single_or_double_quoted(ctx)):
-        if suggestions := _emit_quoted_enum_value_or_nothing(ctx):
-            return suggestions
-
     for rule in SUGGEST_BASED_ON_LAST_TOKEN_RULES:
         if rule.predicate(ctx):
             return rule.emit(ctx)

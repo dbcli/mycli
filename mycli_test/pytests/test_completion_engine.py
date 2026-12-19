@@ -113,6 +113,7 @@ def test_select_suggests_cols_with_qualified_table_scope():
         "SELECT * FROM tabl WHERE (",
         "SELECT * FROM tabl WHERE bar OR ",
         "SELECT * FROM tabl WHERE foo = 1 AND ",
+        "SELECT /* don't filter */ * FROM tabl WHERE foo = 1 AND ",
         "SELECT * FROM tabl WHERE (bar > 10 AND ",
         "SELECT * FROM tabl WHERE (bar AND (baz OR (qux AND (",
         "SELECT * FROM tabl WHERE 10 < ",
