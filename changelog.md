@@ -5,6 +5,7 @@ Bug Fixes
 --------
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
 * Restore DSN alias and option completion in Zsh when command is a shell builtin.
+* Keep custom delimiters inside quoted text and comments in batch input.
 
 
 Internal
