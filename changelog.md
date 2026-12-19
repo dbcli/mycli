@@ -3,6 +3,7 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Count terminal columns when choosing vertical output for wide or combining characters.
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
 
 
