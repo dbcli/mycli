@@ -3,7 +3,7 @@
 _mycli_dsn_aliases() {
     local -a dsn_aliases
 
-    dsn_aliases=("${(@f)$(env MYCLI_LLM_OFF=1 command mycli --list-dsn 2>/dev/null)}")
+    dsn_aliases=("${(@f)$(env MYCLI_LLM_OFF=1 mycli --list-dsn 2>/dev/null)}")
     if (( $#dsn_aliases )); then
         compadd -V unsorted -a dsn_aliases
     fi
@@ -112,7 +112,7 @@ _mycli_completion() {
             ;;
     esac
 
-    response=("${(@f)$(env MYCLI_LLM_OFF=1 COMP_WORDS="${words[*]}" COMP_CWORD=$((CURRENT-1)) _MYCLI_COMPLETE=zsh_complete command mycli)}")
+    response=("${(@f)$(env MYCLI_LLM_OFF=1 COMP_WORDS="${words[*]}" COMP_CWORD=$((CURRENT-1)) _MYCLI_COMPLETE=zsh_complete mycli)}")
 
     for type key descr in ${response}; do
         if [[ "$type" == "plain" ]]; then
