@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Keep completing quoted enum values after a space in WHERE and HAVING clauses.
+* Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
 
 
 v2.33.3 (2026/12/19)

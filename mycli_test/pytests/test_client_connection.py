@@ -1216,6 +1216,15 @@ def test_connect_adds_default_ssl_ca_path() -> None:
     assert FakeSQLExecute.calls[-1]['ssl'] == {'mode': 'on', 'capath': '/ca/path'}
 
 
+def test_connect_expands_tilde_in_default_ssl_ca_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv('HOME', '/home/alice')
+    client = DummyClient(config={'main': {'password_sources': KNOWN_PASSWORD_SOURCES}, 'connection': {'default_ssl_ca_path': '~/certs'}})
+
+    client.connect(host='db', port=3307, ssl={'mode': 'on'})
+
+    assert FakeSQLExecute.calls[-1]['ssl'] == {'mode': 'on', 'capath': '/home/alice/certs'}
+
+
 def test_connect_applies_documented_ssl_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv('HOME', '/home/alice')
     client = DummyClient(
