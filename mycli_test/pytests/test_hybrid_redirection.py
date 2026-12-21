@@ -228,6 +228,29 @@ def test_get_redirect_components_valid_paths_and_logging() -> None:
     )
 
 
+@pytest.mark.parametrize('sql', [r"SELECT 'it\'s'", "SELECT `it's`", 'SELECT 1 # $> no\n+ 1'])
+def test_get_redirect_components_reads_sql_as_mysql(sql: str) -> None:
+    assert hybrid_redirection.get_redirect_components(f'{sql} $> out.txt') == (sql, None, '>', 'out.txt')
+
+
+@pytest.mark.parametrize('sql', ['SELECT $>=1 FROM t', 'SELECT $||1 FROM t'])
+def test_get_redirect_components_keeps_comparisons_with_a_dollar_column(sql: str) -> None:
+    assert hybrid_redirection.get_redirect_components(f'{sql} $>> out.txt') == (sql, None, '>>', 'out.txt')
+
+
+def test_get_redirect_components_ignores_operator_in_mysql_comment() -> None:
+    assert hybrid_redirection.get_redirect_components('SELECT 1 # $> out.txt') == (None, None, None, None)
+
+
+def test_get_redirect_components_keeps_shell_quoting_after_operator() -> None:
+    assert hybrid_redirection.get_redirect_components(r"SELECT 'it\'s' $| tr '\' '/' $> out.txt") == (
+        r"SELECT 'it\'s'",
+        r"tr '\' '/'",
+        '>',
+        'out.txt',
+    )
+
+
 @pytest.mark.parametrize('option', ['--special', '--show', '--page', '--throttle 0.25', '--throttle=0.25'])
 def test_get_redirect_components_preserves_source_options(option: str) -> None:
     command = f'/source {option} query.sql $> out.txt'
@@ -265,7 +288,7 @@ def test_get_redirect_components_handles_combined_source_options_and_redirects()
 
 def test_get_redirect_components_returns_none_on_token_error(monkeypatch) -> None:
     monkeypatch.setattr(
-        hybrid_redirection.sqlglot, 'tokenize', lambda command: (_ for _ in ()).throw(sqlglot.errors.TokenError('bad token'))
+        hybrid_redirection.sqlglot, 'tokenize', lambda command, **kwargs: (_ for _ in ()).throw(sqlglot.errors.TokenError('bad token'))
     )
 
     assert hybrid_redirection.get_redirect_components('select 1 $> out.txt') == (None, None, None, None)
