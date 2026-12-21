@@ -35,7 +35,7 @@ class PolarsCompletion:
 def complete_polars_transform(command: str) -> list[PolarsCompletion] | None:
     """Return safe attribute completions for a Polars transform expression."""
     try:
-        tokens = sqlglot.tokenize(command)
+        tokens = sqlglot.tokenize(command, read='mysql')
         pipe_index, output_index = _pipeline_operator_indexes(command, tokens, require_operands=False)
     except sqlglot.errors.TokenError:
         return None

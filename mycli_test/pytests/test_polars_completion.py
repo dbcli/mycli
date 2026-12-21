@@ -37,6 +37,11 @@ def test_completion_offers_dataframe_methods() -> None:
     assert candidate.start_position == -2
 
 
+def test_completion_reads_command_as_mysql() -> None:
+    assert completion(r"SELECT 'it\'s' .| df.fi", 'filter(').display == 'filter'
+    assert complete_polars_transform('SELECT 1 # .| df.fi') is None
+
+
 def test_completion_offers_polars_functions_in_unclosed_call() -> None:
     candidate = completion('SELECT * FROM orders .| df.filter(pl.c', 'col(')
 
@@ -127,7 +132,7 @@ def test_completion_handles_missing_optional_dependency(monkeypatch: pytest.Monk
 
 
 def test_completion_handles_sqlglot_token_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    def raise_token_error(command: str) -> list[sqlglot.Token]:
+    def raise_token_error(command: str, **kwargs: Any) -> list[sqlglot.Token]:
         raise sqlglot.errors.TokenError(command)
 
     monkeypatch.setattr(polars_completion.sqlglot, 'tokenize', raise_token_error)
