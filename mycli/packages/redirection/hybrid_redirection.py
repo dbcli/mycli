@@ -99,7 +99,8 @@ def tokenize_command(command: str) -> list[sqlglot.Token]:
         terminator_match = SOURCE_OPTION_TERMINATOR_PATTERN.search(source_part)
         options_end = terminator_match.start() if terminator_match is not None else len(source_part)
         masked_options = SOURCE_OPTION_PATTERN.sub(lambda match: match.group().replace('-', '_'), source_part[:options_end])
-        command = masked_options + source_part[options_end:] + command[source_end:]
+        # The argument is a path, not SQL: `#` or a backslash have no special meaning in it.
+        return sqlglot.tokenize(masked_options + source_part[options_end:] + command[source_end:])
     # Only the text before the operator is MySQL. A shell operand such as '\' has other quoting rules.
     for match in re.finditer(r'\$\s*(?:>>?(?!=)|\|(?!\|))', command):
         try:

@@ -251,6 +251,11 @@ def test_get_redirect_components_keeps_shell_quoting_after_operator() -> None:
     )
 
 
+@pytest.mark.parametrize('path', ['query#1.sql', r"'C:\sql\'"])
+def test_get_redirect_components_does_not_read_source_path_as_mysql(path: str) -> None:
+    assert hybrid_redirection.get_redirect_components(f'/source {path} $> out.txt') == (f'/source {path}', None, '>', 'out.txt')
+
+
 @pytest.mark.parametrize('option', ['--special', '--show', '--page', '--throttle 0.25', '--throttle=0.25'])
 def test_get_redirect_components_preserves_source_options(option: str) -> None:
     command = f'/source {option} query.sql $> out.txt'
