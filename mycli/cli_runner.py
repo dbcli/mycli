@@ -291,7 +291,11 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             click.secho(f'Error: Unknown connection scheme provided for DSN URI ({scheme}://)', err=True, fg='red')
             sys.exit(1)
 
-        uri = urlparse(dsn_uri)
+        try:
+            uri = urlparse(dsn_uri)
+        except ValueError as exc:
+            click.secho(f'Error: Invalid DSN URI: {exc}', err=True, fg='red')
+            sys.exit(1)
         env_var_alias_name = None
         dsn_alias = getattr(mycli, 'dsn_alias', None)
         if dsn_alias and str_to_bool(mycli.config['main'].get('expand_dsn_alias_env_vars', 'False')):
@@ -309,7 +313,11 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             dsn_user = unquote(uri.username) if uri.username is not None else None
             dsn_password = unquote(uri.password) if uri.password is not None else None
             dsn_host = uri.hostname
-            dsn_port = uri.port
+            try:
+                dsn_port = uri.port
+            except ValueError as exc:
+                click.secho(f'Error: Invalid DSN URI: {exc}', err=True, fg='red')
+                sys.exit(1)
             dsn_database = unquote(uri.path[1:])
             dsn_params = parse_qs(uri.query, keep_blank_values=True) if uri.query else {}
 
