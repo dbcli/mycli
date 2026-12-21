@@ -528,6 +528,7 @@ def test_execute_from_file_reports_open_errors() -> None:
     assert len(result) == 1
     assert result[0].status is not None
     assert '/does/not/exist.sql' in result[0].status
+    assert result[0].is_error is True
 
 
 def test_execute_from_file_skips_rejected_destructive_query(
@@ -600,7 +601,7 @@ def test_execute_from_file_reports_read_errors(monkeypatch: pytest.MonkeyPatch) 
     file_h = FailingFile()
     monkeypatch.setattr(client_commands, 'open', lambda path, **_: file_h, raising=False)
 
-    assert list(client.execute_from_file('query.sql')) == [SQLResult(status='read failed')]
+    assert list(client.execute_from_file('query.sql')) == [SQLResult(status='read failed', is_error=True)]
     assert file_h.closed is True
 
 
@@ -616,7 +617,7 @@ def test_execute_from_file_reports_parser_errors(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setattr(client_commands, 'statements_from_filehandle', invalid_statements)
 
-    assert list(client.execute_from_file(str(sql_file))) == [SQLResult(status='invalid batch input')]
+    assert list(client.execute_from_file(str(sql_file))) == [SQLResult(status='invalid batch input', is_error=True)]
 
 
 def test_execute_from_file_does_not_report_query_errors_as_file_errors(tmp_path: Path) -> None:

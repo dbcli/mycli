@@ -5,6 +5,7 @@ Bug Fixes
 --------
 * Keep completing quoted enum values after a space in WHERE and HAVING clauses.
 * Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
+* Exit non-zero when `/source` cannot open or read its file under `--execute`.
 
 
 v2.33.3 (2026/12/19)
