@@ -694,6 +694,11 @@ def test_query_has_where_clause(sql, has_where_clause):
         ("/*!40000 DROP DATABASE IF EXISTS `bar`*/;", "foo", False),
         ("/*!40101 SET NAMES utf8mb4 */;", "foo", False),
         ("select '/*!drop database foo*/';", "foo", False),
+        ("drop database admin", "admin", True),
+        ("drop schema if exists user;", "user", True),
+        ("drop database if /* note */ exists `data`;", "data", True),
+        ("drop database admin", "user", False),
+        ("drop database admin; create database admin character set utf8mb4", "admin", False),
     ],
 )
 def test_is_dropping_database(sql, dbname, is_dropping):
