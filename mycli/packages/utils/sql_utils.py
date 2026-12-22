@@ -558,8 +558,14 @@ def is_dropping_database(queries: str, dbname: str | None) -> bool:
             "database",
             "schema",
         ):
-            database_token = next((t for t in query.tokens if isinstance(t, Identifier)), None)
-            if database_token is not None and normalize_db_name(database_token.get_name()) == dbname:
+            # The name may be a keyword token, as sqlparse knows words such as "data" and "user".
+            index, name_token = query.token_next(query.token_index(keywords[1]), skip_cm=True)
+            while name_token is not None and {"IF", "NOT", "EXISTS"}.issuperset(name_token.normalized.split()):
+                index, name_token = query.token_next(index, skip_cm=True)
+            if name_token is None:
+                continue
+            name = name_token.get_name() if isinstance(name_token, Identifier) else name_token.value
+            if normalize_db_name(name) == dbname:
                 result = keywords[0].normalized == "DROP"
     return result
 
