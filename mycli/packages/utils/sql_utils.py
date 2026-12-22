@@ -8,7 +8,7 @@ from sqlglot.optimizer.scope import traverse_scope
 import sqlglot.tokens
 import sqlparse
 from sqlparse.sql import Function, Identifier, IdentifierList, Token, TokenList
-from sqlparse.tokens import DML, Comment, Keyword, Punctuation
+from sqlparse.tokens import DML, Assignment, Comment, Keyword, Name, Operator, Punctuation
 
 from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
 
@@ -46,6 +46,24 @@ _JOIN_KEYWORDS: frozenset[str] = frozenset({
     'NATURAL RIGHT JOIN',
     'NATURAL RIGHT OUTER JOIN',
 })
+
+# These start the clauses of a query.
+_CLAUSE_KEYWORDS: frozenset[str] = _JOIN_KEYWORDS | {
+    'BY',
+    'DISTINCT',
+    'FROM',
+    'GROUP BY',
+    'HAVING',
+    'INTO',
+    'LIMIT',
+    'ON',
+    'ORDER BY',
+    'SELECT',
+    'SET',
+    'UPDATE',
+    'VALUES',
+    'WHERE',
+}
 
 
 def last_word(
@@ -328,6 +346,57 @@ def extract_tables_from_complete_statements(sql: str) -> list[tuple[str | None, 
     return tables
 
 
+def _ends_with_operator(tokens: list[Token]) -> bool:
+    """Check if the last token is an operator or a comma.
+
+    A word at the very end is still being typed, so it is ignored.
+    """
+    is_typing = True
+    for token in reversed(tokens):
+        if token.is_whitespace or token.ttype in Comment:
+            is_typing = False
+        elif is_typing and (token.is_keyword or token.ttype in Name or token.value in ('.', '`')):
+            continue
+        elif token.value.upper() != 'NOT':
+            return (
+                token.ttype in Operator
+                or token.ttype in Assignment
+                or token.value == ','
+                or token.value.upper() in ('AND', 'OR', 'BETWEEN')
+            )
+    return False
+
+
+def _find_clause_keyword(tokens: list[Token]) -> Token | None:
+    """Find the keyword that starts the clause of an operand at the end of a query.
+
+    The operands before it are skipped. They can contain keywords too, since
+    sqlparse also uses that type for AS, NULL and many column names such as
+    "type". A closed parenthesis, such as a subquery, is skipped as a whole.
+    """
+    first = next((token for token in tokens if not (token.is_whitespace or token.ttype in Comment)), None)
+    if first is None or first.value.upper() in ('GRANT', 'REVOKE'):
+        return None
+    if first.ttype is not DML and not any(token.normalized == 'SELECT' for token in tokens):
+        return None
+    if not _ends_with_operator(tokens):
+        return None
+
+    depth = 0
+    for index, token in reversed(list(enumerate(tokens))):
+        if token.value == ')':
+            depth += 1
+        elif depth:
+            if token.value == '(':
+                depth -= 1
+        elif token.value.upper() == 'VALUES' and _ends_with_operator(tokens[:index]):
+            # The VALUES() function in ON DUPLICATE KEY UPDATE.
+            continue
+        elif token.value == '(' or ' '.join(token.value.upper().split()) in _CLAUSE_KEYWORDS:
+            return token
+    return None
+
+
 def find_prev_keyword(sql: str) -> tuple[Token | None, str]:
     """Find the last sql keyword in an SQL statement
 
@@ -341,8 +410,9 @@ def find_prev_keyword(sql: str) -> tuple[Token | None, str]:
     flattened = list(parsed.flatten())
 
     logical_operators = ("AND", "OR", "NOT", "BETWEEN")
+    clause_keyword = _find_clause_keyword(flattened)
 
-    for t in reversed(flattened):
+    for t in reversed(flattened) if clause_keyword is None else [clause_keyword]:
         # ASC and DESC only qualify the expression before them, so look past
         # them to the clause they belong to, such as ORDER BY.
         if t.ttype is Keyword.Order:

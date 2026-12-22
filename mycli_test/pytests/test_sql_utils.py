@@ -422,6 +422,38 @@ def test_extract_table_identifiers_uses_name_when_identifier_has_no_real_name():
         ('select * from foo where a between 1 and 2', 'where', 'select * from foo where'),
         ('select count(', '(', 'select count('),
         ('select * from foo order by a desc, ', 'order by', 'select * from foo order by'),
+        # Keywords in the operands before the cursor are skipped.
+        ('select id as x, ', 'select', 'select'),
+        ('select id as x, u.', 'select', 'select'),
+        ('select id as x, `na', 'select', 'select'),
+        ('select id as x /* comment, */ , ', 'select', 'select'),
+        ('select null, type, user, ', 'select', 'select'),
+        ('select cast(id as char), ', 'select', 'select'),
+        ('select case when type = 1 then 2 end + ', 'select', 'select'),
+        ('select distinct type, ', 'distinct', 'select distinct'),
+        ('select @a := null, ', 'select', 'select'),
+        ('select concat(type, ', '(', 'select concat('),
+        ('select * from foo as f, ', 'from', 'select * from'),
+        ('select * from foo where type = 1 and ', 'where', 'select * from foo where'),
+        ('select * from foo where a is null or not ', 'where', 'select * from foo where'),
+        ('select * from foo where a in (select b from bar) and ', 'where', 'select * from foo where'),
+        ('select * from foo where a in (select null, ', 'select', 'select * from foo where a in (select'),
+        ('select * from foo order  by type, ', 'order  by', 'select * from foo order  by'),
+        ('update foo set a = null, ', 'set', 'update foo set'),
+        ('insert into foo (type, ', '(', 'insert into foo ('),
+        ('insert into foo values (null, 1), ', 'values', 'insert into foo values'),
+        (
+            'insert into foo values (1) on duplicate key update a = values(a), ',
+            'update',
+            'insert into foo values (1) on duplicate key update',
+        ),
+        # Keywords right before the cursor are not.
+        ('select * from foo where a is ', 'is', 'select * from foo where a is'),
+        ('select * from foo where a is not ', 'is', 'select * from foo where a is'),
+        ('select * from foo where type ', 'type', 'select * from foo where type'),
+        # These lists don't contain operands.
+        ('create table foo (a int not null, ', 'not null', 'create table foo (a int not null'),
+        ('grant select, insert (a), ', '(', 'grant select, insert ('),
     ],
 )
 def test_find_prev_keyword(sql, expected_keyword, expected_text):
