@@ -25,6 +25,10 @@ _ENUM_VALUE_RE = re.compile(
 _QUOTED_ENUM_TOKENS = re.compile(r"""--(?=\s|$)[^\n]*|\#[^\n]*|/\*[\s\S]*?(?:\*/|$)|`(?:``|[^`])*`|['"]""")
 _ON_DUPLICATE_KEY_UPDATE_RE = re.compile(r"\bon\s+duplicate\s+key\s+update\s*$", re.IGNORECASE)
 _WINDOW_PARTITION_BY_RE = re.compile(r"\(\s*partition\s+by\s*$", re.IGNORECASE)
+_IF_EXISTS_RE = re.compile(
+    r"\b(database|schema|table|view|function|procedure|user)\s+if\s+(?:not\s+)?exists\s*$",
+    re.IGNORECASE,
+)
 
 # missing because not binary
 #   BETWEEN
@@ -325,6 +329,17 @@ def _emit_relation_name(ctx: SuggestContext) -> list[Suggestion]:
     return [{'type': 'schema'}, {'type': rel_type, 'schema': []}]
 
 
+def _emit_if_exists(ctx: SuggestContext) -> list[Suggestion]:
+    # Suggest the same names as without IF EXISTS.
+    return suggest_based_on_last_token(
+        _if_exists_object_type(ctx),
+        ctx.text_before_cursor,
+        ctx.word_before_cursor,
+        ctx.full_text,
+        ctx.identifier,
+    )
+
+
 def _emit_on(ctx: SuggestContext) -> list[Suggestion]:
     tables = _tables(ctx)  # [(schema, table, alias), ...]
     parent = _parent_name(ctx)
@@ -504,6 +519,16 @@ def _token_is_window_partition_by(ctx: SuggestContext) -> bool:
     return bool(_WINDOW_PARTITION_BY_RE.search(text))
 
 
+def _if_exists_object_type(ctx: SuggestContext) -> str | None:
+    if not (ctx.token_value and ctx.token_value.endswith('exists')):
+        return None
+    text = ctx.text_before_cursor
+    if ctx.word_before_cursor:
+        text = text[: -len(ctx.word_before_cursor)]
+    match = _IF_EXISTS_RE.search(text)
+    return match.group(1) if match else None
+
+
 def _token_is_relation_keyword(ctx: SuggestContext) -> bool:
     return bool(
         (ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
@@ -563,8 +588,8 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         _emit_lparen,
     ),
     SuggestRule(
-        'call',
-        lambda ctx: _token_value_is(ctx, 'call'),
+        'call_or_procedure',
+        lambda ctx: _token_value_is(ctx, 'call', 'procedure'),
         _emit_procedure,
     ),
     SuggestRule(
@@ -656,9 +681,14 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         _emit_on,
     ),
     SuggestRule(
-        'database_template',
-        lambda ctx: _token_value_is(ctx, 'database', 'template'),
+        'database_schema_template',
+        lambda ctx: _token_value_is(ctx, 'database', 'schema', 'template'),
         _emit_database,
+    ),
+    SuggestRule(
+        'if_exists',
+        lambda ctx: _if_exists_object_type(ctx) is not None,
+        _emit_if_exists,
     ),
     SuggestRule(
         'inside_single_or_double',

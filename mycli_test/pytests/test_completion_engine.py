@@ -2081,6 +2081,43 @@ def test_drop_schema_qualified_table_suggests_only_tables():
     assert suggestions == [{"type": "table", "schema": "schema_name"}]
 
 
+@pytest.mark.parametrize('names', ['', 'fo', 'foo, '])
+@pytest.mark.parametrize('object_type', ['table', 'view', 'function', 'procedure', 'database', 'schema', 'user'])
+def test_if_exists_suggests_same_names(object_type: str, names: str) -> None:
+    text = f'drop {object_type} if exists {names}'
+    text_without_condition = f'drop {object_type} {names}'
+    suggestions = suggest_type(text, text)
+    assert suggestions == suggest_type(text_without_condition, text_without_condition)
+    assert {'type': 'keyword'} not in suggestions
+
+
+def test_if_exists_with_schema_suggests_tables_in_schema() -> None:
+    text = 'DROP TABLE IF EXISTS sch.'
+    assert suggest_type(text, text) == [{'type': 'table', 'schema': 'sch'}]
+
+
+def test_create_table_if_not_exists_suggests_tables() -> None:
+    text = 'create table if not exists '
+    assert suggest_type(text, text) == [{'type': 'schema'}, {'type': 'table', 'schema': []}]
+
+
+@pytest.mark.parametrize('text', ['drop trigger if exists ', 'select * from foo where exists '])
+def test_exists_without_names_to_suggest(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'keyword'}]
+
+
+@pytest.mark.parametrize('statement', ['drop', 'create', 'alter', 'show create'])
+def test_schema_suggests_databases(statement: str) -> None:
+    text = f'{statement} schema '
+    assert suggest_type(text, text) == [{'type': 'database'}]
+
+
+@pytest.mark.parametrize('statement', ['drop', 'create', 'alter', 'show create'])
+def test_procedure_suggests_procedures(statement: str) -> None:
+    text = f'{statement} procedure '
+    assert suggest_type(text, text) == [{'type': 'procedure', 'schema': []}]
+
+
 @pytest.mark.parametrize("text", [",", "  ,", "sel ,"])
 def test_handle_pre_completion_comma_gracefully(text):
     suggestions = suggest_type(text, text)

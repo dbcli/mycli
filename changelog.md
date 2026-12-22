@@ -8,6 +8,7 @@ Bug Fixes
 * Exit non-zero when `/source` cannot open or read its file under `--execute`.
 * Find shell redirects and offer Polars completions after MySQL escapes, backticks and `#` comments.
 * Print an error instead of a traceback for a DSN URI with an invalid port or unclosed IPv6 bracket.
+* Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
 
 
 v2.33.3 (2026/12/19)
