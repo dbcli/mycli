@@ -254,8 +254,21 @@ def _emit_show(_ctx: SuggestContext) -> list[Suggestion]:
 
 
 def _emit_to(ctx: SuggestContext) -> list[Suggestion]:
-    if ctx.parsed_cb().tokens and ctx.parsed_cb().token_first() and ctx.parsed_cb().token_first().value.lower() == 'change':
+    text = ctx.text_before_cursor
+    if ctx.word_before_cursor:
+        text = text[: -len(ctx.word_before_cursor)]
+    words = text.lower().split()
+    if words[0] == 'change':
         return [{'type': 'change'}]
+    if words[0] == 'alter' and words[-2] == 'convert':
+        # CONVERT TO CHARACTER SET
+        return _keyword_suggestions()
+    if (words[0] == 'rename' and words[1] != 'user') or (words[0] == 'alter' and words[-2] == 'rename' and 'table' in words):
+        # Suggest the same names as after CREATE TABLE.
+        return suggest_based_on_last_token('table', ctx.text_before_cursor, ctx.word_before_cursor, ctx.full_text, ctx.identifier)
+    if words[0] == 'alter':
+        # The new name of a column, an index or an event.
+        return []
     return [{'type': 'user'}]
 
 

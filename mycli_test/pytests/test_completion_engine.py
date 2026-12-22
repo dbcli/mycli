@@ -623,6 +623,46 @@ def test_emit_to_for_non_change_statement():
     assert _emit_to(context) == [{'type': 'user'}]
 
 
+@pytest.mark.parametrize(
+    'text',
+    [
+        'rename table foo to ',
+        'rename table foo to ba',
+        'rename table foo to bar, ',
+        'rename table foo to bar, user to ',
+        'RENAME TABLE foo TO ',
+        'rename tables foo to ',
+        'alter table foo rename to ',
+        'alter table foo rename to ba',
+        'alter table foo add column a int, rename to ',
+    ],
+)
+def test_rename_table_to_suggests_tables(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'schema'}, {'type': 'table', 'schema': []}]
+
+
+@pytest.mark.parametrize('text', ['rename table foo to sch.', 'alter table foo rename to sch.ba'])
+def test_rename_table_to_schema_suggests_tables_in_schema(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'table', 'schema': 'sch'}]
+
+
+@pytest.mark.parametrize(
+    ('text', 'expected'),
+    [
+        ('alter table foo rename column a to ', []),
+        ('alter table foo rename index a to b', []),
+        ('alter event foo rename to ', []),
+        ('alter table foo convert to ', [{'type': 'keyword'}]),
+        ('rename user foo to ', [{'type': 'user'}]),
+        ('rename user foo to bar, ', [{'type': 'user'}]),
+        ('grant foo to ', [{'type': 'user'}]),
+        ('change replication source to ', [{'type': 'change'}]),
+    ],
+)
+def test_to_without_table_name(text: str, expected: list[dict[str, str]]) -> None:
+    assert suggest_type(text, text) == expected
+
+
 def test_emit_user():
     context = _build_suggest_context('user', '', None, '', empty_identifier())
     assert _emit_user(context) == [{'type': 'user'}]
