@@ -10,11 +10,11 @@ import sqlparse
 from sqlparse.sql import Function, Identifier, IdentifierList, Token, TokenList
 from sqlparse.tokens import DML, Comment, Keyword, Punctuation
 
-from mycli.packages.utils.sqlparse_utils import use_mysql_hash_comments
+from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
-use_mysql_hash_comments()
+use_mysql_lexer_patterns()
 
 cleanup_regex: dict[str, re.Pattern] = {
     # This matches only alphanumerics and underscores.

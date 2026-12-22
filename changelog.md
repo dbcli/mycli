@@ -7,6 +7,7 @@ Bug Fixes
 * Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
 * Exit non-zero when `/source` cannot open or read its file under `--execute`.
 * Find shell redirects and offer Polars completions after MySQL escapes, backticks and `#` comments.
+* Don't split stored routines after a `REPEAT` loop in batch input, `/source` and `--execute`.
 
 
 v2.33.3 (2026/12/19)
