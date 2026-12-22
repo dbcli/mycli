@@ -363,8 +363,12 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
         if params := dsn_params.get('socket'):
             cli_args.socket = cli_args.socket or params[0]
         if params := dsn_params.get('keepalive_ticks'):
-            if cli_args.keepalive_ticks is None:
-                cli_args.keepalive_ticks = int(params[0])
+            if cli_args.keepalive_ticks is None and params[0]:
+                try:
+                    cli_args.keepalive_ticks = int(params[0])
+                except ValueError:
+                    click.secho('Error: Invalid DSN URI: keepalive_ticks must be an integer', err=True, fg='red')
+                    sys.exit(1)
         if params := dsn_params.get('character_set'):
             cli_args.character_set = cli_args.character_set or params[0]
         if params := dsn_params.get('prompt'):
