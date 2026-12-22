@@ -332,13 +332,14 @@ class OutputMixin(MyCliState):
 
             if special_commands.is_explorer_output() and self.explorer_trim_footer:
                 formatted = list(formatted)
-                formatted.pop()
+                if formatted:
+                    formatted.pop()
 
             formatted = iter(formatted)
 
             if not is_expanded and max_width and result.header and result_rows:
-                first_line = next(formatted)
-                if display_width(strip_ansi(first_line)) > max_width:
+                first_line = next(formatted, None)
+                if first_line is not None and display_width(strip_ansi(first_line)) > max_width:
                     formatted = use_formatter.format_output(
                         result_rows,
                         result.header,
@@ -348,7 +349,7 @@ class OutputMixin(MyCliState):
                     )
                     if isinstance(formatted, str):
                         formatted = iter(formatted.splitlines())
-                else:
+                elif first_line is not None:
                     formatted = itertools.chain([first_line], formatted)
 
             output = itertools.chain(output, formatted)
