@@ -696,6 +696,26 @@ def test_format_sqlresult_uses_explorer_formatter_and_trims_footer(monkeypatch: 
     assert cli.main_formatter.calls == []
 
 
+@pytest.mark.parametrize('rows', [[], [(1,)]])
+def test_explorer_can_trim_to_empty_output(monkeypatch: pytest.MonkeyPatch, rows: list[tuple[int]]) -> None:
+    cli = make_bare_mycli()
+    cli.explorer_formatter = TabularOutputFormatter(format_name='jsonl')
+    cli.explorer_trim_footer = True
+    monkeypatch.setattr(output_module.special_commands, 'is_explorer_output', lambda: True)
+    result = SQLResult(header=['id'], rows=rows, postamble='done')
+
+    assert list(OutputMixin.format_sqlresult(cli, result, max_width=80)) == ['done']
+
+
+def test_auto_vertical_with_no_formatted_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli = make_bare_mycli()
+    cli.main_formatter = DummyFormatter()
+    monkeypatch.setattr(cli.main_formatter, 'format_output', lambda *args, **kwargs: iter(()))
+    result = SQLResult(header=['id'], rows=[(1,)], preamble='before', postamble='after')
+
+    assert list(OutputMixin.format_sqlresult(cli, result, max_width=80)) == ['before', 'after']
+
+
 def test_format_sqlresult_uses_null_string_when_default_missing_value_is_configured() -> None:
     cli = make_bare_mycli()
     cli.main_formatter = DummyFormatter()

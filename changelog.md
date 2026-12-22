@@ -8,6 +8,7 @@ Bug Fixes
 * Exit non-zero when `/source` cannot open or read its file under `--execute`.
 * Find shell redirects and offer Polars completions after MySQL escapes, backticks and `#` comments.
 * Print an error instead of a traceback for a DSN URI with an invalid port or unclosed IPv6 bracket.
+* Avoid crashes when trimming a footer or checking the width of empty formatter output.
 * Don't split stored routines after a `REPEAT` loop in batch input, `/source` and `--execute`.
 
 
