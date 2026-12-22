@@ -12,6 +12,7 @@ Bug Fixes
 * Don't split stored routines after a `REPEAT` loop in batch input, `/source` and `--execute`.
 * Print an error instead of a traceback for a non-integer DSN `keepalive_ticks`, and ignore a blank one.
 * Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
+* Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
 
 
 v2.33.3 (2026/12/19)
