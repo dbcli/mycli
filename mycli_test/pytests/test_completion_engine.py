@@ -2188,6 +2188,60 @@ def test_order_by_after_sort_direction(direction):
     assert suggestions == [{"tables": [(None, "foo", None)], "type": "column"}]
 
 
+@pytest.mark.parametrize(
+    'operand',
+    [
+        'id as x',
+        'null',
+        'type',
+        'user',
+        'start',
+        'cast(id as char)',
+        'case when id = 1 then null end',
+        'extract(year from id)',
+    ],
+)
+def test_select_comma_after_keyword_in_operand(operand: str) -> None:
+    text = f'select {operand}, '
+    suggestions = suggest_type(f'{text} from foo', text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'foo', None)]},
+        {'type': 'function', 'schema': []},
+        {'type': 'introducer'},
+        {'type': 'alias', 'aliases': ['foo']},
+    ])
+
+
+@pytest.mark.parametrize('condition', ['type = 1', 'a is null', 'a is not null', 'a = cast(b as char)', 'a in (select 1)'])
+def test_where_after_keyword_in_operand(condition: str) -> None:
+    text = f'select * from foo where {condition} and b = '
+    suggestions = suggest_type(text, text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'enum_value', 'tables': [(None, 'foo', None)], 'column': 'b', 'parent': None},
+        {'type': 'column', 'tables': [(None, 'foo', None)]},
+        {'type': 'function', 'schema': []},
+        {'type': 'introducer'},
+        {'type': 'alias', 'aliases': ['foo']},
+    ])
+
+
+@pytest.mark.parametrize('clause', ['order by type', 'group by type', 'group by a with rollup'])
+def test_list_comma_after_keyword_in_operand(clause: str) -> None:
+    text = f'select * from foo {clause}, '
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{'type': 'column', 'tables': [(None, 'foo', None)]}]
+
+
+def test_table_comma_after_alias_with_as() -> None:
+    text = 'select * from foo as f, '
+    suggestions = suggest_type(text, text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'database'},
+        {'type': 'table', 'schema': []},
+        {'type': 'view', 'schema': []},
+    ])
+
+
 def test_quoted_where():
     text = "'where i=';"
     suggestions = suggest_type(text, text)
