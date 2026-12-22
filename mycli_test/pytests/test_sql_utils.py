@@ -447,7 +447,17 @@ def test_extract_table_identifiers_uses_name_when_identifier_has_no_real_name():
             'update',
             'insert into foo values (1) on duplicate key update',
         ),
-        # Keywords right before the cursor are not.
+        # So is a keyword at the very end, which can be the start of a name.
+        ('select id, type', 'select', 'select'),
+        ('select id, update', 'select', 'select'),
+        ('select * from foo where type', 'where', 'select * from foo where'),
+        ('select * from foo where not foo.type', 'where', 'select * from foo where'),
+        ('select * from foo where a = 1 and update', 'where', 'select * from foo where'),
+        ('select * from foo where a in (type', '(', 'select * from foo where a in ('),
+        ('select * from foo where a in (select type', 'select', 'select * from foo where a in (select'),
+        ('select * from foo where a in (select b from user', 'from', 'select * from foo where a in (select b from'),
+        # Keywords right before the cursor are not, and neither are those after an operand.
+        ('select * from foo where a = 1 order', 'order', 'select * from foo where a = 1 order'),
         ('select * from foo where a is ', 'is', 'select * from foo where a is'),
         ('select * from foo where a is not ', 'is', 'select * from foo where a is'),
         ('select * from foo where type ', 'type', 'select * from foo where type'),
