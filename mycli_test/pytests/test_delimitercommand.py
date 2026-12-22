@@ -192,3 +192,19 @@ def test_queries_iter_with_quoted_delimiter_containing_semicolon() -> None:
 )
 def test_queries_iter_reads_hash_comment_without_a_space(sql: str, expected: list[str]) -> None:
     assert list(DelimiterCommand().queries_iter(sql)) == expected
+
+
+@pytest.mark.parametrize(
+    'body',
+    [
+        'BEGIN REPEAT SET i = i + 1; UNTIL i > 3 END REPEAT; SELECT i; END',
+        'BEGIN l: REPEAT SET i = i + 1; UNTIL i > 3 end\n  repeat l; SELECT i; END',
+        'BEGIN REPEAT IF i = 2 THEN SELECT REPEAT("x", 3); END IF; UNTIL i > 3 END REPEAT; SELECT i; END',
+        'BEGIN REPEAT REPEAT SELECT 1; UNTIL 1 END REPEAT; UNTIL 1 END REPEAT; WHILE 0 DO SELECT 1; END WHILE; END',
+    ],
+)
+def test_queries_iter_keeps_routine_with_repeat_loop_whole(body: str) -> None:
+    routine = f'CREATE PROCEDURE p()\n{body}'
+
+    assert list(DelimiterCommand().queries_iter(routine)) == [routine]
+    assert list(DelimiterCommand().queries_iter(f'{routine}; SELECT 1;')) == [routine, 'SELECT 1']
