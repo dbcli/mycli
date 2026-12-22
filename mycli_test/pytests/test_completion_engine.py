@@ -2309,6 +2309,42 @@ def test_list_comma_after_keyword_in_operand(clause: str) -> None:
     assert suggestions == [{'type': 'column', 'tables': [(None, 'foo', None)]}]
 
 
+@pytest.mark.parametrize('word', ['', 'na'])
+@pytest.mark.parametrize(
+    'clause',
+    [
+        'drop column',
+        'drop column if exists',
+        'modify column',
+        'change column',
+        'alter column',
+        'rename column',
+        'add bar int after',
+        'add bar int, drop column',
+    ],
+)
+def test_alter_table_suggests_columns(clause: str, word: str) -> None:
+    text = f'alter table foo {clause} {word}'
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{'type': 'column', 'tables': [(None, 'foo', None)]}]
+
+
+@pytest.mark.parametrize('clause', ['drop', 'modify', 'change', 'alter', 'drop index bar, drop'])
+def test_alter_table_suggests_columns_and_keywords(clause: str) -> None:
+    text = f'alter table foo {clause} '
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{'type': 'column', 'tables': [(None, 'foo', None)]}, {'type': 'keyword'}]
+
+
+@pytest.mark.parametrize(
+    'clause', ['', 'add column ', 'rename ', 'drop index ', 'modify name ', 'drop column name, ', 'add bar int after name, ']
+)
+def test_alter_table_suggests_keywords(clause: str) -> None:
+    text = f'alter table foo {clause}'
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{'type': 'keyword'}]
+
+
 def test_table_comma_after_alias_with_as() -> None:
     text = 'select * from foo as f, '
     suggestions = suggest_type(text, text)
