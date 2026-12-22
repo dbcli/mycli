@@ -5,9 +5,9 @@ import sqlglot
 from sqlglot.tokens import TokenType
 import sqlparse
 
-from mycli.packages.utils.sqlparse_utils import use_mysql_hash_comments
+from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
 
-use_mysql_hash_comments()
+use_mysql_lexer_patterns()
 
 MAX_MULTILINE_BATCH_STATEMENT = 5000
 
