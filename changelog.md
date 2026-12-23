@@ -6,6 +6,11 @@ Features
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
 
+Bug Fixes
+--------
+* Connect over TCP/IP when the socket connection fails, instead of trying the same socket again.
+
+
 v2.34.0 (2026/12/23)
 ==============
 

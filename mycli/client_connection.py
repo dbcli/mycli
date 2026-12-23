@@ -497,18 +497,18 @@ class ClientConnectionMixin:
                     _connect(keyring_retrieved_cleanly=keyring_retrieved_cleanly)
                 except pymysql.OperationalError as e:
                     # These are "Can't open socket" and 2x "Can't connect"
-                    if [code for code in (2001, 2002, 2003) if code == e.args[0]]:
+                    # With an SSH tunnel, localhost is not the server that the user asked for.
+                    if not self.ssh_tunnel and e.args[0] in (2001, 2002, 2003):
                         self.logger.debug("Database connection failed: %r.", e)
                         self.logger.error("traceback: %r", traceback.format_exc())
                         self.logger.debug("Retrying over TCP/IP")
-                        self.echo(f"Failed to connect to local MySQL server through socket '{socket}':")
+                        self.echo(f"Failed to connect to local MySQL server through socket '{socket}':", err=True)
                         self.echo(str(e), err=True)
                         self.echo("Retrying over TCP/IP", err=True)
 
                         # Else fall back to TCP/IP localhost
-                        socket = ""
-                        host = DEFAULT_HOST
-                        port = DEFAULT_PORT
+                        connection_info['socket'] = None
+                        connection_info['host'] = DEFAULT_HOST
                         # todo should reload the keyring identifier here instead of invalidating
                         _connect(keyring_save_eligible=False)
                     else:
