@@ -232,14 +232,14 @@ def _emit_lparen(ctx: SuggestContext) -> list[Suggestion]:
         return [{'type': 'column', 'tables': _tables(ctx), 'drop_unique': True}]
     if ctx.parsed_cb().tokens and ctx.parsed_cb().token_first() and ctx.parsed_cb().token_first().value.lower() == 'select':
         # If the lparen is preceeded by a space chances are we're about to
-        # do a sub-select.
-        if last_word(ctx.text_before_cursor, 'all_punctuations').startswith('('):
+        # do a sub-select, unless a qualified name such as "(t." follows it.
+        if last_word(ctx.text_before_cursor, 'all_punctuations').startswith('(') and not _parent_name(ctx):
             return _keyword_suggestions()
     elif ctx.parsed_cb().tokens and ctx.parsed_cb().token_first() and ctx.parsed_cb().token_first().value.lower() == 'show':
         return [{'type': 'show'}]
 
     # We're probably in a function argument list
-    return [{'type': 'column', 'tables': _tables(ctx)}]
+    return _emit_column_for_tables(ctx)
 
 
 def _emit_procedure(_ctx: SuggestContext) -> list[Suggestion]:
@@ -251,6 +251,9 @@ def _emit_character_set(_ctx: SuggestContext) -> list[Suggestion]:
 
 
 def _emit_column_for_tables(ctx: SuggestContext) -> list[Suggestion]:
+    if _parent_name(ctx):
+        # "ORDER BY t." needs the names that belong to t, as "SELECT t." does.
+        return _emit_select_like(ctx)
     return [{'type': 'column', 'tables': _tables(ctx)}]
 
 

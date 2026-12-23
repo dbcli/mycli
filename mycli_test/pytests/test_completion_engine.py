@@ -1786,6 +1786,34 @@ def test_dot_suggests_cols_of_an_alias():
     ])
 
 
+@pytest.mark.parametrize(
+    'text',
+    [
+        'SELECT * FROM users u JOIN orders o ON u.id = o.id ORDER BY o.|',
+        'SELECT * FROM users u JOIN orders o ON u.id = o.id GROUP BY u.id, o.|',
+        'SELECT DISTINCT o.| FROM users u JOIN orders o',
+        'SELECT COUNT(o.|) FROM users u JOIN orders o',
+        'SELECT RANK() OVER (PARTITION BY o.|) FROM users u JOIN orders o',
+        'UPDATE users u JOIN orders o ON u.id = o.id SET o.|',
+        'UPDATE users u JOIN orders o ON u.id = o.id SET u.id = LOWER(o.|',
+        # A name after " (" is not a sub-select.
+        'SELECT (o.|) FROM users u JOIN orders o',
+        'SELECT * FROM users u JOIN orders o ON (o.|',
+        'SELECT * FROM users u JOIN orders o ON (u.id = o.|',
+        'SELECT * FROM users u JOIN orders o GROUP BY 1 HAVING (o.|',
+    ],
+)
+def test_dot_suggests_cols_of_its_table_in_every_clause(text: str) -> None:
+    before_cursor, after_cursor = text.split('|')
+    suggestions = suggest_type(before_cursor + after_cursor, before_cursor)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'orders', 'o')]},
+        {'type': 'table', 'schema': 'o'},
+        {'type': 'view', 'schema': 'o'},
+        {'type': 'function', 'schema': 'o'},
+    ])
+
+
 def test_dot_col_comma_suggests_cols_or_schema_qualified_table():
     suggestions = suggest_type("SELECT t1.a, t2. FROM tabl1 t1, tabl2 t2", "SELECT t1.a, t2.")
     assert sorted_dicts(suggestions) == sorted_dicts([
