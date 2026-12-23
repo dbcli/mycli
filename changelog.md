@@ -23,6 +23,7 @@ Bug Fixes
 * Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
 * Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
 * Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
+* Preserve quoted filenames and literal backslashes in `/source` completions.
 
 
 Internal
@@ -31,7 +32,6 @@ Internal
 
 
 v2.33.3 (2026/12/19)
-==============
 
 Bug Fixes
 --------
