@@ -545,6 +545,13 @@ def _token_is_window_partition_by(ctx: SuggestContext) -> bool:
     return bool(_WINDOW_PARTITION_BY_RE.search(text))
 
 
+def _text_matches(ctx: SuggestContext, regex: re.Pattern[str]) -> bool:
+    text = ctx.text_before_cursor
+    if ctx.word_before_cursor:
+        text = text[: -len(ctx.word_before_cursor)]
+    return bool(regex.search(text))
+
+
 def _if_exists_object_type(ctx: SuggestContext) -> str | None:
     if not (ctx.token_value and ctx.token_value.endswith('exists')):
         return None
@@ -553,13 +560,6 @@ def _if_exists_object_type(ctx: SuggestContext) -> str | None:
         text = text[: -len(ctx.word_before_cursor)]
     match = _IF_EXISTS_RE.search(text)
     return match.group(1) if match else None
-
-
-def _text_matches(ctx: SuggestContext, regex: re.Pattern[str]) -> bool:
-    text = ctx.text_before_cursor
-    if ctx.word_before_cursor:
-        text = text[: -len(ctx.word_before_cursor)]
-    return bool(regex.search(text))
 
 
 def _token_is_relation_keyword(ctx: SuggestContext) -> bool:
