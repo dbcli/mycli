@@ -17,6 +17,7 @@ from mycli.packages.utils.sql_utils import (
     extract_from_part,
     extract_table_identifiers,
     extract_tables,
+    extract_tables_at_position,
     extract_tables_from_complete_statements,
     find_prev_keyword,
     get_last_select,
@@ -287,6 +288,45 @@ def test_queries_start_with():
 )
 def test_last_word(text, include, expected):
     assert last_word(text, include=include) == expected
+
+
+@pytest.mark.parametrize(
+    ('marked_sql', 'expected'),
+    [
+        # Each query of a UNION has its own tables.
+        ('SELECT | FROM a UNION SELECT id FROM b', ['a']),
+        ('SELECT id FROM a UNION SELECT | FROM b', ['b']),
+        ('SELECT id FROM a UNION ALL SELECT id FROM b WHERE | UNION SELECT id FROM c', ['b']),
+        ('SELECT id FROM a EXCEPT SELECT id FROM b WHERE |', ['b']),
+        ('(SELECT id FROM a) UNION (SELECT | FROM b)', ['b']),
+        ('INSERT INTO a SELECT id FROM b UNION SELECT | FROM c', ['c']),
+        # These clauses belong to the whole UNION.
+        ('SELECT id FROM a UNION SELECT id FROM b ORDER BY |', ['a']),
+        ('INSERT INTO a SELECT 1 FROM b UNION SELECT 1 FROM c ON DUPLICATE KEY UPDATE |', ['a', 'b']),
+        # A sub-select can use the tables of the queries around it.
+        ('SELECT id FROM a WHERE id IN (SELECT | FROM b)', ['b', 'a']),
+        ('SELECT id FROM a WHERE id IN (SELECT id FROM b WHERE id = (SELECT MAX(|) FROM c))', ['c', 'b', 'a']),
+        ('SELECT id FROM a JOIN b ON b.id = (SELECT | FROM c)', ['c', 'a', 'b']),
+        ('SELECT id FROM a, LATERAL (SELECT id FROM b WHERE |', ['b', 'a']),
+        ('SELECT (SELECT COUNT(*) FROM b WHERE |) FROM a', ['b', 'a']),
+        ('UPDATE a SET id = (SELECT id FROM b WHERE |', ['b', 'a']),
+        # A derived table and a CTE can not.
+        ('SELECT id FROM a JOIN (SELECT | FROM b) d ON d.id = a.id', ['b']),
+        ('WITH c AS (SELECT | FROM b) SELECT id FROM a', ['b']),
+        # The tables of a sub-select are not used outside of it.
+        ('SELECT id FROM a WHERE id IN (SELECT id FROM b) AND |', ['a']),
+        ('SELECT id FROM (SELECT id FROM b) d WHERE |', ['d']),
+        # Other parentheses, and words that only look like the start of a query.
+        ('SELECT id FROM a WHERE (id = 1 OR |) ORDER BY id', ['a']),
+        ("SELECT 'UNION', `union` FROM a /* UNION SELECT */ WHERE |", ['a']),
+        # Statements in a routine.
+        ('CREATE PROCEDURE p() BEGIN SELECT id FROM a; SELECT | FROM b; SELECT id FROM c; END', ['b']),
+    ],
+)
+def test_extract_tables_at_position(marked_sql: str, expected: list[str]) -> None:
+    position = marked_sql.index('|')
+    tables = extract_tables_at_position(marked_sql.replace('|', ''), position)
+    assert [table for _schema, table, _alias in tables] == expected
 
 
 def test_is_subselect_returns_false_for_non_group_token():

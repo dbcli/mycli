@@ -3,6 +3,7 @@ Upcoming (TBD)
 
 Features
 --------
+* Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 * Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
 
 
