@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
+import sys
 from typing import Any, Generator, Literal
 
 import sqlglot
@@ -64,6 +66,20 @@ _CLAUSE_KEYWORDS: frozenset[str] = _JOIN_KEYWORDS | {
     'VALUES',
     'WHERE',
 }
+
+_SET_OPERATORS: frozenset[str] = frozenset({'UNION', 'UNION ALL', 'INTERSECT', 'EXCEPT'})
+
+
+@dataclass
+class _QueryLevel:
+    """A level of parentheses, and the current query in it."""
+
+    opening: int
+    start: int
+    end: int = sys.maxsize
+    closing: int = sys.maxsize
+    is_query: bool = False
+    clause: str = ''
 
 
 def last_word(
@@ -254,6 +270,72 @@ def extract_tables(sql: str) -> list[tuple[str | None, str, str]]:
     insert_stmt = parsed[0].token_first().value.lower() == "insert"
     stream = extract_from_part(parsed[0], stop_at_punctuation=insert_stmt)
     return list(extract_table_identifiers(stream))
+
+
+def isolate_queries(sql: str, position: int) -> list[str]:
+    """Return the query at a position, followed by the queries around it.
+
+    Set operators such as UNION separate queries. The queries around a
+    sub-select are returned without it, and only if it can use their tables,
+    which is not the case in a FROM clause or a CTE.
+    """
+    levels = [_QueryLevel(0, 0, is_query=True)]
+    levels_at_position: list[_QueryLevel] = []
+    offset = 0
+    for ttype, value in sqlparse.lexer.tokenize(sql):
+        if offset >= position and not levels_at_position:
+            levels_at_position = levels.copy()
+        keyword = ' '.join(value.upper().split()) if ttype in Keyword else ''
+        level = levels[-1]
+        next_offset = offset + len(value)
+        if value == '(':
+            levels.append(_QueryLevel(next_offset, next_offset))
+        elif value == ')' and len(levels) > 1:
+            levels.pop()
+            level.closing = offset
+            level.end = min(level.end, offset)
+        elif value == ';':
+            if levels_at_position:
+                sql = sql[:offset]
+                break
+            levels = [_QueryLevel(next_offset, next_offset, is_query=True)]
+        elif keyword in _SET_OPERATORS:
+            if levels_at_position:
+                level.end = min(level.end, offset)
+            else:
+                level.start = next_offset
+        elif keyword and not levels_at_position:
+            if keyword in ('ORDER BY', 'UPDATE'):
+                # After a UNION, these use the names of its first query.
+                level.start = level.opening
+            if keyword == 'SELECT':
+                level.is_query = True
+            if keyword in _CLAUSE_KEYWORDS or keyword in ('LATERAL', 'WITH'):
+                level.clause = keyword
+        offset = next_offset
+
+    queries: list[str] = []
+    inner: _QueryLevel | None = None
+    for level in reversed(levels_at_position or levels):
+        if inner and (level.clause in _JOIN_KEYWORDS or level.clause in ('FROM', 'WITH')):
+            break
+        if level.is_query:
+            if inner:
+                queries.append(sql[level.start : inner.opening] + sql[inner.closing : level.end])
+            else:
+                queries.append(sql[level.start : level.end])
+            inner = level
+    return queries
+
+
+def extract_tables_at_position(sql: str, position: int) -> list[tuple[str | None, str, str]]:
+    """Extract the tables that can be used at a position in an SQL statement.
+
+    Returns a list of (schema, table, alias) tuples
+
+    """
+    tables = (table for query in isolate_queries(sql, position) for table in extract_tables(query))
+    return list(dict.fromkeys(tables))
 
 
 def extract_columns_from_select(sql: str) -> list[str]:
