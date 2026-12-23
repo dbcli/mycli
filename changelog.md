@@ -24,6 +24,7 @@ Bug Fixes
 * Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
 * Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
 * Preserve quoted filenames and literal backslashes in `/source` completions.
+* Accept case-insensitive mysql and mysqlx schemes in DSN URIs.
 
 
 Internal
