@@ -356,7 +356,7 @@ def set_redirect(
 ) -> list[SQLResult]:
     if command_part:
         if file_part:
-            PIPE_ONCE['stdout_file'] = file_part
+            PIPE_ONCE['stdout_file'] = os.path.expanduser(file_part)
             PIPE_ONCE['stdout_mode'] = 'w' if file_operator_part == '>' else 'a'
         return set_pipe_once(command_part, start_new_session=start_new_session)
     if not file_part:

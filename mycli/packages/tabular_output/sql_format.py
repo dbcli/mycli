@@ -67,6 +67,10 @@ def adapter(data: list[str], headers: list[str], table_format: Union[str, None] 
         keys = 1
         if len(s) > 2:
             keys = int(s[-1])
+        # With every column used as a key there is nothing to SET, and
+        # "UPDATE ... SET WHERE ..." is not valid SQL.
+        if len(headers) <= keys:
+            return
         for d in data:
             yield f'UPDATE {table_name} SET'
             prefix = "  "

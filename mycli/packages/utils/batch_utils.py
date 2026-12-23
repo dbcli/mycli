@@ -5,9 +5,9 @@ import sqlglot
 from sqlglot.tokens import TokenType
 import sqlparse
 
-from mycli.packages.utils.sqlparse_utils import use_mysql_hash_comments
+from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
 
-use_mysql_hash_comments()
+use_mysql_lexer_patterns()
 
 MAX_MULTILINE_BATCH_STATEMENT = 5000
 
@@ -21,6 +21,26 @@ def _has_tokens(text: str) -> bool:
         return bool(sqlglot.tokenize(text, read='mysql'))
     except sqlglot.errors.TokenError:
         return True
+
+
+def _has_semicolon(text: str) -> bool:
+    try:
+        return any(token.token_type == TokenType.SEMICOLON for token in sqlglot.tokenize(text, read='mysql'))
+    except sqlglot.errors.TokenError:
+        return ';' in text
+
+
+def _ends_with_custom_delimiter(statement: str, delimiter: str) -> bool:
+    if not statement.endswith(delimiter):
+        return False
+    # Probe the same position with a semicolon so the tokenizer needn't
+    # recognize arbitrary delimiters. A comment can hide it after an earlier ';'.
+    body = statement[: -len(delimiter)]
+    try:
+        tokens = sqlglot.tokenize(body + ';', read='mysql')
+    except sqlglot.errors.TokenError:
+        return False
+    return bool(tokens) and tokens[-1].token_type == TokenType.SEMICOLON and tokens[-1].start == len(body)
 
 
 def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, None]:
@@ -39,18 +59,28 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             statements = ''
             line_counter = 0
             continue
-        if LINE_COMMAND_RE.match(batch_text) and not _has_tokens(statements) and not batch_text.rstrip().endswith(delimiter):
-            yield (batch_text.strip(), batch_counter)
-            batch_counter += 1
-            statements = ''
-            line_counter = 0
-            continue
+        if LINE_COMMAND_RE.match(batch_text) and not _has_tokens(statements):
+            command = batch_text.strip()
+            terminated = command.endswith(delimiter)
+            # `use` and `source` need no semicolon: they end where their line ends.
+            # If the line does have a semicolon, the SQL after that semicolon may
+            # continue on the next line, so don't end the statement here. The
+            # exception is a line whose last command is another `use` or `source`.
+            if delimiter != ';' or not _has_semicolon(command) or (not terminated and LINE_COMMAND_RE.match(sqlparse.split(command)[-1])):
+                # A source filename can contain SQL comment markers such as '#'.
+                if terminated:
+                    command = command[: -len(delimiter)].rstrip()
+                yield (command, batch_counter)
+                batch_counter += 1
+                statements = ''
+                line_counter = 0
+                continue
         statements += batch_text
         if delimiter != ';':
             statement = statements.rstrip()
             # A custom delimiter is only recognized at the end of a line, so
             # two statements on one line are sent together as one
-            if statement.endswith(delimiter):
+            if _ends_with_custom_delimiter(statement, delimiter):
                 yield (statement[: -len(delimiter)].strip(), batch_counter)
                 batch_counter += 1
                 statements = ''

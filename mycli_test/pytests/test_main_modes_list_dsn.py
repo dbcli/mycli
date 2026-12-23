@@ -279,7 +279,7 @@ try:
 except SystemExit as exc:
     assert exc.code == 0
 prefixes = ('mycli.client', 'mycli.main_modes.repl', 'mycli.packages.special_commands',
-            'sqlglot', 'prompt_toolkit', 'llm', 'pymysql', 'keyring', 'Cryptodome.Cipher.AES')
+            'sqlglot', 'prompt_toolkit', 'llm', 'pymysql', 'keyring', 'cryptography.hazmat.primitives.ciphers')
 loaded = sorted(name for name in sys.modules if any(name == prefix or name.startswith(prefix + '.') for prefix in prefixes))
 assert not loaded, loaded
 '''

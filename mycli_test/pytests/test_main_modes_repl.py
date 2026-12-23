@@ -2747,7 +2747,7 @@ def test_one_iteration_writes_transformed_polars_parquet(monkeypatch: pytest.Mon
     assert hook_calls == [('post {}', 'orders.parquet')]
 
 
-@pytest.mark.parametrize('path', ['orders.png', 'orders.pdf', 'orders.svg', 'orders.html'])
+@pytest.mark.parametrize('path', ['orders.png', 'orders.pdf', 'orders.svg', 'orders.html', '~/x.parquet'])
 def test_one_iteration_writes_polars_plot_and_runs_post_redirect_hook(
     monkeypatch: pytest.MonkeyPatch,
     path: str,
@@ -2805,7 +2805,7 @@ def test_one_iteration_writes_polars_plot_and_runs_post_redirect_hook(
     )
 
     assert run_calls == [path]
-    assert hook_calls == [('post {}', path)]
+    assert hook_calls == [('post {}', os.path.expanduser(path))]
 
 
 def test_one_iteration_reports_polars_post_redirect_hook_error(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -98,6 +98,22 @@ def test_update_matches_null_key_with_is_null(formatter: Mock) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ('headers', 'table_format'),
+    [
+        (['id'], 'sql-update'),
+        (['id'], 'sql-update-1'),
+        (['id', 'group'], 'sql-update-2'),
+        (['id'], 'sql-update-2'),
+    ],
+)
+def test_update_without_columns_to_set_emits_nothing(formatter: Mock, headers: list[str], table_format: str) -> None:
+    # Every column is a key, so there is nothing to SET, and "UPDATE ... SET WHERE ..." is not valid SQL.
+    rows = [list(range(len(headers))), list(range(10, 10 + len(headers)))]
+
+    assert list(sql_format.adapter(cast(Any, rows), headers, table_format=table_format)) == []
+
+
 def test_insert_escapes_backticks_in_column_names(formatter: Mock) -> None:
     assert list(sql_format.adapter(cast(Any, [[1, 2]]), ['id', 'a`b'], table_format='sql-insert')) == [
         'INSERT INTO `records` (`id`, `a``b`) VALUES',

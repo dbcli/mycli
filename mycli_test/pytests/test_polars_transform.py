@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Iterator, Sequence
@@ -1470,3 +1471,13 @@ def test_run_polars_transform_rejects_non_single_tabular_result(results: Iterato
 def test_run_polars_transform_reports_expression_error() -> None:
     with pytest.raises(PolarsTransformError, match='ZeroDivisionError'):
         run_polars_transform(make_transform('1 / 0'), iter([SQLResult(header=['id'], rows=[(1,)])]))
+
+
+def test_run_polars_transform_expands_user_in_plot_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+
+    result = run_polars_transform(make_transform('alt.Plot(df)'), iter([SQLResult(header=['id'], rows=[(1,)])]), '~/plot.html')
+
+    assert FakePlot.saved_paths[-1] == os.path.expanduser('~/plot.html')
+    assert result.status == 'Wrote HTML document to ~/plot.html.'

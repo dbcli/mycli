@@ -307,7 +307,7 @@ class ClientCommandsMixin:
         try:
             file_h = open(os.path.expanduser(filename), encoding='utf-8-sig')
         except OSError as error:
-            yield SQLResult(status=str(error))
+            yield SQLResult(status=str(error), is_error=True)
             return
 
         assert isinstance(self.sql_execute, SQLExecute)
@@ -320,7 +320,7 @@ class ClientCommandsMixin:
                 except StopIteration:
                     return
                 except (OSError, ValueError) as error:
-                    yield SQLResult(status=str(error))
+                    yield SQLResult(status=str(error), is_error=True)
                     return
 
                 special_query = query.rstrip(';')

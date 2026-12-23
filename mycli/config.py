@@ -1,4 +1,4 @@
-__lazy_modules__ = ['Cryptodome.Cipher']
+__lazy_modules__ = ['cryptography.hazmat.primitives.ciphers']
 
 from copy import copy
 from importlib import resources
@@ -13,7 +13,7 @@ import tempfile
 from typing import IO, Any, BinaryIO, Literal
 
 from configobj import ConfigObj, ConfigObjError
-from Cryptodome.Cipher import AES
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 logger = logging.getLogger(__name__)
 SYSTEM_CONFIG_FILES: list[str | IO[str]] = ['/etc/myclirc']
@@ -314,7 +314,7 @@ def read_and_decrypt_mylogin_cnf(f: BinaryIO) -> BytesIO | None:
 
     # Create a bytes buffer to hold the plaintext.
     plaintext = BytesIO()
-    aes = AES.new(rkey_b, AES.MODE_ECB)
+    aes = Cipher(algorithms.AES(rkey_b), modes.ECB()).decryptor()
 
     while True:
         # Read the length of the ciphertext.
@@ -325,7 +325,7 @@ def read_and_decrypt_mylogin_cnf(f: BinaryIO) -> BytesIO | None:
 
         # Read cipher_len bytes from the file and decrypt.
         cipher = f.read(cipher_len)
-        plain = _remove_pad(b"".join([aes.decrypt(cipher[i : i + 16]) for i in range(0, cipher_len, 16)]))
+        plain = _remove_pad(b"".join([aes.update(cipher[i : i + 16]) for i in range(0, cipher_len, 16)]))
         if plain is False:
             continue
         plaintext.write(plain)

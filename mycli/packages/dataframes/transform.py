@@ -513,7 +513,7 @@ def run_polars_transform(
             if plot_format == 'png':
                 save_kwargs['ppi'] = plot_ppi
             try:
-                value.save(output_path, **save_kwargs)
+                value.save(os.path.expanduser(output_path), **save_kwargs)
             except Exception as exc:
                 raise PolarsTransformError(
                     f'Unable to write {plot_format.upper()} file "{output_path}": {type(exc).__name__}: {exc}'
