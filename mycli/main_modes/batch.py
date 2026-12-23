@@ -64,7 +64,11 @@ def replay_checkpoint_file(
                 if progress:
                     spinner.fail('✘')
                 raise CheckpointReplayError(f'Error reading --batch file: {batch_path}: {e}') from None
-            for checkpoint_statement, _checkpoint_counter in statements_from_filehandle(checkpoint_h):
+            # Compare the checkpoint as text. It holds each statement as it ran,
+            # without its custom delimiter, so it can't be split back apart.
+            checkpoint_text = checkpoint_h.read().rstrip('\n')
+            matched_chars = 0  # how much of the checkpoint the batch statements have accounted for
+            while matched_chars < len(checkpoint_text):
                 try:
                     batch_statement, _batch_counter = next(batch_gen)
                 except StopIteration:
@@ -75,10 +79,17 @@ def replay_checkpoint_file(
                     if progress:
                         spinner.fail('✘')
                     raise CheckpointReplayError(f'Error reading --batch file: {batch_path}: {e}') from None
-                if checkpoint_statement != batch_statement:
+                expected = batch_statement.rstrip('\n')
+                statement_end = matched_chars + len(expected)
+                if not checkpoint_text.startswith(expected, matched_chars) or checkpoint_text[statement_end : statement_end + 1] not in (
+                    '',
+                    '\n',
+                ):
                     if progress:
                         spinner.fail('✘')
-                    raise CheckpointReplayError(f'Statement mismatch: {checkpoint_statement}.')
+                    mismatch = checkpoint_text[matched_chars:].partition('\n')[0]
+                    raise CheckpointReplayError(f'Statement mismatch: {mismatch}.')
+                matched_chars = statement_end + 1
                 completed_count += 1
             if progress:
                 spinner.ok('✔')

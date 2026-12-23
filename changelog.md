@@ -21,6 +21,7 @@ Bug Fixes
 * Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
 * Skip unreadable directories in path completion instead of raising `PermissionError`.
 * Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
+* Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
 
 
 Internal
