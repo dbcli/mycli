@@ -2081,3 +2081,33 @@ def test_close_does_nothing_when_connection_is_none() -> None:
     executor = make_executor_for_run_tests()
 
     executor.close()
+
+
+def test_run_records_the_statement_of_each_result(monkeypatch) -> None:
+    def fake_execute(_cur: FakeQueryCursor, _sql: str) -> list[SQLResult]:
+        raise sql_execute.CommandNotFound('not a special command')
+
+    monkeypatch.setattr(sql_execute, 'Connection', FakeQueryConnection)
+    monkeypatch.setattr(sql_execute, 'execute', fake_execute)
+    monkeypatch.setattr(sql_execute.io_commands, 'set_forced_horizontal_output', lambda value: None)
+    monkeypatch.setattr(SQLExecute, 'get_result', lambda _self, _cursor: SQLResult())
+
+    executor = make_executor_for_run_tests(FakeQueryConnection([FakeQueryCursor(), FakeQueryCursor()]))
+
+    assert [result.query for result in executor.run('select 1; select 2\\g')] == ['select 1', 'select 2']
+
+
+def test_run_records_the_command_of_a_special_command_result(monkeypatch) -> None:
+    def fake_execute(_cur: FakeQueryCursor, sql: str) -> list[SQLResult]:
+        if sql == '\\dt':
+            return [SQLResult(header=['Tables_in_db'])]
+        raise sql_execute.CommandNotFound('not a special command')
+
+    monkeypatch.setattr(sql_execute, 'Connection', FakeQueryConnection)
+    monkeypatch.setattr(sql_execute, 'execute', fake_execute)
+    monkeypatch.setattr(sql_execute.io_commands, 'set_forced_horizontal_output', lambda value: None)
+    monkeypatch.setattr(SQLExecute, 'get_result', lambda _self, _cursor: SQLResult())
+
+    executor = make_executor_for_run_tests(FakeQueryConnection([FakeQueryCursor(), FakeQueryCursor()]))
+
+    assert [result.query for result in executor.run('select * from a; \\dt')] == ['select * from a', '\\dt']

@@ -275,6 +275,12 @@ class OutputMixin(MyCliState):
         else:
             use_formatter = self.main_formatter
 
+        if result.query is not None:
+            # The sql-* formats take the table name from the statement of this result.
+            self.main_formatter.query = result.query
+            self.redirect_formatter.query = result.query
+            self.explorer_formatter.query = result.query
+
         is_expanded = is_expanded or use_formatter.format_name == "vertical"
         output: itertools.chain[str] = itertools.chain()
 

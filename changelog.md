@@ -14,6 +14,7 @@ Bug Fixes
 * Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
 * Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
 * Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
+* Name the table of each statement in `sql-insert` and `sql-update` output.
 
 
 v2.33.3 (2026/12/19)

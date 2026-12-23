@@ -512,7 +512,7 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
             cur.execute(sql)
             if cur.description:
                 header = [x[0] for x in cur.description]
-                yield SQLResult(preamble=preamble, header=header, rows=cur)
+                yield SQLResult(preamble=preamble, header=header, rows=cur, query=sql)
             else:
                 yield SQLResult(preamble=preamble)
 
@@ -1194,7 +1194,7 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
                 }
                 if cur.description:
                     header = [x[0] for x in cur.description]
-                    yield SQLResult(preamble=preamble, header=header, rows=cur, command=command)
+                    yield SQLResult(preamble=preamble, header=header, rows=cur, command=command, query=sql)
                 else:
                     yield SQLResult(preamble=preamble, command=command)
             sleep(seconds)

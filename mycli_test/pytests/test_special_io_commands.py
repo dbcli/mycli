@@ -1368,6 +1368,7 @@ def test_execute_favorite_query_returns_header_for_result_sets(monkeypatch) -> N
     results = list(io_commands.execute_favorite_query(cursor, 'rows'))
 
     assert results[0].preamble == '> select 2'
+    assert results[0].query == 'select 2'
     assert results[0].header == ['col']
     assert results[0].rows is cursor
 
@@ -2318,6 +2319,7 @@ def test_watch_query_returns_rows_without_destructive_confirmation(monkeypatch: 
         assert result.header == ['value']
         assert result.rows is cursor
         assert result.preamble == '> select 1;'
+        assert result.query == 'select 1'
         assert result.command == {'name': 'watch', 'seconds': 5.0}
         assert clear.call_count == int(clear_screen)
         message.assert_not_called()
