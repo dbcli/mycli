@@ -560,16 +560,15 @@ def is_dropping_database(queries: str, dbname: str | None) -> bool:
     dbname = normalize_db_name(dbname)
 
     for query in sqlparse.parse(unwrap_executable_comments(queries)):
-        keywords = [t for t in query.tokens if t.is_keyword]
-        if len(keywords) < 2:
+        # sqlparse reads names such as "admin" and "user" as keywords, so
+        # find the name by its position.
+        words = [t.value for t in query.flatten() if not (t.is_whitespace or t.ttype in Comment)]
+        words = [word for word in words if not {'IF', 'NOT', 'EXISTS'}.issuperset(word.upper().split())]
+        if len(words) < 3:
             continue
-        if keywords[0].normalized in ("DROP", "CREATE") and keywords[1].value.lower() in (
-            "database",
-            "schema",
-        ):
-            database_token = next((t for t in query.tokens if isinstance(t, Identifier)), None)
-            if database_token is not None and normalize_db_name(database_token.get_name()) == dbname:
-                result = keywords[0].normalized == "DROP"
+        verb, target, name = words[:3]
+        if verb.upper() in ('DROP', 'CREATE') and target.upper() in ('DATABASE', 'SCHEMA') and normalize_db_name(name) == dbname:
+            result = verb.upper() == 'DROP'
     return result
 
 
