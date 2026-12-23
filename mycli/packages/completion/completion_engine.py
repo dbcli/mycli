@@ -31,6 +31,20 @@ _ALTER_TABLE_COLUMN_RE = re.compile(
 )
 # COLUMN is optional after these, and other keywords such as INDEX can follow too.
 _ALTER_TABLE_CLAUSE_RE = re.compile(r"^\s*alter\s+table\s.*\s(?:drop|modify|change|alter)\s+$", re.IGNORECASE | re.DOTALL)
+# FROM is not the one of a SELECT here: a database or a user follows it.
+_SHOW_FROM_DATABASE_RE = re.compile(
+    r"^\s*show\s+(?:(?:extended|full|open)\s+)*(?:"
+    r"(?:tables|table\s+status|triggers|events)"
+    r"|(?:columns|fields|index|indexes|keys)\s+(?:from|in)\s+(?:`[^`]+`|[\w$]+)"
+    r")\s+(?:from|in)\s+$",
+    re.IGNORECASE,
+)
+_REVOKE_FROM_RE = re.compile(r"^\s*revoke\s.*\sfrom\s+$", re.IGNORECASE | re.DOTALL)
+# SHOW also takes IN before a table, in place of FROM.
+_SHOW_IN_TABLE_RE = re.compile(
+    r"^\s*show\s+(?:(?:extended|full)\s+)*(?:columns|fields|index|indexes|keys)\s+in\s+$",
+    re.IGNORECASE,
+)
 _IF_EXISTS_RE = re.compile(
     r"\b(database|schema|table|view|function|procedure|user)\s+if\s+(?:not\s+)?exists\s*$",
     re.IGNORECASE,
@@ -232,14 +246,14 @@ def _emit_lparen(ctx: SuggestContext) -> list[Suggestion]:
         return [{'type': 'column', 'tables': _tables(ctx), 'drop_unique': True}]
     if ctx.parsed_cb().tokens and ctx.parsed_cb().token_first() and ctx.parsed_cb().token_first().value.lower() == 'select':
         # If the lparen is preceeded by a space chances are we're about to
-        # do a sub-select.
-        if last_word(ctx.text_before_cursor, 'all_punctuations').startswith('('):
+        # do a sub-select, unless a qualified name such as "(t." follows it.
+        if last_word(ctx.text_before_cursor, 'all_punctuations').startswith('(') and not _parent_name(ctx):
             return _keyword_suggestions()
     elif ctx.parsed_cb().tokens and ctx.parsed_cb().token_first() and ctx.parsed_cb().token_first().value.lower() == 'show':
         return [{'type': 'show'}]
 
     # We're probably in a function argument list
-    return [{'type': 'column', 'tables': _tables(ctx)}]
+    return _emit_column_for_tables(ctx)
 
 
 def _emit_procedure(_ctx: SuggestContext) -> list[Suggestion]:
@@ -251,6 +265,9 @@ def _emit_character_set(_ctx: SuggestContext) -> list[Suggestion]:
 
 
 def _emit_column_for_tables(ctx: SuggestContext) -> list[Suggestion]:
+    if _parent_name(ctx):
+        # "ORDER BY t." needs the names that belong to t, as "SELECT t." does.
+        return _emit_select_like(ctx)
     return [{'type': 'column', 'tables': _tables(ctx)}]
 
 
@@ -718,8 +735,18 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         _emit_column_for_tables,
     ),
     SuggestRule(
+        'show_from_database',
+        lambda ctx: _text_matches(ctx, _SHOW_FROM_DATABASE_RE),
+        _emit_database,
+    ),
+    SuggestRule(
+        'revoke_from',
+        lambda ctx: _text_matches(ctx, _REVOKE_FROM_RE),
+        _emit_user,
+    ),
+    SuggestRule(
         'relation_keyword',
-        _token_is_relation_keyword,
+        lambda ctx: _token_is_relation_keyword(ctx) or _text_matches(ctx, _SHOW_IN_TABLE_RE),
         _emit_relation_like,
     ),
     SuggestRule(

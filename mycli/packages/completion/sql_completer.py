@@ -6,8 +6,6 @@ from enum import IntEnum
 import logging
 import os
 import re
-import shlex
-import subprocess
 from typing import Any, Collection, Generator, Iterable, Literal
 
 from jinja2 import TemplateError
@@ -1833,6 +1831,8 @@ class SQLCompleter(Completer):
                     partial_path = source_filename[1:] if quote else source_filename
                     if quote and partial_path.endswith(quote):
                         partial_path = partial_path[:-1]
+                    if quote == '"' and not WIN:
+                        partial_path = re.sub(r'\\([\\"])', r'\1', partial_path)
                     file_names_m = (
                         (
                             self._quote_source_path(path, quote),
@@ -1998,13 +1998,16 @@ class SQLCompleter(Completer):
         is_directory = path.endswith(('/', os.sep))
         if is_directory and any(character.isspace() for character in path) and not path.startswith(('/', '~', './')):
             path = f'./{path}'
-        if quote:
-            return f'{quote}{path}' if is_directory else f'{quote}{path}{quote}'
-        if not any(character.isspace() for character in path):
-            return path
-        if is_directory:
-            return f'"{path}' if WIN else f"'{path}"
-        return subprocess.list2cmdline([path]) if WIN else shlex.quote(path)
+        if quote is None:
+            needs_quotes = any(character.isspace() or character in "'\"" for character in path) or (not WIN and '\\' in path)
+            if not needs_quotes:
+                return path
+            quote = '"' if WIN else "'"
+        if quote == "'" and "'" in path:
+            quote = '"'
+        if not WIN and quote == '"':
+            path = path.replace('\\', '\\\\').replace('"', '\\"')
+        return f'{quote}{path}' if is_directory else f'{quote}{path}{quote}'
 
     def populate_scoped_cols(self, scoped_tbls: list[tuple[str | None, str, str | None]]) -> list[str]:
         """Find all columns in a set of scoped_tables

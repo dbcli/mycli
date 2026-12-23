@@ -1,6 +1,11 @@
 Upcoming (TBD)
 ==============
 
+Features
+--------
+* Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+
+
 Bug Fixes
 --------
 * Keep completing quoted enum values after a space in WHERE and HAVING clauses.
@@ -23,7 +28,10 @@ Bug Fixes
 * Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
 * Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
 * Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
-* Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Preserve quoted filenames and literal backslashes in `/source` completions.
+* Accept case-insensitive mysql and mysqlx schemes in DSN URIs.
+* Complete only the columns of `t` after `t.` in `ORDER BY`, `SET`, function calls and more.
+* Complete databases after `SHOW TABLES FROM` or `IN`, and users after `REVOKE ... FROM`.
 
 
 Internal
