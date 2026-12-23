@@ -1,6 +1,11 @@
 Upcoming (TBD)
 ==============
 
+Features
+--------
+* Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+
+
 Bug Fixes
 --------
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.

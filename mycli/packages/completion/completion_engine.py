@@ -13,7 +13,7 @@ from mycli.packages.special_commands.favorite_queries import FAVORITE_SUBCOMMAND
 from mycli.packages.special_commands.main import COMMANDS as SPECIAL_COMMANDS
 from mycli.packages.special_commands.main import parse_special_command
 from mycli.packages.special_commands.source import SOURCE_BOOLEAN_OPTIONS, SOURCE_OPTIONS
-from mycli.packages.utils.sql_utils import extract_tables, find_prev_keyword, last_word
+from mycli.packages.utils.sql_utils import extract_tables_at_position, find_prev_keyword, last_word
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
@@ -173,7 +173,7 @@ def _parent_name(ctx: SuggestContext) -> str | list[Any]:
 
 
 def _tables(ctx: SuggestContext) -> list[tuple[str | None, str, str]]:
-    return extract_tables(ctx.full_text)
+    return extract_tables_at_position(ctx.full_text, len(ctx.text_before_cursor))
 
 
 def _aliases(tables: list[tuple[str | None, str, str]]) -> list[str]:
@@ -807,7 +807,7 @@ def _enum_value_suggestion(text_before_cursor: str, full_text: str) -> dict[str,
 
     return {
         "type": "enum_value",
-        "tables": extract_tables(full_text),
+        "tables": extract_tables_at_position(full_text, len(text_before_cursor)),
         "column": column,
         "parent": parent,
     }

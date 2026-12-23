@@ -1914,6 +1914,44 @@ def test_outer_table_reference_in_exists_subquery_suggests_columns():
 
 
 @pytest.mark.parametrize(
+    'text',
+    [
+        'SELECT id FROM foo UNION SELECT | FROM bar b',
+        'SELECT id FROM foo UNION SELECT id FROM bar b WHERE |',
+        'SELECT id FROM foo UNION SELECT id FROM bar b WHERE id = 1 AND |',
+        'SELECT * FROM foo JOIN (SELECT | FROM bar b) d ON d.id = foo.id',
+    ],
+)
+def test_suggests_cols_of_the_current_query(text: str) -> None:
+    before_cursor, after_cursor = text.split('|')
+    suggestions = suggest_type(before_cursor + after_cursor, before_cursor)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'bar', 'b')]},
+        {'type': 'function', 'schema': []},
+        {'type': 'introducer'},
+        {'type': 'alias', 'aliases': ['b']},
+    ])
+
+
+def test_sub_select_suggests_cols_of_both_queries() -> None:
+    before_cursor = 'SELECT * FROM foo f WHERE id IN (SELECT '
+    suggestions = suggest_type(before_cursor + ' FROM bar b)', before_cursor)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'bar', 'b'), (None, 'foo', 'f')]},
+        {'type': 'function', 'schema': []},
+        {'type': 'introducer'},
+        {'type': 'alias', 'aliases': ['b', 'f']},
+    ])
+
+
+def test_union_suggests_enum_values_of_its_query() -> None:
+    text = "SELECT id FROM foo UNION SELECT id FROM bar WHERE status = '"
+    (suggestion,) = suggest_type(text, text)
+    assert suggestion['type'] == 'enum_value'
+    assert suggestion['tables'] == [(None, 'bar', None)]
+
+
+@pytest.mark.parametrize(
     "expression",
     [
         "SELECT * FROM (SELECT * FROM ",
