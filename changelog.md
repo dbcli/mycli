@@ -3,7 +3,6 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
-* Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
 * Keep completing quoted enum values after a space in WHERE and HAVING clauses.
 * Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
 * Exit non-zero when `/source` cannot open or read its file under `--execute`.
@@ -15,6 +14,7 @@ Bug Fixes
 * Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
 * Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
 * Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
+* Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
 
 
 v2.33.3 (2026/12/19)
