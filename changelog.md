@@ -5,6 +5,10 @@ Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
+Bug Fixes
+--------
+* Continue startup with an error message when the log file cannot be opened.
+
 
 v2.34.0 (2026/12/23)
 ==============
