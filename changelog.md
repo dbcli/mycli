@@ -16,6 +16,7 @@ Bug Fixes
 * Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
 * Complete columns while the typed word is also a keyword, such as `type` after `WHERE`.
 * Notice a drop of the current database when its name is also a keyword, such as `admin`.
+* Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
 
 
 v2.33.3 (2026/12/19)
