@@ -2343,6 +2343,8 @@ def test_case_with_table_alias() -> None:
         {'type': 'view', 'schema': 'f'},
         {'type': 'function', 'schema': 'f'},
     ])
+
+
 @pytest.mark.parametrize('word', ['type', 'user', 'as', 'update', 'foo.type'])
 @pytest.mark.parametrize(
     'text',
