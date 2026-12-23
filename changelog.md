@@ -14,6 +14,8 @@ Bug Fixes
 * Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
 * Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
 * Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
+* Complete columns while the typed word is also a keyword, such as `type` after `WHERE`.
+* Notice a drop of the current database when its name is also a keyword, such as `admin`.
 * Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
 
 
