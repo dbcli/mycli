@@ -2343,6 +2343,28 @@ def test_case_with_table_alias() -> None:
         {'type': 'view', 'schema': 'f'},
         {'type': 'function', 'schema': 'f'},
     ])
+@pytest.mark.parametrize('word', ['type', 'user', 'as', 'update', 'foo.type'])
+@pytest.mark.parametrize(
+    'text',
+    [
+        'select a, ',
+        'select * from foo where ',
+        'select * from foo where not ',
+        'select * from foo where (',
+        'select * from foo where a = 1 and ',
+        'select * from foo where exists (select 1 from ',
+        'delete from foo where ',
+    ],
+)
+def test_typed_word_that_is_a_keyword(text: str, word: str) -> None:
+    other_word = word.replace(word.split('.')[-1], 'other')
+    assert suggest_type(text + word, text + word) == suggest_type(text + other_word, text + other_word)
+
+
+@pytest.mark.parametrize('text', ['select max(', 'select * from foo join bar using (', 'insert into foo ('])
+def test_typed_where_after_lparen(text: str) -> None:
+    suggestions = suggest_type(f'{text}where', f'{text}where')
+    assert 'column' in [suggestion['type'] for suggestion in suggestions]
 
 
 def test_table_comma_after_alias_with_as() -> None:
