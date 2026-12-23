@@ -23,6 +23,7 @@ Bug Fixes
 * Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
 * Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
 * Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
+* Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
 
 Internal
