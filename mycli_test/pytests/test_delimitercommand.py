@@ -212,13 +212,14 @@ def test_queries_iter_keeps_routine_with_repeat_loop_whole(body: str) -> None:
 
 def test_queries_iter_handles_delimiter_change_reducing_remaining_query_count() -> None:
     command = DelimiterCommand()
-    queries = command.queries_iter('delimiter $$; select 1; select 2;')
+    queries = command.queries_iter('select 1; delimiter $$; select 2; select 3;')
 
+    assert next(queries) == 'select 1'
     assert next(queries) == 'delimiter $$'
 
     command.set('$$')
 
-    assert list(queries) == ['select 1; select 2;;']
+    assert list(queries) == ['select 2; select 3;;']
 
 
 def test_queries_iter_handles_delimiter_change_collapsing_remaining_queries_to_empty(
