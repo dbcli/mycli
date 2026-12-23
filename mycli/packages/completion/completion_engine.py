@@ -211,6 +211,9 @@ def _emit_lparen(ctx: SuggestContext) -> list[Suggestion]:
         # Check for a subquery expression (cases 3 & 4)
         where = ctx.parsed_cb().tokens[-1]
         _idx, prev_tok = where.token_prev(len(where.tokens) - 1)
+        if prev_tok is None:
+            # The word being typed is "where" itself.
+            return column_suggestions
 
         if isinstance(prev_tok, Comparison):
             # e.g. "SELECT foo FROM bar WHERE foo = ANY("

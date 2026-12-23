@@ -15,6 +15,8 @@ Bug Fixes
 * Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
 * Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
 * Suggest columns in `ALTER TABLE` after `DROP`, `MODIFY`, `CHANGE`, `RENAME COLUMN` and `AFTER`.
+* Complete columns while the typed word is also a keyword, such as `type` after `WHERE`.
+* Notice a drop of the current database when its name is also a keyword, such as `admin`.
 
 
 v2.33.3 (2026/12/19)
