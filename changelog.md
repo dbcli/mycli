@@ -19,7 +19,15 @@ Bug Fixes
 * Notice a drop of the current database when its name is also a keyword, such as `admin`.
 * Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
 * Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
+* Skip unreadable directories in path completion instead of raising `PermissionError`.
+* Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
+* Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
 * Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
+
+
+Internal
+--------
+* Update `cli_helpers` dependency to v3.0.1.
 
 
 v2.33.3 (2026/12/19)

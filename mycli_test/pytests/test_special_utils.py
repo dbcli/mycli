@@ -421,3 +421,11 @@ def test_compute_current_dsn_includes_non_default_character_set() -> None:
     cursor = SimpleNamespace(connection=connection)
 
     assert compute_current_dsn(cursor) == 'mysql://alice@localhost:3306/mysql?character_set=latin1'
+
+
+def test_handle_cd_command_expands_user(monkeypatch: pytest.MonkeyPatch) -> None:
+    directories: list[str] = []
+    monkeypatch.setattr(special_command_utils.os, 'chdir', directories.append)
+
+    assert handle_cd_command(['cd', '~/sql']) == (True, None)
+    assert directories == [os.path.expanduser('~/sql')]
