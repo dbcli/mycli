@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Features
+--------
+* Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
+
+
 v2.34.0 (2026/12/23)
 ==============
 

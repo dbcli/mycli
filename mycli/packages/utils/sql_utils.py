@@ -191,7 +191,8 @@ def extract_from_part(parsed: TokenList, stop_at_punctuation: bool = True) -> Ge
             # Also 'SELECT * FROM abc JOIN def' will trigger this elif
             # condition. So we need to ignore the keyword JOIN and its variants
             # INNER JOIN, FULL OUTER JOIN, etc.
-            elif item.ttype is Keyword and item.value.upper() != "FROM" and not is_join:
+            # 'LOAD DATA INFILE "f" INTO TABLE abc' has two prefixes in a row.
+            elif item.ttype is Keyword and item.value.upper() not in ("FROM", "TABLE") and not is_join:
                 return None
             else:
                 yield item
