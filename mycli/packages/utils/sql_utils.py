@@ -346,25 +346,32 @@ def extract_tables_from_complete_statements(sql: str) -> list[tuple[str | None, 
     return tables
 
 
-def _ends_with_operator(tokens: list[Token]) -> bool:
-    """Check if the last token is an operator or a comma.
+def _without_typed_word(tokens: list[Token]) -> list[Token]:
+    """Remove a word at the very end, which is still being typed, and a NOT before it.
 
-    A word at the very end is still being typed, so it is ignored.
+    sqlparse can call the word a keyword, although it is a name or the start of one.
     """
     is_typing = True
-    for token in reversed(tokens):
+    for index, token in reversed(list(enumerate(tokens))):
         if token.is_whitespace or token.ttype in Comment:
             is_typing = False
         elif is_typing and (token.is_keyword or token.ttype in Name or token.value in ('.', '`')):
             continue
         elif token.value.upper() != 'NOT':
-            return (
-                token.ttype in Operator
-                or token.ttype in Assignment
-                or token.value == ','
-                or token.value.upper() in ('AND', 'OR', 'BETWEEN')
-            )
-    return False
+            return tokens[: index + 1]
+    return []
+
+
+def _ends_with_operator(tokens: list[Token]) -> bool:
+    """Check if the last token is an operator or a comma."""
+    if not tokens:
+        return False
+    token = tokens[-1]
+    return token.ttype in Operator or token.ttype in Assignment or token.value == ',' or token.value.upper() in ('AND', 'OR', 'BETWEEN')
+
+
+def _starts_clause(token: Token) -> bool:
+    return token.value == '(' or ' '.join(token.value.upper().split()) in _CLAUSE_KEYWORDS
 
 
 def _find_clause_keyword(tokens: list[Token]) -> Token | None:
@@ -379,7 +386,9 @@ def _find_clause_keyword(tokens: list[Token]) -> Token | None:
         return None
     if first.ttype is not DML and not any(token.normalized == 'SELECT' for token in tokens):
         return None
-    if not _ends_with_operator(tokens):
+
+    tokens = _without_typed_word(tokens)
+    if not (_ends_with_operator(tokens) or (tokens and _starts_clause(tokens[-1]))):
         return None
 
     depth = 0
@@ -389,10 +398,10 @@ def _find_clause_keyword(tokens: list[Token]) -> Token | None:
         elif depth:
             if token.value == '(':
                 depth -= 1
-        elif token.value.upper() == 'VALUES' and _ends_with_operator(tokens[:index]):
+        elif token.value.upper() == 'VALUES' and _ends_with_operator(_without_typed_word(tokens[:index])):
             # The VALUES() function in ON DUPLICATE KEY UPDATE.
             continue
-        elif token.value == '(' or ' '.join(token.value.upper().split()) in _CLAUSE_KEYWORDS:
+        elif _starts_clause(token):
             return token
     return None
 
@@ -551,16 +560,15 @@ def is_dropping_database(queries: str, dbname: str | None) -> bool:
     dbname = normalize_db_name(dbname)
 
     for query in sqlparse.parse(unwrap_executable_comments(queries)):
-        keywords = [t for t in query.tokens if t.is_keyword]
-        if len(keywords) < 2:
+        # sqlparse reads names such as "admin" and "user" as keywords, so
+        # find the name by its position.
+        words = [t.value for t in query.flatten() if not (t.is_whitespace or t.ttype in Comment)]
+        words = [word for word in words if not {'IF', 'NOT', 'EXISTS'}.issuperset(word.upper().split())]
+        if len(words) < 3:
             continue
-        if keywords[0].normalized in ("DROP", "CREATE") and keywords[1].value.lower() in (
-            "database",
-            "schema",
-        ):
-            database_token = next((t for t in query.tokens if isinstance(t, Identifier)), None)
-            if database_token is not None and normalize_db_name(database_token.get_name()) == dbname:
-                result = keywords[0].normalized == "DROP"
+        verb, target, name = words[:3]
+        if verb.upper() in ('DROP', 'CREATE') and target.upper() in ('DATABASE', 'SCHEMA') and normalize_db_name(name) == dbname:
+            result = verb.upper() == 'DROP'
     return result
 
 
