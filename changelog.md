@@ -21,6 +21,11 @@ Bug Fixes
 * Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
 
 
+Internal
+--------
+* Update `cli_helpers` dependency to v3.0.1.
+
+
 v2.33.3 (2026/12/19)
 ==============
 
