@@ -3,31 +3,42 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
-* Keep completing quoted enum values after a space in WHERE and HAVING clauses.
-* Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
+* Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
+
+
+v2.34.0 (2026/12/23)
+==============
+
+Features
+--------
 * Exit non-zero when `/source` cannot open or read its file under `--execute`.
+* Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
+* Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
+* Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
+* Suggest columns in `ALTER TABLE` after `DROP`, `MODIFY`, `CHANGE`, `RENAME COLUMN` and `AFTER`.
+* Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
+* Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
+* Accept case-insensitive `mysql` and `mysqlx` schemes in DSN URIs.
+* Complete only the columns of `t` after `t.` in `ORDER BY`, `SET`, function calls and more.
+* Complete databases after `SHOW TABLES FROM` or `IN`, and users after `REVOKE ... FROM`.
+
+
+Bug Fixes
+--------
+* Keep completing quoted enum values after a space in `WHERE` and `HAVING` clauses.
+* Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
 * Find shell redirects and offer Polars completions after MySQL escapes, backticks and `#` comments.
 * Print an error instead of a traceback for a DSN URI with an invalid port or unclosed IPv6 bracket.
 * Avoid crashes when trimming a footer or checking the width of empty formatter output.
 * Don't split stored routines after a `REPEAT` loop in batch input, `/source` and `--execute`.
 * Print an error instead of a traceback for a non-integer DSN `keepalive_ticks`, and ignore a blank one.
-* Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
-* Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
-* Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
-* Suggest columns in `ALTER TABLE` after `DROP`, `MODIFY`, `CHANGE`, `RENAME COLUMN` and `AFTER`.
 * Complete columns while the typed word is also a keyword, such as `type` after `WHERE`.
 * Notice a drop of the current database when its name is also a keyword, such as `admin`.
 * Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
-* Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
 * Skip unreadable directories in path completion instead of raising `PermissionError`.
-* Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
 * Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
 * Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
 * Preserve quoted filenames and literal backslashes in `/source` completions.
-* Accept case-insensitive mysql and mysqlx schemes in DSN URIs.
-* Complete only the columns of `t` after `t.` in `ORDER BY`, `SET`, function calls and more.
-* Complete databases after `SHOW TABLES FROM` or `IN`, and users after `REVOKE ... FROM`.
-* Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
 
 
 Internal
