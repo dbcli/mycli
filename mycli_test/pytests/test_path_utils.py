@@ -209,3 +209,20 @@ def test_guess_socket_location_prunes_dirs_and_returns_none(monkeypatch: pytest.
     monkeypatch.setattr(path_utils.os, 'walk', fake_walk)
     assert path_utils.guess_socket_location() is None
     assert walked_dirs[0] == ['mysql-data', 'mysqlx']
+
+
+def test_suggest_path_by_prefix_skips_unreadable_directory(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    (tmp_path / 'my_dumps').mkdir()
+    (tmp_path / 'my_dumps' / 'a.sql').touch()
+    (tmp_path / 'my_private').mkdir()
+    real_listdir = os.listdir
+
+    def listdir(path: str) -> list[str]:
+        if os.path.basename(path) == 'my_private':
+            raise PermissionError(13, 'Permission denied', path)
+        return real_listdir(path)
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(path_utils.os, 'listdir', listdir)
+
+    assert path_utils.suggest_path_by_prefix('./my/a') == ['./my_dumps/a.sql']
