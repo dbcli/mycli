@@ -513,7 +513,7 @@ def test_split_sql_by_delimiter():
 def test_switch_delimiter_within_query():
     mycli.packages.special_commands.set_delimiter(";")
     sql_input = "select 1; delimiter $$ select 2 $$ select 3 $$"
-    queries = ("select 1", "delimiter $$ select 2 $$ select 3 $$")
+    queries = ("select 1", "delimiter $$", "select 2 $$ select 3 $$")
     for query, parsed_query in zip(queries, mycli.packages.special_commands.split_queries(sql_input), strict=True):
         assert query == parsed_query
 
