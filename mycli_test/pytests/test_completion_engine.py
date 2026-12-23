@@ -1695,6 +1695,57 @@ def test_truncate_suggests_qualified_tables():
     ])
 
 
+@pytest.mark.parametrize('preposition', ['FROM', 'IN'])
+@pytest.mark.parametrize(
+    'statement',
+    [
+        'SHOW TABLES',
+        'SHOW FULL TABLES',
+        'SHOW OPEN TABLES',
+        'SHOW TABLE STATUS',
+        'SHOW TRIGGERS',
+        'SHOW EVENTS',
+        'SHOW COLUMNS FROM users',
+        'SHOW FULL FIELDS IN `my table`',
+        'SHOW INDEX FROM users',
+    ],
+)
+def test_show_from_suggests_databases(statement: str, preposition: str) -> None:
+    text = f'{statement} {preposition} '
+    assert suggest_type(text, text) == [{'type': 'database'}]
+    text += 'my'
+    assert suggest_type(text, text) == [{'type': 'database'}]
+
+
+@pytest.mark.parametrize('preposition', ['FROM', 'IN'])
+@pytest.mark.parametrize('statement', ['SHOW COLUMNS', 'SHOW FULL FIELDS', 'SHOW INDEX', 'SHOW KEYS'])
+def test_show_columns_from_suggests_tables(statement: str, preposition: str) -> None:
+    text = f'{statement} {preposition} '
+    assert sorted_dicts(suggest_type(text, text)) == sorted_dicts([
+        {'type': 'table', 'schema': []},
+        {'type': 'view', 'schema': []},
+        {'type': 'database'},
+    ])
+
+
+def test_show_binlog_events_in_does_not_suggest_databases() -> None:
+    text = 'SHOW BINLOG EVENTS IN '
+    assert suggest_type(text, text) == [{'type': 'keyword'}]
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        'REVOKE SELECT ON users FROM ',
+        'REVOKE SELECT, INSERT\nON test.*\nFROM ',
+        'REVOKE ALL PRIVILEGES, GRANT OPTION FROM ',
+        "REVOKE 'reader' FROM ro",
+    ],
+)
+def test_revoke_from_suggests_users(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'user'}]
+
+
 def test_distinct_suggests_cols():
     suggestions = suggest_type("SELECT DISTINCT ", "SELECT DISTINCT ")
     assert suggestions == [{"type": "column", "tables": []}]
