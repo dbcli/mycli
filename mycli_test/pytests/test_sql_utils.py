@@ -248,6 +248,12 @@ def test_query_starts_with_comment():
     assert query_starts_with(query, ('use',)) is True
 
 
+def test_query_starts_with_only_comments():
+    query = '-- first\n\n-- second'
+    assert query_starts_with(query, ('use',)) is False
+    assert is_destructive(['drop'], query) is False
+
+
 def test_queries_start_with():
     sql = '# comment\nshow databases;use foo;'
     assert queries_start_with(sql, ['show', 'select']) is True
@@ -416,6 +422,48 @@ def test_extract_table_identifiers_uses_name_when_identifier_has_no_real_name():
         ('select * from foo where a between 1 and 2', 'where', 'select * from foo where'),
         ('select count(', '(', 'select count('),
         ('select * from foo order by a desc, ', 'order by', 'select * from foo order by'),
+        # Keywords in the operands before the cursor are skipped.
+        ('select id as x, ', 'select', 'select'),
+        ('select id as x, u.', 'select', 'select'),
+        ('select id as x, `na', 'select', 'select'),
+        ('select id as x /* comment, */ , ', 'select', 'select'),
+        ('select null, type, user, ', 'select', 'select'),
+        ('select cast(id as char), ', 'select', 'select'),
+        ('select case when type = 1 then 2 end + ', 'select', 'select'),
+        ('select distinct type, ', 'distinct', 'select distinct'),
+        ('select @a := null, ', 'select', 'select'),
+        ('select concat(type, ', '(', 'select concat('),
+        ('select * from foo as f, ', 'from', 'select * from'),
+        ('select * from foo where type = 1 and ', 'where', 'select * from foo where'),
+        ('select * from foo where a is null or not ', 'where', 'select * from foo where'),
+        ('select * from foo where a in (select b from bar) and ', 'where', 'select * from foo where'),
+        ('select * from foo where a in (select null, ', 'select', 'select * from foo where a in (select'),
+        ('select * from foo order  by type, ', 'order  by', 'select * from foo order  by'),
+        ('update foo set a = null, ', 'set', 'update foo set'),
+        ('insert into foo (type, ', '(', 'insert into foo ('),
+        ('insert into foo values (null, 1), ', 'values', 'insert into foo values'),
+        (
+            'insert into foo values (1) on duplicate key update a = values(a), ',
+            'update',
+            'insert into foo values (1) on duplicate key update',
+        ),
+        # So is a keyword at the very end, which can be the start of a name.
+        ('select id, type', 'select', 'select'),
+        ('select id, update', 'select', 'select'),
+        ('select * from foo where type', 'where', 'select * from foo where'),
+        ('select * from foo where not foo.type', 'where', 'select * from foo where'),
+        ('select * from foo where a = 1 and update', 'where', 'select * from foo where'),
+        ('select * from foo where a in (type', '(', 'select * from foo where a in ('),
+        ('select * from foo where a in (select type', 'select', 'select * from foo where a in (select'),
+        ('select * from foo where a in (select b from user', 'from', 'select * from foo where a in (select b from'),
+        # Keywords right before the cursor are not, and neither are those after an operand.
+        ('select * from foo where a = 1 order', 'order', 'select * from foo where a = 1 order'),
+        ('select * from foo where a is ', 'is', 'select * from foo where a is'),
+        ('select * from foo where a is not ', 'is', 'select * from foo where a is'),
+        ('select * from foo where type ', 'type', 'select * from foo where type'),
+        # These lists don't contain operands.
+        ('create table foo (a int not null, ', 'not null', 'create table foo (a int not null'),
+        ('grant select, insert (a), ', '(', 'grant select, insert ('),
     ],
 )
 def test_find_prev_keyword(sql, expected_keyword, expected_text):
@@ -656,6 +704,11 @@ def test_query_has_where_clause(sql, has_where_clause):
         ("/*!40000 DROP DATABASE IF EXISTS `bar`*/;", "foo", False),
         ("/*!40101 SET NAMES utf8mb4 */;", "foo", False),
         ("select '/*!drop database foo*/';", "foo", False),
+        ("drop database admin", "admin", True),
+        ("drop schema if exists user;", "user", True),
+        ("drop database if /* note */ exists `data`;", "data", True),
+        ("drop database admin", "user", False),
+        ("drop database admin; create database admin character set utf8mb4", "admin", False),
     ],
 )
 def test_is_dropping_database(sql, dbname, is_dropping):

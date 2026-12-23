@@ -113,6 +113,7 @@ def test_select_suggests_cols_with_qualified_table_scope():
         "SELECT * FROM tabl WHERE (",
         "SELECT * FROM tabl WHERE bar OR ",
         "SELECT * FROM tabl WHERE foo = 1 AND ",
+        "SELECT /* don't filter */ * FROM tabl WHERE foo = 1 AND ",
         "SELECT * FROM tabl WHERE (bar > 10 AND ",
         "SELECT * FROM tabl WHERE (bar AND (baz OR (qux AND (",
         "SELECT * FROM tabl WHERE 10 < ",
@@ -620,6 +621,46 @@ def test_emit_to_for_non_change_statement():
     text = 'grant all on db.* to '
     context = _build_suggest_context('to', text, None, text, empty_identifier())
     assert _emit_to(context) == [{'type': 'user'}]
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        'rename table foo to ',
+        'rename table foo to ba',
+        'rename table foo to bar, ',
+        'rename table foo to bar, user to ',
+        'RENAME TABLE foo TO ',
+        'rename tables foo to ',
+        'alter table foo rename to ',
+        'alter table foo rename to ba',
+        'alter table foo add column a int, rename to ',
+    ],
+)
+def test_rename_table_to_suggests_tables(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'schema'}, {'type': 'table', 'schema': []}]
+
+
+@pytest.mark.parametrize('text', ['rename table foo to sch.', 'alter table foo rename to sch.ba'])
+def test_rename_table_to_schema_suggests_tables_in_schema(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'table', 'schema': 'sch'}]
+
+
+@pytest.mark.parametrize(
+    ('text', 'expected'),
+    [
+        ('alter table foo rename column a to ', []),
+        ('alter table foo rename index a to b', []),
+        ('alter event foo rename to ', []),
+        ('alter table foo convert to ', [{'type': 'keyword'}]),
+        ('rename user foo to ', [{'type': 'user'}]),
+        ('rename user foo to bar, ', [{'type': 'user'}]),
+        ('grant foo to ', [{'type': 'user'}]),
+        ('change replication source to ', [{'type': 'change'}]),
+    ],
+)
+def test_to_without_table_name(text: str, expected: list[dict[str, str]]) -> None:
+    assert suggest_type(text, text) == expected
 
 
 def test_emit_user():
@@ -2080,6 +2121,43 @@ def test_drop_schema_qualified_table_suggests_only_tables():
     assert suggestions == [{"type": "table", "schema": "schema_name"}]
 
 
+@pytest.mark.parametrize('names', ['', 'fo', 'foo, '])
+@pytest.mark.parametrize('object_type', ['table', 'view', 'function', 'procedure', 'database', 'schema', 'user'])
+def test_if_exists_suggests_same_names(object_type: str, names: str) -> None:
+    text = f'drop {object_type} if exists {names}'
+    text_without_condition = f'drop {object_type} {names}'
+    suggestions = suggest_type(text, text)
+    assert suggestions == suggest_type(text_without_condition, text_without_condition)
+    assert {'type': 'keyword'} not in suggestions
+
+
+def test_if_exists_with_schema_suggests_tables_in_schema() -> None:
+    text = 'DROP TABLE IF EXISTS sch.'
+    assert suggest_type(text, text) == [{'type': 'table', 'schema': 'sch'}]
+
+
+def test_create_table_if_not_exists_suggests_tables() -> None:
+    text = 'create table if not exists '
+    assert suggest_type(text, text) == [{'type': 'schema'}, {'type': 'table', 'schema': []}]
+
+
+@pytest.mark.parametrize('text', ['drop trigger if exists ', 'select * from foo where exists '])
+def test_exists_without_names_to_suggest(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'keyword'}]
+
+
+@pytest.mark.parametrize('statement', ['drop', 'create', 'alter', 'show create'])
+def test_schema_suggests_databases(statement: str) -> None:
+    text = f'{statement} schema '
+    assert suggest_type(text, text) == [{'type': 'database'}]
+
+
+@pytest.mark.parametrize('statement', ['drop', 'create', 'alter', 'show create'])
+def test_procedure_suggests_procedures(statement: str) -> None:
+    text = f'{statement} procedure '
+    assert suggest_type(text, text) == [{'type': 'procedure', 'schema': []}]
+
+
 @pytest.mark.parametrize("text", [",", "  ,", "sel ,"])
 def test_handle_pre_completion_comma_gracefully(text):
     suggestions = suggest_type(text, text)
@@ -2185,6 +2263,156 @@ def test_order_by_after_sort_direction(direction):
     text = f"select * from foo order by a {direction}, "
     suggestions = suggest_type(text, text)
     assert suggestions == [{"tables": [(None, "foo", None)], "type": "column"}]
+
+
+@pytest.mark.parametrize(
+    'operand',
+    [
+        'id as x',
+        'null',
+        'type',
+        'user',
+        'start',
+        'cast(id as char)',
+        'case when id = 1 then null end',
+        'extract(year from id)',
+    ],
+)
+def test_select_comma_after_keyword_in_operand(operand: str) -> None:
+    text = f'select {operand}, '
+    suggestions = suggest_type(f'{text} from foo', text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'foo', None)]},
+        {'type': 'function', 'schema': []},
+        {'type': 'introducer'},
+        {'type': 'alias', 'aliases': ['foo']},
+    ])
+
+
+@pytest.mark.parametrize('condition', ['type = 1', 'a is null', 'a is not null', 'a = cast(b as char)', 'a in (select 1)'])
+def test_where_after_keyword_in_operand(condition: str) -> None:
+    text = f'select * from foo where {condition} and b = '
+    suggestions = suggest_type(text, text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'enum_value', 'tables': [(None, 'foo', None)], 'column': 'b', 'parent': None},
+        {'type': 'column', 'tables': [(None, 'foo', None)]},
+        {'type': 'function', 'schema': []},
+        {'type': 'introducer'},
+        {'type': 'alias', 'aliases': ['foo']},
+    ])
+
+
+@pytest.mark.parametrize('clause', ['order by type', 'group by type', 'group by a with rollup'])
+def test_list_comma_after_keyword_in_operand(clause: str) -> None:
+    text = f'select * from foo {clause}, '
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{'type': 'column', 'tables': [(None, 'foo', None)]}]
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        'select case ',
+        'select id, case ',
+        'select case when ',
+        'select case type when ',
+        'select case when id = 1 then ',
+        'select case when id = 1 then 2 else ',
+        'select id from foo where case when ',
+        'select id from foo order by case when id = 1 then ',
+        'update foo set id = case ',
+    ],
+)
+def test_case_suggests_columns_and_keywords(text: str) -> None:
+    suggestions = suggest_type(f'{text} from foo' if 'foo' not in text else text, text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'foo', None)]},
+        {'type': 'function', 'schema': []},
+        {'type': 'introducer'},
+        {'type': 'alias', 'aliases': ['foo']},
+        {'type': 'keyword'},
+    ])
+
+
+def test_case_with_table_alias() -> None:
+    text = 'select case when f.'
+    suggestions = suggest_type(f'{text} from foo as f', text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'foo', 'f')]},
+        {'type': 'table', 'schema': 'f'},
+        {'type': 'view', 'schema': 'f'},
+        {'type': 'function', 'schema': 'f'},
+    ])
+
+
+@pytest.mark.parametrize('word', ['type', 'user', 'as', 'update', 'foo.type'])
+@pytest.mark.parametrize(
+    'text',
+    [
+        'select a, ',
+        'select * from foo where ',
+        'select * from foo where not ',
+        'select * from foo where (',
+        'select * from foo where a = 1 and ',
+        'select * from foo where exists (select 1 from ',
+        'delete from foo where ',
+    ],
+)
+def test_typed_word_that_is_a_keyword(text: str, word: str) -> None:
+    other_word = word.replace(word.split('.')[-1], 'other')
+    assert suggest_type(text + word, text + word) == suggest_type(text + other_word, text + other_word)
+
+
+@pytest.mark.parametrize('text', ['select max(', 'select * from foo join bar using (', 'insert into foo ('])
+def test_typed_where_after_lparen(text: str) -> None:
+    suggestions = suggest_type(f'{text}where', f'{text}where')
+    assert 'column' in [suggestion['type'] for suggestion in suggestions]
+
+
+@pytest.mark.parametrize('word', ['', 'na'])
+@pytest.mark.parametrize(
+    'clause',
+    [
+        'drop column',
+        'drop column if exists',
+        'modify column',
+        'change column',
+        'alter column',
+        'rename column',
+        'add bar int after',
+        'add bar int, drop column',
+    ],
+)
+def test_alter_table_suggests_columns(clause: str, word: str) -> None:
+    text = f'alter table foo {clause} {word}'
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{'type': 'column', 'tables': [(None, 'foo', None)]}]
+
+
+@pytest.mark.parametrize('clause', ['drop', 'modify', 'change', 'alter', 'drop index bar, drop'])
+def test_alter_table_suggests_columns_and_keywords(clause: str) -> None:
+    text = f'alter table foo {clause} '
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{'type': 'column', 'tables': [(None, 'foo', None)]}, {'type': 'keyword'}]
+
+
+@pytest.mark.parametrize(
+    'clause', ['', 'add column ', 'rename ', 'drop index ', 'modify name ', 'drop column name, ', 'add bar int after name, ']
+)
+def test_alter_table_suggests_keywords(clause: str) -> None:
+    text = f'alter table foo {clause}'
+    suggestions = suggest_type(text, text)
+    assert suggestions == [{'type': 'keyword'}]
+
+
+def test_table_comma_after_alias_with_as() -> None:
+    text = 'select * from foo as f, '
+    suggestions = suggest_type(text, text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'database'},
+        {'type': 'table', 'schema': []},
+        {'type': 'view', 'schema': []},
+    ])
 
 
 def test_quoted_where():

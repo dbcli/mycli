@@ -91,7 +91,7 @@ def parse_shell_redirect(suffix: str) -> ShellRedirect:
 
 
 def tokenize_command(command: str) -> list[sqlglot.Token]:
-    """Tokenize a command without treating source options as SQL comments."""
+    """Tokenize a command, up to its first shell operator, without treating source options as SQL comments."""
     if SOURCE_COMMAND_PATTERN.match(command):
         operator_match = HYBRID_OPERATOR_PATTERN.search(command)
         source_end = operator_match.start() if operator_match is not None else len(command)
@@ -99,8 +99,17 @@ def tokenize_command(command: str) -> list[sqlglot.Token]:
         terminator_match = SOURCE_OPTION_TERMINATOR_PATTERN.search(source_part)
         options_end = terminator_match.start() if terminator_match is not None else len(source_part)
         masked_options = SOURCE_OPTION_PATTERN.sub(lambda match: match.group().replace('-', '_'), source_part[:options_end])
-        command = masked_options + source_part[options_end:] + command[source_end:]
-    return sqlglot.tokenize(command)
+        # The argument is a path, not SQL: `#` or a backslash have no special meaning in it.
+        return sqlglot.tokenize(masked_options + source_part[options_end:] + command[source_end:])
+    # Only the text before the operator is MySQL. A shell operand such as '\' has other quoting rules.
+    for match in re.finditer(r'\$\s*(?:>>?(?!=)|\|(?!\|))', command):
+        try:
+            tokens = sqlglot.tokenize(command[: match.end()], read='mysql')
+        except sqlglot.errors.TokenError:
+            continue
+        if find_token_indices(tokens)['true_dollar']:
+            return tokens
+    return sqlglot.tokenize(command, read='mysql')
 
 
 def find_token_indices(tokens: list[sqlglot.Token]) -> dict[str, list[int]]:

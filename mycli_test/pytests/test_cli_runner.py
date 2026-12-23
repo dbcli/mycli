@@ -1715,3 +1715,49 @@ def test_run_from_cli_args_closes_client_when_mode_exits(monkeypatch: pytest.Mon
 
     assert excinfo.value.code == 7
     assert client.close_called is True
+
+
+@pytest.mark.parametrize(
+    'dsn',
+    [
+        'mysql://user:pass@host:abc/db',
+        'mysql://user:pass@host:99999/db',
+        'mysql://user:pass@[::1/db',
+    ],
+)
+def test_run_from_cli_args_rejects_malformed_dsn_uri(monkeypatch: pytest.MonkeyPatch, dsn: str) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = dsn
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, DummyMyCli())
+
+    assert excinfo.value.code == 1
+    assert len(secho_calls) == 1
+    assert secho_calls[0][0].startswith('Error: Invalid DSN URI')
+    assert secho_calls[0][1] == {'err': True, 'fg': 'red'}
+
+
+@pytest.mark.parametrize('value', ['abc', '1.5'])
+def test_run_from_cli_args_rejects_non_integer_dsn_keepalive_ticks(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = f'mysql://user:pass@host/db?keepalive_ticks={value}'
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, DummyMyCli())
+
+    assert excinfo.value.code == 1
+    assert secho_calls == [('Error: Invalid DSN URI: keepalive_ticks must be an integer', {'err': True, 'fg': 'red'})]
+
+
+def test_run_from_cli_args_ignores_blank_dsn_keepalive_ticks(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = 'mysql://user:pass@host/db?keepalive_ticks='
+
+    run_with_client(monkeypatch, cli_args, DummyMyCli())
+
+    assert cli_args.keepalive_ticks is None

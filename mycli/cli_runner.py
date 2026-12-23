@@ -291,7 +291,11 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             click.secho(f'Error: Unknown connection scheme provided for DSN URI ({scheme}://)', err=True, fg='red')
             sys.exit(1)
 
-        uri = urlparse(dsn_uri)
+        try:
+            uri = urlparse(dsn_uri)
+        except ValueError as exc:
+            click.secho(f'Error: Invalid DSN URI: {exc}', err=True, fg='red')
+            sys.exit(1)
         env_var_alias_name = None
         dsn_alias = getattr(mycli, 'dsn_alias', None)
         if dsn_alias and str_to_bool(mycli.config['main'].get('expand_dsn_alias_env_vars', 'False')):
@@ -309,7 +313,11 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             dsn_user = unquote(uri.username) if uri.username is not None else None
             dsn_password = unquote(uri.password) if uri.password is not None else None
             dsn_host = uri.hostname
-            dsn_port = uri.port
+            try:
+                dsn_port = uri.port
+            except ValueError as exc:
+                click.secho(f'Error: Invalid DSN URI: {exc}', err=True, fg='red')
+                sys.exit(1)
             dsn_database = unquote(uri.path[1:])
             dsn_params = parse_qs(uri.query, keep_blank_values=True) if uri.query else {}
 
@@ -355,8 +363,12 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
         if params := dsn_params.get('socket'):
             cli_args.socket = cli_args.socket or params[0]
         if params := dsn_params.get('keepalive_ticks'):
-            if cli_args.keepalive_ticks is None:
-                cli_args.keepalive_ticks = int(params[0])
+            if cli_args.keepalive_ticks is None and params[0]:
+                try:
+                    cli_args.keepalive_ticks = int(params[0])
+                except ValueError:
+                    click.secho('Error: Invalid DSN URI: keepalive_ticks must be an integer', err=True, fg='red')
+                    sys.exit(1)
         if params := dsn_params.get('character_set'):
             cli_args.character_set = cli_args.character_set or params[0]
         if params := dsn_params.get('prompt'):

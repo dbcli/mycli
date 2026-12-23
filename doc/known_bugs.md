@@ -36,10 +36,6 @@ is inherently ambiguous, being either a SQL comment initiator, or a common
 part of a shell command.  The rules for resolving the ambiguity should be
 simple, and better documented.
 
-## enum completions
-
-Completions on enum values may fail if the values contain spaces.
-
 ## keyring support
 
 If "Always Allow" is chosen on Mac, then all Python applications will have

@@ -110,6 +110,23 @@ def test_statements_from_filehandle_handles_delimiter_blocks() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ('delimiter', 'query'),
+    [
+        ('//', "SELECT 'https://\nexample.test'"),
+        (';;', 'SELECT "ab;;\ncd"'),
+        ('$$', 'SELECT 1 AS `a$$\nb`'),
+        ('//', 'SELECT 1 /* //\n*/ + 2'),
+        ('//', 'SELECT 1 -- //\n+ 2'),
+        ('//', 'SELECT 1 # //\n+ 2'),
+        ('//', 'CREATE PROCEDURE p()\nBEGIN\nSELECT 1; -- //\nEND'),
+    ],
+)
+def test_custom_delimiter_inside_quotes_or_comments(delimiter: str, query: str) -> None:
+    sql = f'DELIMITER {delimiter}\n{query}{delimiter}\nDELIMITER ;\nSELECT 2;\n'
+    assert collect_statements(sql) == [(query, 0), ('SELECT 2;', 1)]
+
+
 def test_statements_from_filehandle_keeps_hash_comment_without_a_space_whole() -> None:
     statements = collect_statements('select 1;\n#DROP TABLE t; DROP TABLE u;\nselect 2;\n')
 
@@ -126,6 +143,11 @@ def test_statements_from_filehandle_ends_statement_at_backslash_g() -> None:
         ('select 1\\G', 0),
         ('select 2;', 1),
     ]
+
+
+def test_custom_delimiter_after_source_filename() -> None:
+    sql = 'DELIMITER //\n/source dump#1.sql//\nSELECT 2//\n'
+    assert collect_statements(sql) == [('/source dump#1.sql', 0), ('SELECT 2', 1)]
 
 
 def test_statements_from_filehandle_ends_use_at_newline() -> None:
@@ -145,6 +167,45 @@ def test_statements_from_filehandle_ends_slash_use_at_newline() -> None:
         ('select 1;', 0),
         ('/use mysql', 1),
         ('select database();', 2),
+    ]
+
+
+@pytest.mark.parametrize('command', ['use shop;', '/use shop;', r'\u shop;', '/source setup.sql;'])
+@pytest.mark.parametrize(
+    'query',
+    [
+        'delete from orders\nwhere id = 5;',
+        "update orders set note = 'a\nb'\nwhere id = 5;",
+    ],
+)
+def test_statements_from_filehandle_keeps_statement_that_starts_on_command_line(command: str, query: str) -> None:
+    assert collect_statements(f'{command} {query}\nselect 2;\n') == [
+        (command, 0),
+        (query, 1),
+        ('select 2;', 2),
+    ]
+
+
+@pytest.mark.parametrize('command', ['source setup.sql', '/source setup.sql', r'\. setup.sql', 'use other'])
+def test_statements_from_filehandle_ends_second_command_on_line_at_newline(command: str) -> None:
+    assert collect_statements(f'use shop; {command}\nselect 2;\n') == [
+        (f'use shop; {command}', 0),
+        ('select 2;', 1),
+    ]
+
+
+def test_statements_from_filehandle_ends_source_filename_with_comment_marker_at_semicolon() -> None:
+    assert collect_statements('/source dump#1.sql;\nselect 2;\n') == [
+        ('/source dump#1.sql', 0),
+        ('select 2;', 1),
+    ]
+
+
+@pytest.mark.parametrize('command', ['use `a;b`', 'use shop -- first; second', "/source it's.sql"])
+def test_statements_from_filehandle_ends_command_with_hidden_semicolon_at_newline(command: str) -> None:
+    assert collect_statements(f'{command}\nselect 2;\n') == [
+        (command, 0),
+        ('select 2;', 1),
     ]
 
 

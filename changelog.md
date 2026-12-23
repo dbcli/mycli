@@ -3,8 +3,51 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Keep completing quoted enum values after a space in WHERE and HAVING clauses.
+* Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
+* Exit non-zero when `/source` cannot open or read its file under `--execute`.
+* Find shell redirects and offer Polars completions after MySQL escapes, backticks and `#` comments.
+* Print an error instead of a traceback for a DSN URI with an invalid port or unclosed IPv6 bracket.
+* Avoid crashes when trimming a footer or checking the width of empty formatter output.
+* Don't split stored routines after a `REPEAT` loop in batch input, `/source` and `--execute`.
+* Print an error instead of a traceback for a non-integer DSN `keepalive_ticks`, and ignore a blank one.
+* Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
+* Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
+* Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
+* Suggest columns in `ALTER TABLE` after `DROP`, `MODIFY`, `CHANGE`, `RENAME COLUMN` and `AFTER`.
+* Complete columns while the typed word is also a keyword, such as `type` after `WHERE`.
+* Notice a drop of the current database when its name is also a keyword, such as `admin`.
+* Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
+* Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
+* Skip unreadable directories in path completion instead of raising `PermissionError`.
+* Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
+* Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
+* Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
 * Preserve quoted filenames and literal backslashes in `/source` completions.
+
+
+Internal
+--------
+* Update `cli_helpers` dependency to v3.0.1.
+
+
+v2.33.3 (2026/12/19)
+
+Bug Fixes
+--------
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
+* Restore DSN alias and option completion in Zsh when command is a shell builtin.
+* Keep custom delimiters inside quoted text and comments in batch input.
+* Emit no `sql-update` statements when every column is a key, instead of invalid SQL or an error.
+* Count terminal columns when choosing vertical output for wide or combining characters.
+* Don't page needlessly due to style escapes.
+* Don't crash the destructive-statement check on input made only of comments.
+
+
+Internal
+--------
+* Decrypt the login path file with `cryptography` and drop the `pycryptodomex` dependency.
+* Direct agents to append changelog entries, rather than prepending them.
 
 
 v2.33.2 (2026/12/12)
@@ -26,6 +69,7 @@ Bug Fixes
 * Expand `~` in the filename given to `\e` and `/edit`.
 * Keep real table names in SQL export when a query uses a `WITH` clause.
 * Accept quoted `/source --throttle` values on Windows.
+* Honor default_ssl_ca, capath, cert, key, cipher, and verify in myclirc.
 
 
 Internal

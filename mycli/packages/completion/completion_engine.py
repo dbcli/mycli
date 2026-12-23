@@ -5,7 +5,7 @@ import shlex
 from typing import Any, Callable, Literal
 
 import sqlparse
-from sqlparse.sql import Comparison, Having, Identifier, Token, Where
+from sqlparse.sql import Comparison, Identifier, IdentifierList, Token, Where
 
 from mycli.constants import MYSQL_ESCAPES
 from mycli.packages.special_commands.dsn_aliases import DSN_SUBCOMMANDS
@@ -25,6 +25,16 @@ _ENUM_VALUE_RE = re.compile(
 _QUOTED_ENUM_TOKENS = re.compile(r"""--(?=\s|$)[^\n]*|\#[^\n]*|/\*[\s\S]*?(?:\*/|$)|`(?:``|[^`])*`|['"]""")
 _ON_DUPLICATE_KEY_UPDATE_RE = re.compile(r"\bon\s+duplicate\s+key\s+update\s*$", re.IGNORECASE)
 _WINDOW_PARTITION_BY_RE = re.compile(r"\(\s*partition\s+by\s*$", re.IGNORECASE)
+_ALTER_TABLE_COLUMN_RE = re.compile(
+    r"^\s*alter\s+table\s.*\s(?:(?:drop|modify|change|alter|rename)\s+column(?:\s+if\s+exists)?|after)\s+$",
+    re.IGNORECASE | re.DOTALL,
+)
+# COLUMN is optional after these, and other keywords such as INDEX can follow too.
+_ALTER_TABLE_CLAUSE_RE = re.compile(r"^\s*alter\s+table\s.*\s(?:drop|modify|change|alter)\s+$", re.IGNORECASE | re.DOTALL)
+_IF_EXISTS_RE = re.compile(
+    r"\b(database|schema|table|view|function|procedure|user)\s+if\s+(?:not\s+)?exists\s*$",
+    re.IGNORECASE,
+)
 
 # missing because not binary
 #   BETWEEN
@@ -65,6 +75,11 @@ class SuggestContext:
     identifier: Identifier
     parsed_cb: Callable[[], sqlparse.sql.Statement]
     tokens_wo_space_cb: Callable[[], list[Token]]
+
+    @functools.cached_property
+    def quoted_enum_suggestions(self) -> list[Suggestion]:
+        # Share the parse between the rule's predicate and emitter.
+        return _emit_quoted_enum_value_or_nothing(self)
 
 
 @dataclass(frozen=True)
@@ -196,6 +211,9 @@ def _emit_lparen(ctx: SuggestContext) -> list[Suggestion]:
         # Check for a subquery expression (cases 3 & 4)
         where = ctx.parsed_cb().tokens[-1]
         _idx, prev_tok = where.token_prev(len(where.tokens) - 1)
+        if prev_tok is None:
+            # The word being typed is "where" itself.
+            return column_suggestions
 
         if isinstance(prev_tok, Comparison):
             # e.g. "SELECT foo FROM bar WHERE foo = ANY("
@@ -245,8 +263,21 @@ def _emit_show(_ctx: SuggestContext) -> list[Suggestion]:
 
 
 def _emit_to(ctx: SuggestContext) -> list[Suggestion]:
-    if ctx.parsed_cb().tokens and ctx.parsed_cb().token_first() and ctx.parsed_cb().token_first().value.lower() == 'change':
+    text = ctx.text_before_cursor
+    if ctx.word_before_cursor:
+        text = text[: -len(ctx.word_before_cursor)]
+    words = text.lower().split()
+    if words[0] == 'change':
         return [{'type': 'change'}]
+    if words[0] == 'alter' and words[-2] == 'convert':
+        # CONVERT TO CHARACTER SET
+        return _keyword_suggestions()
+    if (words[0] == 'rename' and words[1] != 'user') or (words[0] == 'alter' and words[-2] == 'rename' and 'table' in words):
+        # Suggest the same names as after CREATE TABLE.
+        return suggest_based_on_last_token('table', ctx.text_before_cursor, ctx.word_before_cursor, ctx.full_text, ctx.identifier)
+    if words[0] == 'alter':
+        # The new name of a column, an index or an event.
+        return []
     return [{'type': 'user'}]
 
 
@@ -289,6 +320,14 @@ def _emit_select_like(ctx: SuggestContext) -> list[Suggestion]:
     ]
 
 
+def _emit_case(ctx: SuggestContext) -> list[Suggestion]:
+    suggestions = _emit_select_like(ctx)
+    if _parent_name(ctx):
+        return suggestions
+    # WHEN can follow CASE, and in a stored routine statements follow THEN and ELSE.
+    return suggestions + _keyword_suggestions()
+
+
 def _emit_relation_like(ctx: SuggestContext) -> list[Suggestion]:
     schema = _parent_name(ctx)
     is_join = bool(ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
@@ -318,6 +357,21 @@ def _emit_relation_name(ctx: SuggestContext) -> list[Suggestion]:
     if schema:
         return [{'type': rel_type, 'schema': schema}]
     return [{'type': 'schema'}, {'type': rel_type, 'schema': []}]
+
+
+def _emit_if_exists(ctx: SuggestContext) -> list[Suggestion]:
+    # Suggest the same names as without IF EXISTS.
+    return suggest_based_on_last_token(
+        _if_exists_object_type(ctx),
+        ctx.text_before_cursor,
+        ctx.word_before_cursor,
+        ctx.full_text,
+        ctx.identifier,
+    )
+
+
+def _emit_alter_table_clause(ctx: SuggestContext) -> list[Suggestion]:
+    return _emit_column_for_tables(ctx) + _keyword_suggestions()
 
 
 def _emit_on(ctx: SuggestContext) -> list[Suggestion]:
@@ -455,15 +509,13 @@ def _word_inside_single_or_double_quotes(ctx: SuggestContext) -> bool:
     return bool(ctx.word_before_cursor and _is_single_or_double_quoted(ctx))
 
 
-def _word_inside_or_starts_with_quote(ctx: SuggestContext) -> bool:
-    return _word_starts_with_quote(ctx) or _word_inside_single_or_double_quotes(ctx)
-
-
 def _word_could_be_enum_value(ctx: SuggestContext) -> bool:
-    # the check for the "=" or "having" values seem to be needed in case of failing to see a Having
-    # token, which seems to be a sqlparse bug
-    return _word_inside_or_starts_with_quote(ctx) and (
-        isinstance(ctx.token, (Having, Where)) or (isinstance(ctx.token, Token) and ctx.token.value.lower() in ['=', 'having'])
+    # After a space in a quoted value the last token can look like a keyword.
+    # Let later rules handle false positives such as quotes in comments.
+    return (
+        '=' in ctx.text_before_cursor
+        and (_word_starts_with_quote(ctx) or _is_single_or_double_quoted(ctx))
+        and bool(ctx.quoted_enum_suggestions)
     )
 
 
@@ -501,6 +553,29 @@ def _token_is_window_partition_by(ctx: SuggestContext) -> bool:
     return bool(_WINDOW_PARTITION_BY_RE.search(text))
 
 
+def _text_matches(ctx: SuggestContext, regex: re.Pattern[str]) -> bool:
+    text = ctx.text_before_cursor
+    if ctx.word_before_cursor:
+        text = text[: -len(ctx.word_before_cursor)]
+    return bool(regex.search(text))
+
+
+def _if_exists_object_type(ctx: SuggestContext) -> str | None:
+    if not (ctx.token_value and ctx.token_value.endswith('exists')):
+        return None
+    text = ctx.text_before_cursor
+    if ctx.word_before_cursor:
+        text = text[: -len(ctx.word_before_cursor)]
+    match = _IF_EXISTS_RE.search(text)
+    return match.group(1) if match else None
+
+
+def _token_is_case(ctx: SuggestContext) -> bool:
+    # sqlparse groups "a, CASE" into one token.
+    token = list(ctx.token.flatten())[-1] if isinstance(ctx.token, IdentifierList) else ctx.token
+    return _normalize_token_value(token) in ('case', 'when', 'then', 'else')
+
+
 def _token_is_relation_keyword(ctx: SuggestContext) -> bool:
     return bool(
         (ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
@@ -517,7 +592,7 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
     SuggestRule(
         'quoted_enum_value',
         _word_could_be_enum_value,
-        _emit_quoted_enum_value_or_nothing,
+        lambda ctx: ctx.quoted_enum_suggestions,
     ),
     SuggestRule(
         'guard_number_or_dot',
@@ -560,8 +635,8 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         _emit_lparen,
     ),
     SuggestRule(
-        'call',
-        lambda ctx: _token_value_is(ctx, 'call'),
+        'call_or_procedure',
+        lambda ctx: _token_value_is(ctx, 'call', 'procedure'),
         _emit_procedure,
     ),
     SuggestRule(
@@ -633,6 +708,11 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         _emit_select_like,
     ),
     SuggestRule(
+        'case',
+        _token_is_case,
+        _emit_case,
+    ),
+    SuggestRule(
         'on_duplicate_key_update',
         _token_is_on_duplicate_key_update,
         _emit_column_for_tables,
@@ -653,14 +733,29 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         _emit_on,
     ),
     SuggestRule(
-        'database_template',
-        lambda ctx: _token_value_is(ctx, 'database', 'template'),
+        'database_schema_template',
+        lambda ctx: _token_value_is(ctx, 'database', 'schema', 'template'),
         _emit_database,
+    ),
+    SuggestRule(
+        'if_exists',
+        lambda ctx: _if_exists_object_type(ctx) is not None,
+        _emit_if_exists,
     ),
     SuggestRule(
         'inside_single_or_double',
         _is_single_or_double_quoted,
         _emit_nothing,
+    ),
+    SuggestRule(
+        'alter_table_column',
+        lambda ctx: _text_matches(ctx, _ALTER_TABLE_COLUMN_RE),
+        _emit_column_for_tables,
+    ),
+    SuggestRule(
+        'alter_table_clause',
+        lambda ctx: _text_matches(ctx, _ALTER_TABLE_CLAUSE_RE),
+        _emit_alter_table_clause,
     ),
     SuggestRule(
         'binary_or_comma',

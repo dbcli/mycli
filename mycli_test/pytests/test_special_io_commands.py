@@ -2399,3 +2399,13 @@ def test_execute_system_command_passes_quoted_arguments_on_windows(monkeypatch) 
     io_commands.execute_system_command(r'-r "C:\Program Files\tool.exe" -c "print(1)"')
 
     assert calls == [[r'C:\Program Files\tool.exe', '-c', 'print(1)']]
+
+
+def test_set_redirect_expands_user_in_pipe_output_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(io_commands.PIPE_ONCE, 'stdout_file', None)
+    monkeypatch.setitem(io_commands.PIPE_ONCE, 'stdout_mode', None)
+    monkeypatch.setattr(io_commands, 'set_pipe_once', lambda arg, **_: [])
+
+    io_commands.set_redirect('cat', '>', '~/out.txt')
+
+    assert io_commands.PIPE_ONCE['stdout_file'] == os.path.expanduser('~/out.txt')

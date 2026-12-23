@@ -186,6 +186,18 @@ def test_empty_string_completion(completer, complete_event):
     assert expected_special + list(map(Completion, completer.keywords)) == result
 
 
+@pytest.mark.parametrize(
+    ('text', 'column'),
+    [
+        ('SELECT * FROM users WHERE first', 'first_name'),
+        ('SELECT * FROM users WHERE id = 1 AND (last', 'last_name'),
+    ],
+)
+def test_column_completion_while_word_is_a_keyword(completer, complete_event, text, column):
+    completions = completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event)
+    assert column in [completion.text for completion in completions]
+
+
 def test_select_keyword_completion(completer, complete_event):
     text = "SEL"
     position = len("SEL")
@@ -375,6 +387,18 @@ def test_quoted_enum_completion_preserves_closing_quote(completer, complete_even
     pending = next(item for item in result if item.text == quote + 'pending')
     updated = text[: len(text) + pending.start_position] + pending.text + document.text_after_cursor
     assert updated == f'SELECT * FROM orders o {clause} `o`.`status` = {quote}pending{quote};'
+
+
+@pytest.mark.parametrize('clause', ['WHERE', 'HAVING'])
+@pytest.mark.parametrize('quote', ["'", '"'])
+@pytest.mark.parametrize('prefix', ['On ', 'On h'])
+def test_quoted_enum_completion_after_space(completer, complete_event, clause: str, quote: str, prefix: str) -> None:
+    completer.extend_enum_values([('orders', 'status', ['On hold', 'pending'])])
+    text = f'SELECT * FROM orders {clause} status = {quote}{prefix}'
+    document = Document(text + quote + ';', cursor_position=len(text))
+
+    result = list(completer.get_completions(document, complete_event))
+    assert result == [Completion(text=quote + 'On hold', start_position=-len(prefix) - 1)]
 
 
 @pytest.mark.parametrize(
