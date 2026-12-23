@@ -20,6 +20,7 @@ Bug Fixes
 * Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
 * Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
 * Skip unreadable directories in path completion instead of raising `PermissionError`.
+* Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
 
 
 Internal
