@@ -62,8 +62,10 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
         if LINE_COMMAND_RE.match(batch_text) and not _has_tokens(statements):
             command = batch_text.strip()
             terminated = command.endswith(delimiter)
-            # SQL after a semicolon can continue on the next line, but another
-            # line command after it still ends at the newline.
+            # `use` and `source` need no semicolon: they end where their line ends.
+            # If the line does have a semicolon, the SQL after that semicolon may
+            # continue on the next line, so don't end the statement here. The
+            # exception is a line whose last command is another `use` or `source`.
             if delimiter != ';' or not _has_semicolon(command) or (not terminated and LINE_COMMAND_RE.match(sqlparse.split(command)[-1])):
                 # A source filename can contain SQL comment markers such as '#'.
                 if terminated:
