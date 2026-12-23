@@ -5,7 +5,7 @@ import shlex
 from typing import Any, Callable, Literal
 
 import sqlparse
-from sqlparse.sql import Comparison, Identifier, Token, Where
+from sqlparse.sql import Comparison, Identifier, IdentifierList, Token, Where
 
 from mycli.constants import MYSQL_ESCAPES
 from mycli.packages.special_commands.dsn_aliases import DSN_SUBCOMMANDS
@@ -314,6 +314,14 @@ def _emit_select_like(ctx: SuggestContext) -> list[Suggestion]:
     ]
 
 
+def _emit_case(ctx: SuggestContext) -> list[Suggestion]:
+    suggestions = _emit_select_like(ctx)
+    if _parent_name(ctx):
+        return suggestions
+    # WHEN can follow CASE, and in a stored routine statements follow THEN and ELSE.
+    return suggestions + _keyword_suggestions()
+
+
 def _emit_relation_like(ctx: SuggestContext) -> list[Suggestion]:
     schema = _parent_name(ctx)
     is_join = bool(ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
@@ -545,6 +553,12 @@ def _if_exists_object_type(ctx: SuggestContext) -> str | None:
     return match.group(1) if match else None
 
 
+def _token_is_case(ctx: SuggestContext) -> bool:
+    # sqlparse groups "a, CASE" into one token.
+    token = list(ctx.token.flatten())[-1] if isinstance(ctx.token, IdentifierList) else ctx.token
+    return _normalize_token_value(token) in ('case', 'when', 'then', 'else')
+
+
 def _token_is_relation_keyword(ctx: SuggestContext) -> bool:
     return bool(
         (ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
@@ -675,6 +689,11 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         'select_where_having',
         lambda ctx: _token_value_is(ctx, 'select', 'where', 'having'),
         _emit_select_like,
+    ),
+    SuggestRule(
+        'case',
+        _token_is_case,
+        _emit_case,
     ),
     SuggestRule(
         'on_duplicate_key_update',

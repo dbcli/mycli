@@ -17,6 +17,7 @@ Bug Fixes
 * Complete columns while the typed word is also a keyword, such as `type` after `WHERE`.
 * Notice a drop of the current database when its name is also a keyword, such as `admin`.
 * Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
+* Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
 
 
 v2.33.3 (2026/12/19)

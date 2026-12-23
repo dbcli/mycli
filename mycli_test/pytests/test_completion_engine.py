@@ -2309,6 +2309,42 @@ def test_list_comma_after_keyword_in_operand(clause: str) -> None:
     assert suggestions == [{'type': 'column', 'tables': [(None, 'foo', None)]}]
 
 
+@pytest.mark.parametrize(
+    'text',
+    [
+        'select case ',
+        'select id, case ',
+        'select case when ',
+        'select case type when ',
+        'select case when id = 1 then ',
+        'select case when id = 1 then 2 else ',
+        'select id from foo where case when ',
+        'select id from foo order by case when id = 1 then ',
+        'update foo set id = case ',
+    ],
+)
+def test_case_suggests_columns_and_keywords(text: str) -> None:
+    suggestions = suggest_type(f'{text} from foo' if 'foo' not in text else text, text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'foo', None)]},
+        {'type': 'function', 'schema': []},
+        {'type': 'introducer'},
+        {'type': 'alias', 'aliases': ['foo']},
+        {'type': 'keyword'},
+    ])
+
+
+def test_case_with_table_alias() -> None:
+    text = 'select case when f.'
+    suggestions = suggest_type(f'{text} from foo as f', text)
+    assert sorted_dicts(suggestions) == sorted_dicts([
+        {'type': 'column', 'tables': [(None, 'foo', 'f')]},
+        {'type': 'table', 'schema': 'f'},
+        {'type': 'view', 'schema': 'f'},
+        {'type': 'function', 'schema': 'f'},
+    ])
+
+
 @pytest.mark.parametrize('word', ['type', 'user', 'as', 'update', 'foo.type'])
 @pytest.mark.parametrize(
     'text',
