@@ -6,6 +6,11 @@ Features
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
 
+Bug Fixes
+--------
+* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
+
+
 v2.34.0 (2026/12/23)
 ==============
 
