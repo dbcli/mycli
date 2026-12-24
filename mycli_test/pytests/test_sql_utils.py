@@ -654,6 +654,9 @@ def test_is_destructive_hash_comment(sql, expected):
         (r"select 'it\'s; drop table foo;';", False),
         (r"select 'it\\\'s; drop table foo;';", False),
         ("select 'it''s; drop table foo;';", False),
+        # a backslash right before a line break
+        ("select 'a\\\n; drop table foo;';", False),
+        ('select "a\\\n; drop table foo;";', False),
     ],
 )
 def test_is_destructive_after_string_with_backslash(sql, expected):
