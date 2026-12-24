@@ -99,14 +99,14 @@ def test_init_configures_completion_tiebreaker(monkeypatch: pytest.MonkeyPatch, 
 
 
 @pytest.mark.parametrize(('value', 'expected'), [(None, 100_000), ('', 0), ('0', 0), ('7', 7)])
-def test_init_configures_max_batch_statement_lines(
+def test_init_configures_batch_max_statement_lines(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str | None, expected: int
 ) -> None:
     patch_constructor_side_effects(monkeypatch)
     monkeypatch.setattr(batch_utils, 'MAX_MULTILINE_BATCH_STATEMENT', 1)
-    setting = f'max_batch_statement_lines = {value}\n' if value is not None else ''
+    setting = f'max_statement_lines = {value}\n' if value is not None else ''
 
-    MyCli(myclirc=write_myclirc(tmp_path, f'[main]\n{setting}'))
+    MyCli(myclirc=write_myclirc(tmp_path, f'[batch]\n{setting}'))
 
     assert batch_utils.MAX_MULTILINE_BATCH_STATEMENT == expected
 

@@ -9,7 +9,7 @@ from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
 
 use_mysql_lexer_patterns()
 
-# Changed by max_batch_statement_lines in ~/.myclirc.
+# Changed by max_statement_lines under [batch] in ~/.myclirc.
 MAX_MULTILINE_BATCH_STATEMENT = 100_000
 
 DELIMITER_RE = re.compile(r'^\s*delimiter\s+(\S+)\s*$', re.IGNORECASE)
@@ -17,7 +17,7 @@ DELIMITER_RE = re.compile(r'^\s*delimiter\s+(\S+)\s*$', re.IGNORECASE)
 LINE_COMMAND_RE = re.compile(r'^\s*(/?use|/?source|[/\\]u|[/\\]\.)\s+\S', re.IGNORECASE)
 
 
-def set_max_batch_statement_lines(lines: int) -> None:
+def set_max_statement_lines(lines: int) -> None:
     global MAX_MULTILINE_BATCH_STATEMENT
     MAX_MULTILINE_BATCH_STATEMENT = lines
 
@@ -59,7 +59,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
         if MAX_MULTILINE_BATCH_STATEMENT and line_counter > MAX_MULTILINE_BATCH_STATEMENT:
             raise ValueError(
                 f'Saw single input statement greater than {MAX_MULTILINE_BATCH_STATEMENT} lines; assuming a parsing error. '
-                'See max_batch_statement_lines in ~/.myclirc.'
+                'See max_statement_lines under [batch] in ~/.myclirc.'
             )
         # DELIMITER is a client command, as in the mysql client: switch delimiters, don't send it
         delimiter_match = DELIMITER_RE.match(batch_text)

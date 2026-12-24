@@ -48,7 +48,7 @@ from mycli.packages.prompt_toolkit.style import style_factory_helpers, style_fac
 from mycli.packages.special_commands.dsn_aliases import DsnAliases
 from mycli.packages.special_commands.favorite_queries import FavoriteQueries
 from mycli.packages.tabular_output import sql_format
-from mycli.packages.utils.batch_utils import set_max_batch_statement_lines
+from mycli.packages.utils.batch_utils import set_max_statement_lines
 from mycli.types import Query
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
@@ -117,7 +117,7 @@ class MyCli(AppStateMixin, OutputMixin, ClientCommandsMixin, ClientConnectionMix
             special_commands.set_show_warnings_enabled(c['main'].as_bool('show_warnings'))
         self.beep_after_seconds = float(c["main"]["beep_after_seconds"] or 0)
         self.default_keepalive_ticks = c['connection'].as_int('default_keepalive_ticks')
-        set_max_batch_statement_lines(int(c['main']['max_batch_statement_lines'] or 0))
+        set_max_statement_lines(int(c['batch']['max_statement_lines'] or 0))
 
         FavoriteQueries.instance = FavoriteQueries.from_config(
             self.config,
