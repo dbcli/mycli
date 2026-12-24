@@ -6,6 +6,11 @@ Features
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
 
+Bug Fixes
+--------
+* Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
+
+
 v2.34.0 (2026/12/23)
 ==============
 
