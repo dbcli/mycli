@@ -123,6 +123,16 @@ from existing code.
  * Linter: `env -u PYTHONPATH uv run -- ruff check`
  * Type checker: `env -u PYTHONPATH uv run -- mypy --install-types --non-interactive`
 
+### SQL Parsing
+
+New functionality should always use the `sqlglot` library to parse SQL rather
+than the `sqlparse` library.
+
+For any change which touches SQL parsing, rewriting to use `sqlglot` instead of
+`sqlparse` should be evaluated.
+
+Motivation: the `sqlparse` library is no longer maintained.
+
 ### Git Workflows
 
 #### Git Commit Messages
