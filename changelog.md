@@ -14,6 +14,7 @@ Bug Fixes
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
 * Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
 * Stop with an error when the socket given with `--socket` fails, like the vendor client.
+* After a lost connection, don't repeat input which partly ran or was in a transaction.
 
 
 Internal
