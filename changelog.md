@@ -5,24 +5,18 @@ Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
+
 Bug Fixes
 --------
 * Continue startup with an error message when the log file cannot be opened.
-
-
-Bug Fixes
---------
 * Don't add a blank line to the file in `$| command $> file`.
-
-
-Bug Fixes
---------
 * Name the table of each statement in `sql-insert` and `sql-update` output.
-
-
-Bug Fixes
---------
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
+
+
+Internal
+--------
+* Tell agents to prefer using `sqlglot` over `sqlparse`.
 
 
 v2.34.0 (2026/12/23)
