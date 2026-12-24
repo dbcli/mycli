@@ -1483,11 +1483,11 @@ def test_connect_falls_back_to_tcp_after_socket_connection_error(
 ) -> None:
     socket_path = tmp_path / 'mysql.sock'
     socket_path.write_text('', encoding='utf-8')
-    client = DummyClient()
+    client = DummyClient(config_without_package_defaults={'connection': {'default_socket': str(socket_path)}})
     FakeSQLExecute.effects = [op_error(2002, 'no socket'), None]
     monkeypatch.setattr(client_connection, 'getpwuid', lambda uid: SimpleNamespace(pw_name='socket-owner'))
 
-    client.connect(user='alice', socket=str(socket_path), port=None)
+    client.connect(user='alice', port=None)
 
     assert any('Retrying over TCP/IP' in call[0][0] for call in client.echo_calls)
     assert all(call[1].get('err') for call in client.echo_calls)
@@ -1498,16 +1498,19 @@ def test_connect_falls_back_to_tcp_after_socket_connection_error(
     assert FakeSQLExecute.calls[1]['port'] == 3306
 
 
-def test_connect_falls_back_to_tcp_on_the_given_port() -> None:
-    client = DummyClient()
+@pytest.mark.parametrize('port', [None, 3307])
+def test_connect_does_not_fall_back_to_tcp_when_the_socket_was_given(port: int | None) -> None:
+    client = DummyClient(config_without_package_defaults={'connection': {'default_socket': '/default/mysql.sock'}})
     FakeSQLExecute.effects = [op_error(2003, 'no socket'), None]
 
-    client.connect(user='alice', socket='/missing/mysql.sock', port=3307)
+    with pytest.raises(SystemExit) as excinfo:
+        client.connect(user='alice', socket='/missing/mysql.sock', port=port)
 
-    assert len(FakeSQLExecute.calls) == 2
-    assert FakeSQLExecute.calls[1]['socket'] is None
-    assert FakeSQLExecute.calls[1]['host'] == 'localhost'
-    assert FakeSQLExecute.calls[1]['port'] == 3307
+    assert excinfo.value.code == 1
+    assert len(FakeSQLExecute.calls) == 1
+    assert FakeSQLExecute.calls[0]['socket'] == '/missing/mysql.sock'
+    assert not any('Retrying over TCP/IP' in call[0][0] for call in client.echo_calls)
+    assert any('no socket' in call[0][0] for call in client.echo_calls)
 
 
 def test_connect_does_not_fall_back_to_local_tcp_with_ssh_jump(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1522,11 +1525,11 @@ def test_connect_does_not_fall_back_to_local_tcp_with_ssh_jump(monkeypatch: pyte
             pass
 
     monkeypatch.setattr(client_connection, 'SshTunnel', FakeTunnel)
-    client = DummyClient()
+    client = DummyClient(config_without_package_defaults={'connection': {'default_socket': '/remote/mysql.sock'}})
     FakeSQLExecute.effects = [op_error(2003, 'no socket'), None]
 
     with pytest.raises(SystemExit) as excinfo:
-        client.connect(user='alice', socket='/remote/mysql.sock', port=None, ssh_jump='bastion')
+        client.connect(user='alice', port=None, ssh_jump='bastion')
 
     assert excinfo.value.code == 1
     assert len(FakeSQLExecute.calls) == 1

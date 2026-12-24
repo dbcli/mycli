@@ -8,7 +8,8 @@ Features
 
 Bug Fixes
 --------
-* Connect over TCP/IP when the socket connection fails, instead of trying the same socket again.
+* Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
+* Stop with an error when the socket given with `--socket` fails, like the vendor client.
 
 
 v2.34.0 (2026/12/23)

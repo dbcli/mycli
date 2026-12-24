@@ -92,6 +92,7 @@ class ClientConnectionMixin:
         self.selected_password = None
         self.boundary_tunnel = None
 
+        socket_was_given = bool(socket)
         int_port = port and int(port)
         if not int_port:
             int_port = DEFAULT_PORT
@@ -497,8 +498,9 @@ class ClientConnectionMixin:
                     _connect(keyring_retrieved_cleanly=keyring_retrieved_cleanly)
                 except pymysql.OperationalError as e:
                     # These are "Can't open socket" and 2x "Can't connect"
+                    # Like the vendor client, don't replace a socket that the user asked for.
                     # With an SSH tunnel, localhost is not the server that the user asked for.
-                    if not self.ssh_tunnel and e.args[0] in (2001, 2002, 2003):
+                    if not socket_was_given and not self.ssh_tunnel and e.args[0] in (2001, 2002, 2003):
                         self.logger.debug("Database connection failed: %r.", e)
                         self.logger.error("traceback: %r", traceback.format_exc())
                         self.logger.debug("Retrying over TCP/IP")
