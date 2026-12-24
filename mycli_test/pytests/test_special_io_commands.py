@@ -720,6 +720,27 @@ def test_temporary_redirect_finalizes_empty_output(monkeypatch: pytest.MonkeyPat
         process.communicate.assert_called_once_with(input='', timeout=60)
 
 
+@pytest.mark.parametrize('stdout', ['"id"\n"1"\n', '"id"\n"1"'])
+@pytest.mark.parametrize(('operator', 'before'), [('>', ''), ('>>', 'existing data\n')])
+def test_temporary_pipe_writes_file_without_blank_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    stdout: str,
+    operator: str,
+    before: str,
+) -> None:
+    process = Mock(returncode=0)
+    process.communicate.return_value = (stdout, '')
+    monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
+    destination = tmp_path / 'output.csv'
+    destination.write_text('existing data\n')
+
+    with io_commands.temporary_redirect('cat', operator, str(destination), None):
+        io_commands.write_pipe_once('row')
+
+    assert destination.read_text() == f'{before}"id"\n"1"\n'
+
+
 @pytest.mark.parametrize('stdout', ['', 'partial output'])
 @pytest.mark.parametrize('operator', ['>', '>>'])
 def test_failed_temporary_pipe_preserves_file_and_skips_hook(

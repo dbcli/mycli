@@ -10,6 +10,11 @@ Bug Fixes
 * Continue startup with an error message when the log file cannot be opened.
 
 
+Bug Fixes
+--------
+* Don't add a blank line to the file in `$| command $> file`.
+
+
 v2.34.0 (2026/12/23)
 ==============
 
