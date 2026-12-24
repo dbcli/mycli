@@ -24,7 +24,7 @@ def handle_cd_command(command: list[str]) -> tuple[bool, str | None]:
         return False, 'Exactly one directory name must be provided.'
     directory = command[1]
     try:
-        os.chdir(directory)
+        os.chdir(os.path.expanduser(directory))
         click.echo(os.getcwd(), err=True)
         return True, None
     except OSError as e:

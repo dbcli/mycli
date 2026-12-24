@@ -1064,7 +1064,7 @@ def _one_iteration(
             if polars_pipeline.output_path is not None:
                 special_commands.run_post_redirect_hook(
                     mycli.post_redirect_command,
-                    polars_pipeline.output_path,
+                    os.path.expanduser(polars_pipeline.output_path),
                 )
         else:
             with _redirect_output(mycli, redirect):

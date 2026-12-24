@@ -10,7 +10,7 @@ if os.name == "posix":
 
 
 def list_path(root_dir: str, *, sql_only: bool = True) -> list[str]:
-    """List directory if exists.
+    """List directory if it exists and is readable.
 
     :param root_dir: str
     :return: list
@@ -20,7 +20,11 @@ def list_path(root_dir: str, *, sql_only: bool = True) -> list[str]:
     dirs = []
     if not os.path.isdir(root_dir):
         return []
-    for name in sorted(os.listdir(root_dir)):
+    try:
+        names = os.listdir(root_dir)
+    except OSError:
+        return []
+    for name in sorted(names):
         if name.startswith('.'):
             continue
         elif os.path.isdir(os.path.join(root_dir, name)):

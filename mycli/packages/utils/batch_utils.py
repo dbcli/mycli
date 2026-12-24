@@ -23,6 +23,13 @@ def _has_tokens(text: str) -> bool:
         return True
 
 
+def _has_semicolon(text: str) -> bool:
+    try:
+        return any(token.token_type == TokenType.SEMICOLON for token in sqlglot.tokenize(text, read='mysql'))
+    except sqlglot.errors.TokenError:
+        return ';' in text
+
+
 def _ends_with_custom_delimiter(statement: str, delimiter: str) -> bool:
     if not statement.endswith(delimiter):
         return False
@@ -55,7 +62,11 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
         if LINE_COMMAND_RE.match(batch_text) and not _has_tokens(statements):
             command = batch_text.strip()
             terminated = command.endswith(delimiter)
-            if not terminated or delimiter != ';':
+            # `use` and `source` need no semicolon: they end where their line ends.
+            # If the line does have a semicolon, the SQL after that semicolon may
+            # continue on the next line, so don't end the statement here. The
+            # exception is a line whose last command is another `use` or `source`.
+            if delimiter != ';' or not _has_semicolon(command) or (not terminated and LINE_COMMAND_RE.match(sqlparse.split(command)[-1])):
                 # A source filename can contain SQL comment markers such as '#'.
                 if terminated:
                     command = command[: -len(delimiter)].rstrip()

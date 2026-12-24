@@ -58,25 +58,24 @@ class DelimiterCommand:
 
         queries = self._split(input_str)
         while queries:
-            for sql in queries:
-                delimiter = self._delimiter
-                sql = queries.pop(0)
-                if sql.endswith(delimiter):
-                    trailing_delimiter = True
-                    sql = sql[: -len(delimiter)]
-                else:
-                    trailing_delimiter = False
+            delimiter = self._delimiter
+            sql = queries.pop(0)
+            if sql.endswith(delimiter):
+                trailing_delimiter = True
+                sql = sql[: -len(delimiter)]
+            else:
+                trailing_delimiter = False
 
-                yield sql
+            yield sql
 
-                # if the delimiter was changed by the last command,
-                # re-split everything, and if we previously stripped
-                # the delimiter, append it to the end
-                if self._delimiter != delimiter:
-                    combined_statement = " ".join([sql] + queries)
-                    if trailing_delimiter:
-                        combined_statement += delimiter
-                    queries = self._split(combined_statement)[1:]
+            # if the delimiter was changed by the last command,
+            # re-split everything, and if we previously stripped
+            # the delimiter, append it to the end
+            if self._delimiter != delimiter:
+                combined_statement = " ".join([sql] + queries)
+                if trailing_delimiter:
+                    combined_statement += delimiter
+                queries = self._split(combined_statement)[1:]
 
     def set(self, arg: str, **_) -> list[SQLResult]:
         """Change delimiter.
