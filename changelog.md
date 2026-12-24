@@ -23,6 +23,7 @@ Bug Fixes
 Bug Fixes
 --------
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
+* Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
 
 
 v2.34.0 (2026/12/23)
