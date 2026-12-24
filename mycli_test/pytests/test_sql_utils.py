@@ -646,6 +646,20 @@ def test_is_destructive_hash_comment(sql, expected):
     assert is_destructive(['drop', 'truncate', 'delete'], sql) is expected
 
 
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        (r"select 'C:\\'; drop table foo; select 'x';", True),
+        (r'select "C:\\"; drop table foo; select "x";', True),
+        (r"select 'it\'s; drop table foo;';", False),
+        (r"select 'it\\\'s; drop table foo;';", False),
+        ("select 'it''s; drop table foo;';", False),
+    ],
+)
+def test_is_destructive_after_string_with_backslash(sql, expected):
+    assert is_destructive(['drop'], sql) is expected
+
+
 def test_mysql_hash_comment_replacements_are_in_the_sqlparse_lexer():
     sqlparse_patterns = [pattern for pattern, _token_type in sqlparse.keywords.SQL_REGEX]
 
