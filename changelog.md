@@ -4,26 +4,22 @@ Upcoming (TBD)
 Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
+
 
 Bug Fixes
 --------
 * Continue startup with an error message when the log file cannot be opened.
-
-
-Bug Fixes
---------
 * Don't add a blank line to the file in `$| command $> file`.
-
-
-Bug Fixes
---------
 * Name the table of each statement in `sql-insert` and `sql-update` output.
-
-
-Bug Fixes
---------
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
-* Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
+* Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
+* Stop with an error when the socket given with `--socket` fails, like the vendor client.
+
+
+Internal
+--------
+* Tell agents to prefer using `sqlglot` over `sqlparse`.
 
 
 v2.34.0 (2026/12/23)
