@@ -20,6 +20,7 @@ from mycli.packages.execution.background_runner import BackgroundRunner
 from mycli.packages.special_commands import io_commands
 from mycli.packages.special_commands.main import CommandNotFound, execute
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.packages.utils.sql_utils import strip_use_comments
 
 _logger = logging.getLogger(__name__)
 
@@ -432,7 +433,7 @@ class SQLExecute:
             cur = self.conn.cursor()
             try:  # Special command
                 _logger.debug("Trying a dbspecial command. sql: %r", sql)
-                for result in execute(cur, sql):
+                for result in execute(cur, strip_use_comments(sql)):
                     if result.query is None:
                         result.query = sql
                     yield result

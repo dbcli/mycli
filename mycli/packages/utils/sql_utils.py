@@ -549,6 +549,23 @@ def strip_comments(sql: str) -> str:
     return sqlparse.format(unwrap_executable_comments(sql), strip_comments=True)
 
 
+def strip_use_comments(sql: str) -> str:
+    """Strip the comments of a USE statement which starts with a comment.
+
+    "/* c */ USE db" gives "use db", so that it is run as a special command.
+    Other statements, and executable comments, are returned unchanged.
+    """
+    if not sql.startswith(('/*', '--', '#')) or re.search(r'/\*M?!', sql):
+        return sql
+    try:
+        tokens = sqlglot.tokenize(sql, read='mysql')
+    except sqlglot.errors.TokenError:
+        return sql
+    if len(tokens) < 2 or tokens[0].token_type != sqlglot.tokens.TokenType.USE:
+        return sql
+    return f'use {sql[tokens[1].start : tokens[-1].end + 1].rstrip(";")}'
+
+
 def skip_with_clause(query: str) -> str:
     """Return the main statement of a query that starts with a WITH clause.
 

@@ -34,6 +34,7 @@ from mycli.packages.utils.sql_utils import (
     query_is_single_table_update,
     query_starts_with,
     skip_with_clause,
+    strip_use_comments,
 )
 
 
@@ -816,6 +817,42 @@ def test_need_completion_refresh_ignores_queries_that_fail_to_split(monkeypatch)
 )
 def test_need_completion_reset(queries, expected):
     assert need_completion_reset(queries) is expected
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('/* c */ USE foo', 'use foo'),
+        ('-- c\nUSE foo', 'use foo'),
+        ('#c\nuse foo', 'use foo'),
+        ('/* a */ -- b\nUSE /* c */ foo /* d */', 'use foo'),
+        ('/* c */ USE\nfoo', 'use foo'),
+        ('/* c */ USE foo; -- d', 'use foo'),
+        ('/* c */ USE `a``b -- c`', 'use `a``b -- c`'),
+    ],
+)
+def test_strip_use_comments(sql: str, expected: str) -> None:
+    assert strip_use_comments(sql) == expected
+
+
+@pytest.mark.parametrize(
+    'sql',
+    [
+        'USE foo#bar',
+        '/* c */ USE',
+        '/* c */',
+        '--c\nUSE foo',
+        "/* c */ SELECT 'USE foo'",
+        '/* c */ INSERT INTO t VALUES (1) -- d',
+        "/* c */ USE 'foo",
+        '/*!40101 USE foo */',
+        '/*M!100000 USE foo */',
+        '/*!40101 SET @a = 1 */ USE foo',
+        '/* c */ USE foo /*!40101 bar */',
+    ],
+)
+def test_strip_use_comments_keeps_other_statements(sql: str) -> None:
+    assert strip_use_comments(sql) == sql
 
 
 def test_need_completion_reset_ignores_queries_that_fail_to_split(monkeypatch):

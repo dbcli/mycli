@@ -16,6 +16,7 @@ Bug Fixes
 * Stop with an error when the socket given with `--socket` fails, like the vendor client.
 * After a lost connection, don't repeat input which partly ran or was in a transaction.
 * Accept several init-commands which end in a semicolon, instead of failing to connect.
+* Always select the database on `USE db`, also after a comment or when it is the current one.
 
 
 Internal
