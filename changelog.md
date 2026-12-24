@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Check long statements such as a multi-row `INSERT` for destructive commands much faster.
 
 
 Bug Fixes
