@@ -11,12 +11,13 @@ Bug Fixes
 * Continue startup with an error message when the log file cannot be opened.
 * Don't add a blank line to the file in `$| command $> file`.
 * Name the table of each statement in `sql-insert` and `sql-update` output.
+* Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
 * Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
 * Stop with an error when the socket given with `--socket` fails, like the vendor client.
 * After a lost connection, don't repeat input which partly ran or was in a transaction.
 * Accept several init-commands which end in a semicolon, instead of failing to connect.
-* Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
+* End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
 
 
 Internal
