@@ -117,7 +117,8 @@ class ReplState:
     iterations: int = 0
     mutating: bool = False
     buffer_text: str | None = None
-    statement_completed: bool = False
+    # True when at least one statement of the current input has completed.
+    input_partly_ran: bool = False
 
 
 @Condition
@@ -877,11 +878,11 @@ def _build_prompt_session(
 
 
 def _track_completed_statements(state: ReplState, results: Iterable[SQLResult]) -> Generator[SQLResult, None, None]:
-    """Pass on the results, and note in the state when a statement has completed."""
+    """Pass on the results, and note in the state when part of the input has run."""
     for result in results:
         # /source yields these before it runs a statement.
         if result.command is None or result.command['name'] not in ('source_page', 'source_show'):
-            state.statement_completed = True
+            state.input_partly_ran = True
         yield result
 
 
@@ -912,7 +913,7 @@ def _reconnect_and_run_again(
     # Compare with the new connection, since some servers never set the autocommit flag.
     elif _get_server_status(mycli) & ~lost_status & SERVER_STATUS_AUTOCOMMIT:
         reason = 'Autocommit was off.'
-    elif state.statement_completed:
+    elif state.input_partly_ran:
         reason = 'Part of the input had already run.'
     elif is_second_run:
         reason = 'The connection was lost again.'
@@ -1074,7 +1075,7 @@ def _one_iteration(
         start = time.time()
         if runner := runner_for(mycli):
             runner.reset_progress()
-        state.statement_completed = False
+        state.input_partly_ran = False
         results = _track_completed_statements(state, sql_execute.run(text))
         mycli.main_formatter.query = text
         mycli.redirect_formatter.query = text
