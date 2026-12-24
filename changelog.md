@@ -6,6 +6,11 @@ Features
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
 
+Bug Fixes
+--------
+* After a lost connection, don't repeat input which partly ran or was in a transaction.
+
+
 v2.34.0 (2026/12/23)
 ==============
 
