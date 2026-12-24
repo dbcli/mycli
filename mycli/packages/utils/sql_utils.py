@@ -10,7 +10,7 @@ from sqlglot.optimizer.scope import traverse_scope
 import sqlglot.tokens
 import sqlparse
 from sqlparse.sql import Function, Identifier, IdentifierList, Token, TokenList
-from sqlparse.tokens import DML, Assignment, Comment, Keyword, Name, Operator, Punctuation
+from sqlparse.tokens import DML, Assignment, Comment, Keyword, Name, Operator, Punctuation, Whitespace
 
 from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
 
@@ -528,6 +528,7 @@ def find_prev_keyword(sql: str) -> tuple[Token | None, str]:
 
 
 EXECUTABLE_COMMENT_PATTERN = re.compile(r'/\*M?!(?:\d{5,6})?(.*)\*/', re.DOTALL | re.IGNORECASE)
+PLAIN_WORD_PATTERN = re.compile(r'\w+(?=\s|\Z)')
 
 
 def unwrap_executable_comments(sql: str) -> str:
@@ -549,12 +550,56 @@ def strip_comments(sql: str) -> str:
     return sqlparse.format(unwrap_executable_comments(sql), strip_comments=True)
 
 
+def _split_queries(queries: str) -> list[str]:
+    """Split at semicolons and at the current delimiter, and remove both from the ends.
+
+    Text which is clearly a single query is not lexed.
+    """
+    # Imported here since special_commands imports this module.
+    from mycli.packages.special_commands.io_commands import get_current_delimiter
+
+    delimiter = get_current_delimiter()
+    query = queries.strip().removesuffix(delimiter).removesuffix(';')
+    if ';' not in query and delimiter not in query:
+        return [query]
+    # The server still runs each statement that ends in a semicolon when the
+    # delimiter is another one.  Split the original text too, as the delimiter
+    # can also occur by chance, such as "//" between two comments.
+    split = [query.removesuffix(';') for query in sqlparse.split(queries)]
+    if delimiter != ';':
+        by_delimiter = sqlparse.split(queries.replace(delimiter, ';'))
+        split += [query.removesuffix(';').replace(';', delimiter) for query in by_delimiter]
+    return split
+
+
+def _first_word(query: str) -> str:
+    """Return the first word of a query in lower case, without comments.
+
+    Only the leading comments are lexed when a plain word follows them.
+    """
+    query = query.lower()
+    position = 0
+    for ttype, value in sqlparse.lexer.tokenize(query):
+        # Optimizer hints have their own token types, and are kept by strip_comments().
+        is_comment = ttype in (Comment.Single, Comment.Multiline) and not EXECUTABLE_COMMENT_PATTERN.fullmatch(value)
+        if not is_comment and ttype not in Whitespace:
+            break
+        position += len(value)
+    if match := PLAIN_WORD_PATTERN.match(query, position):
+        return match.group()
+    words = strip_comments(query).split()
+    return words[0] if words else ''
+
+
 def skip_with_clause(query: str) -> str:
     """Return the main statement of a query that starts with a WITH clause.
 
     "WITH x AS (SELECT 1) DELETE FROM t" gives "DELETE FROM t".  Other
     queries are returned unchanged.
     """
+    # Avoid parsing the whole query when it cannot start with a WITH keyword.
+    if not _first_word(query).startswith('with'):
+        return query
     parsed = sqlparse.parse(strip_comments(query))
     if not parsed:
         return query
@@ -569,10 +614,8 @@ def skip_with_clause(query: str) -> str:
 
 def query_starts_with(query: str, prefixes: list[str]) -> bool:
     """Check if the query starts with any item from *prefixes*."""
-    prefixes = [prefix.lower() for prefix in prefixes]
-    formatted_sql = strip_comments(query.lower())
-    words = formatted_sql.split()
-    return bool(words) and words[0] in prefixes
+    word = _first_word(query)
+    return bool(word) and word in [prefix.lower() for prefix in prefixes]
 
 
 def queries_start_with(queries: str, prefixes: list[str]) -> bool:
@@ -615,17 +658,16 @@ def query_is_single_table_update(query: str) -> bool:
 
 def is_destructive(keywords: list[str], queries: str) -> bool:
     """Returns True if any of the queries in *queries* is destructive."""
-    for query in sqlparse.split(queries):
+    for query in _split_queries(queries):
         if not query:
             continue
         query = skip_with_clause(query)
+        if not query_starts_with(query, keywords):
+            continue
         # subtle: if "UPDATE" is one of our keywords AND "query" starts with "UPDATE"
-        if query_starts_with(query, keywords) and query_starts_with(query, ["update"]):
-            if query_has_where_clause(query) and query_is_single_table_update(query):
-                continue
-            return True
-        if query_starts_with(query, keywords):
-            return True
+        if query_starts_with(query, ["update"]) and query_has_where_clause(query) and query_is_single_table_update(query):
+            continue
+        return True
 
     return False
 
