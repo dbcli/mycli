@@ -449,6 +449,28 @@ def test_reconnect_with_same_database(executor):
 
 
 @dbtest
+@pytest.mark.parametrize(
+    ('sql', 'database'),
+    [
+        (f'/* c */ USE {DEFAULT_DATABASE}', DEFAULT_DATABASE),
+        (f'USE\n{DEFAULT_DATABASE}', DEFAULT_DATABASE),
+        (f'-- c\nUSE {DEFAULT_DATABASE}; USE {DATABASE}', DATABASE),
+        # The server has no database selected after the DROP (#756).
+        (f'DROP DATABASE {DATABASE}; CREATE DATABASE {DATABASE}; USE {DATABASE}', DATABASE),
+    ],
+)
+def test_use_selects_same_database_as_server(executor, sql: str, database: str) -> None:
+    m = MyCli()
+    m.sql_execute = executor
+    m.register_special_commands()
+
+    results = list(executor.run(f'{sql}; SELECT DATABASE()'))
+
+    assert list(results[-1].rows) == [(database,)]
+    assert executor.dbname == database
+
+
+@dbtest
 def test_prompt_no_host_only_socket(executor):
     mycli = MyCli()
     mycli.prompt_format = "\\t \\u@\\h:\\d> "

@@ -29,12 +29,12 @@ from mycli.packages.utils.sql_utils import (
     last_word,
     need_completion_refresh,
     need_completion_reset,
+    normalize_use,
     queries_start_with,
     query_has_where_clause,
     query_is_single_table_update,
     query_starts_with,
     skip_with_clause,
-    strip_use_comments,
 )
 
 
@@ -769,6 +769,7 @@ def test_is_dropping_database_skips_statements_without_enough_keywords():
         ('use foo;', True),
         ('/connect foo localhost root', True),
         ('/use foo', True),
+        ('use`foo`;', True),
         ('connect foo localhost root', True),
         ('drop table foo;', True),
         ('rename table foo to bar;', True),
@@ -806,6 +807,7 @@ def test_need_completion_refresh_ignores_queries_that_fail_to_split(monkeypatch)
         ('/connect foo localhost root', True),
         ('connect', False),
         ('connect foo localhost root', True),
+        ('use`foo`;', True),
         ('/* note */ use foo;', True),
         ('-- note\nuse foo;', True),
         ('# note\n\\u foo;', True),
@@ -829,16 +831,24 @@ def test_need_completion_reset(queries, expected):
         ('/* c */ USE\nfoo', 'use foo'),
         ('/* c */ USE foo; -- d', 'use foo'),
         ('/* c */ USE `a``b -- c`', 'use `a``b -- c`'),
+        ('USE\tfoo', 'use foo'),
+        ('use\nfoo', 'use foo'),
+        ('USE`foo`', 'use `foo`'),
+        ('USE/**/foo', 'use foo'),
     ],
 )
-def test_strip_use_comments(sql: str, expected: str) -> None:
-    assert strip_use_comments(sql) == expected
+def test_normalize_use(sql: str, expected: str) -> None:
+    assert normalize_use(sql) == expected
 
 
 @pytest.mark.parametrize(
     'sql',
     [
+        'USE foo',
         'USE foo#bar',
+        'use',
+        'use+ foo',
+        'user foo',
         '/* c */ USE',
         '/* c */',
         '--c\nUSE foo',
@@ -851,8 +861,8 @@ def test_strip_use_comments(sql: str, expected: str) -> None:
         '/* c */ USE foo /*!40101 bar */',
     ],
 )
-def test_strip_use_comments_keeps_other_statements(sql: str) -> None:
-    assert strip_use_comments(sql) == sql
+def test_normalize_use_keeps_other_statements(sql: str) -> None:
+    assert normalize_use(sql) == sql
 
 
 def test_need_completion_reset_ignores_queries_that_fail_to_split(monkeypatch):

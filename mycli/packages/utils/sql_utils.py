@@ -549,13 +549,13 @@ def strip_comments(sql: str) -> str:
     return sqlparse.format(unwrap_executable_comments(sql), strip_comments=True)
 
 
-def strip_use_comments(sql: str) -> str:
-    """Strip the comments of a USE statement which starts with a comment.
+def normalize_use(sql: str) -> str:
+    """Rewrite a USE statement which isn't recognized as a special command.
 
-    "/* c */ USE db" gives "use db", so that it is run as a special command.
-    Other statements, and executable comments, are returned unchanged.
+    "/* c */ USE db" and "USE\\ndb" give "use db", for example.
+    Other statements, and any with an executable comment, are returned unchanged.
     """
-    if not sql.startswith(('/*', '--', '#')) or re.search(r'/\*M?!', sql):
+    if not re.match(r'/\*|--|#|use(?:[^\S ]|`|/\*)', sql, re.IGNORECASE) or re.search(r'/\*M?!', sql):
         return sql
     try:
         tokens = sqlglot.tokenize(sql, read='mysql')
@@ -676,7 +676,7 @@ def need_completion_refresh(queries: str) -> bool:
     statement is an alter, create, drop or change db."""
     for query in sqlparse.split(queries):
         try:
-            first_token = query.split()[0]
+            first_token = normalize_use(query).split()[0]
             if first_token.startswith(("/*", "--", "#")):
                 # skip leading comments, such as "/* note */ create table ..."
                 first_token = strip_comments(query).split()[0]
@@ -707,7 +707,7 @@ def need_completion_reset(queries: str) -> bool:
     """
     for query in sqlparse.split(queries):
         try:
-            tokens = query.split()
+            tokens = normalize_use(query).split()
             if tokens[0].startswith(("/*", "--", "#")):
                 # skip leading comments, such as "/* note */ use db"
                 tokens = strip_comments(query).split()
