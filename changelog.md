@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
 
 
 Bug Fixes
