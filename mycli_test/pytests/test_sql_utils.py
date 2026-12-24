@@ -713,6 +713,43 @@ def test_is_destructive_returns_false_when_no_query_matches_keywords() -> None:
     assert is_destructive(['drop'], 'select 1; show databases;') is False
 
 
+@pytest.mark.parametrize('comment', ['', '/* note */ ', '-- note\n'])
+def test_is_destructive_reads_only_the_start_of_a_long_query(monkeypatch, comment: str) -> None:
+    lexed = []
+    tokenize = sql_utils.sqlparse.lexer.tokenize
+
+    def counting_tokenize(*args):
+        for token in tokenize(*args):
+            lexed.append(token)
+            yield token
+
+    monkeypatch.setattr(sql_utils.sqlparse.lexer, 'tokenize', counting_tokenize)
+    sql = f'{comment}INSERT INTO t VALUES ' + ', '.join(f"({i}, 'name')" for i in range(500)) + ';'
+
+    assert is_destructive(['drop', 'update'], sql) is False
+    assert len(lexed) < 20
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('delete/**/from t', True),
+        ('delete-- note\nfrom t', True),
+        ('/* a */ -- b\n delete from t', True),
+        ('/*! it\'s */ delete from t', False),
+        ('/*+ hint */ delete from t', False),
+        ('delete.t', False),
+        ('deleted from t', False),
+        ('select 1; delete from t', True),
+        ('select 1 GO delete from t', True),
+        ("select 'GO'", False),
+        (' \n', False),
+    ],
+)
+def test_is_destructive_finds_first_word(sql: str, expected: bool) -> None:
+    assert is_destructive(['delete'], sql) is expected
+
+
 @pytest.mark.parametrize(
     ("sql", "has_where_clause"),
     [
