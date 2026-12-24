@@ -2534,9 +2534,7 @@ def test_transform_shell_redirect_writes_formatted_transformed_rows(
     sql.run.assert_called_once_with('SELECT id FROM orders')
     assert cli.log_queries == [command]
     assert cli.query_history[-1].query == command
-    assert destination.read_text().splitlines() == (['old'] if suffix.endswith('>>') else []) + ['"id"', '"1"'] + (
-        [''] if suffix.startswith('$|') else []
-    )
+    assert destination.read_text().splitlines() == (['old'] if suffix.endswith('>>') else []) + ['"id"', '"1"']
     hook.assert_called_once_with(None, str(destination))
     assert not io_commands.is_redirected()
 

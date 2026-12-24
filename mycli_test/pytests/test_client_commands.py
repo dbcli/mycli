@@ -1113,3 +1113,25 @@ def test_initialize_logging_reports_invalid_log_path() -> None:
     client.initialize_logging()
 
     assert client.echo_calls == [(('Error: Unable to open the log file "/does/not/exist/mycli.log".',), {'err': True, 'fg': 'red'})]
+
+
+def test_initialize_logging_reports_directory_as_log_file(tmp_path: Path) -> None:
+    client = DummyClient()
+    client.config = {'main': {'log_file': str(tmp_path), 'log_level': 'INFO'}}
+
+    client.initialize_logging()
+
+    assert client.echo_calls == [((f'Error: Unable to open the log file "{tmp_path}".',), {'err': True, 'fg': 'red'})]
+
+
+def test_initialize_logging_reports_permission_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny_open(*args: Any, **kwargs: Any) -> None:
+        raise PermissionError('permission denied')
+
+    monkeypatch.setattr(client_commands.logging, 'FileHandler', deny_open)
+    client = DummyClient()
+    client.config = {'main': {'log_file': 'mycli.log', 'log_level': 'INFO'}}
+
+    client.initialize_logging()
+
+    assert client.echo_calls == [(('Error: Unable to open the log file "mycli.log".',), {'err': True, 'fg': 'red'})]
