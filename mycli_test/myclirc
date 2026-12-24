@@ -86,6 +86,11 @@ destructive_warning = True
 # clause.
 destructive_keywords = DROP SHUTDOWN DELETE TRUNCATE ALTER UPDATE
 
+# Longest statement, in lines, for --batch, standard input and /source. A longer
+# one is reported as a parsing error, since the cause may be an unclosed quote.
+# Set to 0 or leave empty for no limit.
+max_batch_statement_lines = 100000
+
 # interactive query history location.
 history_file = ~/.mycli-history
 

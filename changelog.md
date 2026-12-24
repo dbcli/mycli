@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Accept batch statements of up to 100,000 lines, and add a `max_batch_statement_lines` option.
 
 
 Bug Fixes

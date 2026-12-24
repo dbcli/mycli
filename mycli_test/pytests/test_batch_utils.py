@@ -54,6 +54,13 @@ def test_statements_from_filehandle_rejects_overlong_statement(monkeypatch) -> N
         list(statements_from_filehandle(StringIO('select 1,\n2\nwhere 1 = 1;')))
 
 
+@pytest.mark.parametrize('limit', [0, 3])
+def test_statements_from_filehandle_accepts_statement_within_limit(monkeypatch: pytest.MonkeyPatch, limit: int) -> None:
+    monkeypatch.setattr(batch_utils, 'MAX_MULTILINE_BATCH_STATEMENT', limit)
+
+    assert collect_statements('select 1,\n2\nwhere 1 = 1;\nselect 2;') == [('select 1,\n2\nwhere 1 = 1;', 0), ('select 2;', 1)]
+
+
 def test_statements_from_filehandle_yields_incorrect_sql() -> None:
     statements = collect_statements('select;\nselect 2')
 
