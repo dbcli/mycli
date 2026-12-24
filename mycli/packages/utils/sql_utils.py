@@ -630,27 +630,47 @@ def is_destructive(keywords: list[str], queries: str) -> bool:
     return False
 
 
+def _sql_words(sql: str) -> list[str]:
+    """Return the text of each token, without whitespace and comments."""
+    try:
+        return [sql[token.start : token.end + 1] for token in sqlglot.tokenize(sql, read='mysql')]
+    except sqlglot.errors.TokenError:
+        # sqlparse can also read text with an unclosed quote or comment.
+        return [value for ttype, value in sqlparse.lexer.tokenize(sql) if not (value.isspace() or ttype in Comment)]
+
+
 def is_dropping_database(queries: str, dbname: str | None) -> bool:
     """Determine if the query is dropping a specific database."""
     result = False
     if dbname is None:
         return False
 
+    # This runs before every query, so avoid reading a long one if possible.
+    uppercase_queries = queries.upper()
+    if 'DROP' not in uppercase_queries or not ('DATABASE' in uppercase_queries or 'SCHEMA' in uppercase_queries):
+        return False
+
+    # Imported here since special_commands imports this module.
+    from mycli.packages.special_commands.io_commands import get_current_delimiter
+
     def normalize_db_name(db: str) -> str:
         return db.lower().strip('`"')
 
     dbname = normalize_db_name(dbname)
 
-    for query in sqlparse.parse(unwrap_executable_comments(queries)):
-        # sqlparse reads names such as "admin" and "user" as keywords, so
-        # find the name by its position.
-        words = [t.value for t in query.flatten() if not (t.is_whitespace or t.ttype in Comment)]
-        words = [word for word in words if not {'IF', 'NOT', 'EXISTS'}.issuperset(word.upper().split())]
-        if len(words) < 3:
+    if '/*' in queries:
+        queries = unwrap_executable_comments(queries)
+    statement: list[str] = []
+    for word in [*_sql_words(queries.replace(get_current_delimiter(), ';')), ';']:
+        if word != ';':
+            if len(statement) < 3 and not {'IF', 'NOT', 'EXISTS'}.issuperset(word.upper().split()):
+                statement.append(word)
             continue
-        verb, target, name = words[:3]
-        if verb.upper() in ('DROP', 'CREATE') and target.upper() in ('DATABASE', 'SCHEMA') and normalize_db_name(name) == dbname:
-            result = verb.upper() == 'DROP'
+        if len(statement) == 3:
+            verb, target, name = statement
+            if verb.upper() in ('DROP', 'CREATE') and target.upper() in ('DATABASE', 'SCHEMA') and normalize_db_name(name) == dbname:
+                result = verb.upper() == 'DROP'
+        statement = []
     return result
 
 

@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Check much faster whether a long query drops the current database.
 
 
 Bug Fixes
