@@ -6,6 +6,11 @@ Features
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
 
+Bug Fixes
+--------
+* Accept several init-commands which end in a semicolon, instead of failing to connect.
+
+
 v2.34.0 (2026/12/23)
 ==============
 
