@@ -19,6 +19,7 @@ class SQLResult:
     image: bytes | None = None
     image_protocol: ImageProtocol = 'none'
     is_error: bool = False
+    query: str | None = field(default=None, repr=False, compare=False)
     _status_finalizer: Callable[[], FormattedText] | None = field(default=None, repr=False, compare=False)
 
     def finalize_status(self) -> None:
