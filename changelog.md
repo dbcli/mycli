@@ -5,6 +5,10 @@ Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
+Bug Fixes
+--------
+* Reject a shared file for `--checkpoint` and `--logfile` so log output cannot break `--resume`.
+
 
 v2.34.0 (2026/12/23)
 ==============
