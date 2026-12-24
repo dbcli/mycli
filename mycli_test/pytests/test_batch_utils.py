@@ -136,6 +136,14 @@ def test_statements_from_filehandle_keeps_hash_comment_without_a_space_whole() -
     ]
 
 
+@pytest.mark.parametrize('quote', ["'", '"'])
+def test_statements_from_filehandle_ends_string_after_escaped_backslash(quote: str) -> None:
+    first = rf'insert into t values ({quote}C:\\{quote});'
+    second = f'insert into t values ({quote}D:{quote});'
+
+    assert collect_statements(f'{first} {second}\n') == [(first, 0), (second, 1)]
+
+
 def test_statements_from_filehandle_ends_statement_at_backslash_g() -> None:
     statements = collect_statements('select 1\\G\nselect 2;\n')
 
