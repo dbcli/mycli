@@ -121,6 +121,11 @@ def _infer_type(node: ast.AST, polars: Any) -> Any | None:
     if isinstance(node, ast.Subscript):
         owner = _infer_type(node.value, polars)
         if owner is polars.DataFrame:
+            # A list, a slice or a row number selects a DataFrame.
+            key = node.slice
+            is_row_number = isinstance(key, ast.Constant) and isinstance(key.value, int)
+            if is_row_number or isinstance(key, (ast.List, ast.ListComp, ast.Slice, ast.UnaryOp)):
+                return polars.DataFrame
             return polars.Series
         if owner is polars.Expr:
             return polars.Expr
