@@ -91,34 +91,23 @@ def test_queries_iter_resplits_remaining_input_after_delimiter_change() -> None:
     queries = command.queries_iter('select 1; delimiter $$ select 2$$ select 3$$')
 
     assert next(queries) == 'select 1'
-    assert next(queries) == 'delimiter $$ select 2$$ select 3$$'
+    assert next(queries) == 'delimiter $$'
 
     command.set('$$')
 
     assert list(queries) == ['select 2', 'select 3']
 
 
-def test_queries_iter_reappends_old_trailing_delimiter_before_resplitting(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_queries_iter_drops_old_delimiter_that_ends_the_delimiter_command() -> None:
     command = DelimiterCommand()
-    command._delimiter = ';;'
-    split_calls: list[str] = []
-
-    def fake_split(sql: str) -> list[str]:
-        split_calls.append(sql)
-        if len(split_calls) == 1:
-            return ['delimiter $$;;', 'select 2$$']
-        return ['ignored', 'select 2']
-
-    monkeypatch.setattr(command, '_split', fake_split)
-
-    queries = command.queries_iter('ignored')
+    command.set(';;')
+    queries = command.queries_iter('delimiter $$;; select 2$$')
 
     assert next(queries) == 'delimiter $$'
 
     command.set('$$')
 
     assert list(queries) == ['select 2']
-    assert split_calls == ['ignored', 'delimiter $$ select 2$$;;']
 
 
 def test_queries_iter_with_delimiter_containing_semicolon_splits_on_it() -> None:
@@ -219,27 +208,58 @@ def test_queries_iter_handles_delimiter_change_reducing_remaining_query_count() 
 
     command.set('$$')
 
-    assert list(queries) == ['select 2; select 3;;']
+    assert list(queries) == ['select 2; select 3;']
 
 
-def test_queries_iter_handles_delimiter_change_collapsing_remaining_queries_to_empty(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_queries_iter_handles_delimiter_change_with_nothing_after_it() -> None:
     command = DelimiterCommand()
-    split_calls: list[str] = []
+    queries = command.queries_iter('select 1; delimiter $$;\n')
 
-    def fake_split(sql: str) -> list[str]:
-        split_calls.append(sql)
-        if len(split_calls) == 1:
-            return ['delimiter $$;', 'select 1;', 'select 2;']
-        return ['delimiter $$']
-
-    monkeypatch.setattr(command, '_split', fake_split)
-
-    queries = command.queries_iter('ignored')
-
+    assert next(queries) == 'select 1'
     assert next(queries) == 'delimiter $$'
 
     command.set('$$')
 
     assert list(queries) == []
+
+
+@pytest.mark.parametrize(
+    ('script', 'expected', 'delimiter'),
+    [
+        (
+            'DELIMITER //\nselect 1; select 2 //\nDELIMITER ;\nselect 3;\nselect 4;',
+            ['select 1; select 2 ', 'select 3', 'select 4'],
+            ';',
+        ),
+        # The form mysqldump uses, after another statement.
+        (
+            'select 1;\nDELIMITER ;;\nselect 2; select 3;;\nDELIMITER ;\nselect 4;',
+            ['select 1', 'select 2; select 3', 'select 4'],
+            ';',
+        ),
+        # The current delimiter ends the second DELIMITER command.
+        (
+            'DELIMITER //\nselect 1 //\nDELIMITER ;//\nselect 2;\nselect 3;',
+            ['select 1 ', 'select 2', 'select 3'],
+            ';',
+        ),
+        ('DELIMITER "//"\nselect 1 //\nselect 2 //', ['select 1 ', 'select 2 '], '//'),
+        # A comment must still end at its line break.
+        (
+            'DELIMITER $$\nif @a then\n  select 1; -- one\n  select 2;\nend if$$\nDELIMITER ;\nselect 3; -- three\nselect 4;',
+            ['if @a then\n  select 1; -- one\n  select 2;\nend if', 'select 3; -- three', 'select 4'],
+            ';',
+        ),
+    ],
+)
+def test_queries_iter_runs_script_with_delimiter_commands(script: str, expected: list[str], delimiter: str) -> None:
+    command = DelimiterCommand()
+    queries = []
+    for query in command.queries_iter(script):
+        if query.startswith('DELIMITER '):
+            command.set(query.removeprefix('DELIMITER '))
+        else:
+            queries.append(query)
+
+    assert queries == expected
+    assert command.current == delimiter

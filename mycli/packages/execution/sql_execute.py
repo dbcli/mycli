@@ -432,12 +432,17 @@ class SQLExecute:
             cur = self.conn.cursor()
             try:  # Special command
                 _logger.debug("Trying a dbspecial command. sql: %r", sql)
-                yield from execute(cur, sql)
+                for result in execute(cur, sql):
+                    if result.query is None:
+                        result.query = sql
+                    yield result
             except CommandNotFound:  # Regular SQL
                 _logger.debug("Regular sql statement. sql: %r", sql)
                 cur.execute(sql)
                 while True:
-                    yield self.get_result(cur)
+                    result = self.get_result(cur)
+                    result.query = sql
+                    yield result
 
                     # PyMySQL returns an extra, empty result set with stored
                     # procedures. We skip it (rowcount is zero and no

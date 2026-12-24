@@ -513,7 +513,7 @@ def test_split_sql_by_delimiter():
 def test_switch_delimiter_within_query():
     mycli.packages.special_commands.set_delimiter(";")
     sql_input = "select 1; delimiter $$ select 2 $$ select 3 $$"
-    queries = ("select 1", "delimiter $$ select 2 $$ select 3 $$")
+    queries = ("select 1", "delimiter $$", "select 2 $$ select 3 $$")
     for query, parsed_query in zip(queries, mycli.packages.special_commands.split_queries(sql_input), strict=True):
         assert query == parsed_query
 
@@ -718,6 +718,27 @@ def test_temporary_redirect_finalizes_empty_output(monkeypatch: pytest.MonkeyPat
     assert io_commands.PIPE_ONCE == previous_pipe
     if pipe:
         process.communicate.assert_called_once_with(input='', timeout=60)
+
+
+@pytest.mark.parametrize('stdout', ['"id"\n"1"\n', '"id"\n"1"'])
+@pytest.mark.parametrize(('operator', 'before'), [('>', ''), ('>>', 'existing data\n')])
+def test_temporary_pipe_writes_file_without_blank_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    stdout: str,
+    operator: str,
+    before: str,
+) -> None:
+    process = Mock(returncode=0)
+    process.communicate.return_value = (stdout, '')
+    monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
+    destination = tmp_path / 'output.csv'
+    destination.write_text('existing data\n')
+
+    with io_commands.temporary_redirect('cat', operator, str(destination), None):
+        io_commands.write_pipe_once('row')
+
+    assert destination.read_text() == f'{before}"id"\n"1"\n'
 
 
 @pytest.mark.parametrize('stdout', ['', 'partial output'])
@@ -1368,6 +1389,7 @@ def test_execute_favorite_query_returns_header_for_result_sets(monkeypatch) -> N
     results = list(io_commands.execute_favorite_query(cursor, 'rows'))
 
     assert results[0].preamble == '> select 2'
+    assert results[0].query == 'select 2'
     assert results[0].header == ['col']
     assert results[0].rows is cursor
 
@@ -2318,6 +2340,7 @@ def test_watch_query_returns_rows_without_destructive_confirmation(monkeypatch: 
         assert result.header == ['value']
         assert result.rows is cursor
         assert result.preamble == '> select 1;'
+        assert result.query == 'select 1'
         assert result.command == {'name': 'watch', 'seconds': 5.0}
         assert clear.call_count == int(clear_screen)
         message.assert_not_called()
