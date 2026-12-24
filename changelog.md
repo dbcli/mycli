@@ -20,6 +20,11 @@ Bug Fixes
 * Name the table of each statement in `sql-insert` and `sql-update` output.
 
 
+Bug Fixes
+--------
+* Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
+
+
 v2.34.0 (2026/12/23)
 ==============
 
