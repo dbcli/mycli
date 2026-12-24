@@ -6,6 +6,11 @@ Features
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 
 
+Bug Fixes
+--------
+* Don't add a blank line to the file in `$| command $> file`.
+
+
 v2.34.0 (2026/12/23)
 ==============
 
