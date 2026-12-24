@@ -16,6 +16,7 @@ Bug Fixes
 * Stop with an error when the socket given with `--socket` fails, like the vendor client.
 * After a lost connection, don't repeat input which partly ran or was in a transaction.
 * Accept several init-commands which end in a semicolon, instead of failing to connect.
+* Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
 
 
 Internal
