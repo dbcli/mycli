@@ -846,7 +846,7 @@ def test_strip_use_comments(sql: str, expected: str) -> None:
         '/* c */ INSERT INTO t VALUES (1) -- d',
         "/* c */ USE 'foo",
         '/*!40101 USE foo */',
-        '/*M!100000 USE foo */',
+        '/*M!100000 SET @a = 1 */ USE foo',
         '/*!40101 SET @a = 1 */ USE foo',
         '/* c */ USE foo /*!40101 bar */',
     ],
