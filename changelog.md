@@ -12,6 +12,8 @@ Bug Fixes
 * Don't add a blank line to the file in `$| command $> file`.
 * Name the table of each statement in `sql-insert` and `sql-update` output.
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
+* Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
+* Stop with an error when the socket given with `--socket` fails, like the vendor client.
 
 
 Internal
