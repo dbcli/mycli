@@ -11,6 +11,7 @@ from sqlparse.tokens import DML, Keyword, Punctuation
 
 from mycli.packages.completion.completion_engine import suggest_type
 from mycli.packages.completion.sql_completer import SQLCompleter
+from mycli.packages.special_commands import io_commands
 from mycli.packages.utils import sql_utils, sqlparse_utils
 from mycli.packages.utils.sql_utils import (
     extract_columns_from_select,
@@ -741,13 +742,38 @@ def test_is_destructive_reads_only_the_start_of_a_long_query(monkeypatch, commen
         ('delete.t', False),
         ('deleted from t', False),
         ('select 1; delete from t', True),
-        ('select 1 GO delete from t', True),
-        ("select 'GO'", False),
+        ('With x as (select 1) Delete from t', True),
         (' \n', False),
     ],
 )
 def test_is_destructive_finds_first_word(sql: str, expected: bool) -> None:
     assert is_destructive(['delete'], sql) is expected
+
+
+@pytest.mark.parametrize(
+    ('delimiter', 'sql', 'expected'),
+    [
+        ('$$', 'select 1$$ Delete from t$$', True),
+        ('$$', 'select 1; delete from t$$', True),
+        ('$$', 'select 1$$ select 2; delete from t', True),
+        ('$$', 'select 1$$ with x as (select 1) delete from t$$', True),
+        ('$$', 'update t set a = 1$$ update t set a = 1 where id = 1$$', True),
+        ('$$', 'update t set a = 1 where id = 1$$', False),
+        ('$$', "select '$$ delete from t'$$", False),
+        ('$$', 'select 1$$ select 2$$', False),
+        (';;', 'select 1;; delete from t;;', True),
+        ('//', 'begin// delete from t//', True),
+        ('//', '/* a *//*! delete from t */', True),
+        ('//', 'select 1// /*! delete from t *//* a */', True),
+        ('$$', 'delete$$', True),
+        (';', 'delete;', True),
+        (';', 'select 1$$ delete from t', False),
+    ],
+)
+def test_is_destructive_splits_at_current_delimiter(monkeypatch, delimiter: str, sql: str, expected: bool) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', delimiter)
+
+    assert is_destructive(['delete', 'update'], sql) is expected
 
 
 @pytest.mark.parametrize(

@@ -551,12 +551,25 @@ def strip_comments(sql: str) -> str:
 
 
 def _split_queries(queries: str) -> list[str]:
-    """Split like sqlparse.split(), but don't lex text which is clearly a single query."""
-    # sqlparse only splits after a semicolon or an upper-case GO.
-    query = queries.strip()
-    if ';' not in query[:-1] and 'GO' not in query:
+    """Split at semicolons and at the current delimiter, and remove both from the ends.
+
+    Text which is clearly a single query is not lexed.
+    """
+    # Imported here since special_commands imports this module.
+    from mycli.packages.special_commands.io_commands import get_current_delimiter
+
+    delimiter = get_current_delimiter()
+    query = queries.strip().removesuffix(delimiter).removesuffix(';')
+    if ';' not in query and delimiter not in query:
         return [query]
-    return sqlparse.split(queries)
+    # The server still runs each statement that ends in a semicolon when the
+    # delimiter is another one.  Split the original text too, as the delimiter
+    # can also occur by chance, such as "//" between two comments.
+    split = [query.removesuffix(';') for query in sqlparse.split(queries)]
+    if delimiter != ';':
+        by_delimiter = sqlparse.split(queries.replace(delimiter, ';'))
+        split += [query.removesuffix(';').replace(';', delimiter) for query in by_delimiter]
+    return split
 
 
 def _first_word(query: str) -> str:
@@ -585,7 +598,7 @@ def skip_with_clause(query: str) -> str:
     queries are returned unchanged.
     """
     # Avoid parsing the whole query when it cannot start with a WITH keyword.
-    if not _first_word(query).upper().startswith('WITH'):
+    if not _first_word(query).startswith('with'):
         return query
     parsed = sqlparse.parse(strip_comments(query))
     if not parsed:
