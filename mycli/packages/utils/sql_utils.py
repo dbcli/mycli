@@ -557,13 +557,15 @@ def normalize_use(sql: str) -> str:
     """
     if not re.match(r'/\*|--|#|use(?:[^\S ]|`|/\*)', sql, re.IGNORECASE) or re.search(r'/\*M?!', sql):
         return sql
+    tt = sqlglot.tokens.TokenType
     try:
-        tokens = sqlglot.tokenize(sql, read='mysql')
+        tokens = [token for token in sqlglot.tokenize(sql, read='mysql') if token.token_type != tt.SEMICOLON]
     except sqlglot.errors.TokenError:
         return sql
-    if len(tokens) < 2 or tokens[0].token_type != sqlglot.tokens.TokenType.USE:
+    # The server handles anything but a single name, and a name in ANSI quotes.
+    if len(tokens) != 2 or tokens[0].token_type != tt.USE or tokens[1].token_type == tt.STRING:
         return sql
-    return f'use {sql[tokens[1].start : tokens[-1].end + 1].rstrip(";")}'
+    return f'use {sql[tokens[1].start : tokens[1].end + 1]}'
 
 
 def skip_with_clause(query: str) -> str:
