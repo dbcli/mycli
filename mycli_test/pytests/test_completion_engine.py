@@ -1750,6 +1750,84 @@ def test_revoke_from_suggests_users(text: str) -> None:
     assert suggest_type(text, text) == [{'type': 'user'}]
 
 
+@pytest.mark.parametrize(
+    'text',
+    [
+        'ALTER TABLE a ADD FOREIGN KEY (b_id) REFERENCES ',
+        'CREATE TABLE a (b_id INT REFERENCES ',
+        'CREATE TABLE a (b_id INT, FOREIGN KEY (b_id)\nREFERENCES us',
+    ],
+)
+def test_references_suggests_tables(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'table', 'schema': []}, {'type': 'database'}]
+
+
+def test_references_suggests_tables_of_schema() -> None:
+    text = 'CREATE TABLE a (b_id INT REFERENCES test.'
+    assert suggest_type(text, text) == [{'type': 'table', 'schema': 'test'}]
+
+
+def test_references_privilege_does_not_suggest_tables() -> None:
+    text = 'GRANT SELECT, REFERENCES '
+    assert suggest_type(text, text) == [{'type': 'keyword'}]
+
+
+@pytest.mark.parametrize('columns', ['', 'i', 'id, ', 'id, na', 'id DESC, ', 'name(10), ', '(LOWER('])
+@pytest.mark.parametrize(
+    ('start', 'table'),
+    [
+        ('ALTER TABLE a ADD FOREIGN KEY (b_id) REFERENCES b (', (None, 'b', None)),
+        ('ALTER TABLE a ADD FOREIGN KEY (b_id) REFERENCES test.b(', ('test', 'b', None)),
+        ('CREATE TABLE a (b_id INT REFERENCES b (', (None, 'b', None)),
+        ('CREATE TABLE a (c_id INT REFERENCES c (id), b_id INT REFERENCES b (', (None, 'b', None)),
+        ('CREATE INDEX i ON b (', (None, 'b', None)),
+        ('CREATE INDEX i ON `my b` (', (None, 'my b', None)),
+        ('CREATE INDEX i ON user (', (None, 'user', None)),
+        ('CREATE UNIQUE INDEX i USING BTREE\nON test.b\n(', ('test', 'b', None)),
+    ],
+)
+def test_column_list_suggests_columns_of_its_table(start: str, columns: str, table: tuple[str | None, str, None]) -> None:
+    text = start + columns
+    for full_text in (text, text + ') COMMENT "c"'):
+        assert suggest_type(full_text, text) == [{'type': 'column', 'tables': [table]}]
+
+
+@pytest.mark.parametrize(
+    ('text', 'tables'),
+    [
+        # The list of b is closed.
+        ('ALTER TABLE a ADD FOREIGN KEY (b_id) REFERENCES b (id), ADD INDEX (', ['a']),
+        # This ON belongs to a join, so LOWER is not a table.
+        ('CREATE VIEW v AS SELECT * FROM a JOIN b ON LOWER (', ['a', 'b']),
+        ('CREATE VIEW v AS SELECT * FROM a USE INDEX (i), b JOIN c ON LOWER (', ['a']),
+    ],
+)
+def test_other_parentheses_suggest_columns_of_statement_tables(text: str, tables: list[str]) -> None:
+    (suggestion,) = suggest_type(text, text)
+    assert suggestion['type'] == 'column'
+    assert [table for _schema, table, _alias in suggestion['tables']] == tables
+
+
+@pytest.mark.parametrize('text', ['CREATE INDEX i ON b (id ', 'CREATE INDEX i ON b (id DE', 'CREATE INDEX i ON b (id) '])
+def test_index_column_is_followed_by_keywords(text: str) -> None:
+    assert suggest_type(text, text) == [{'type': 'keyword'}]
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        "LOAD DATA INFILE 'f' INTO TABLE a (",
+        "LOAD DATA INFILE 'f' INTO TABLE a FIELDS TERMINATED BY ',' (",
+        "LOAD DATA LOCAL INFILE 'f' INTO TABLE a (id, @name) SET ",
+    ],
+)
+def test_load_data_suggests_columns_of_its_table(text: str) -> None:
+    (suggestion,) = suggest_type(text, text)
+    assert suggestion['type'] == 'column'
+    # sqlparse mistakenly takes the word after the table as its alias.
+    assert suggestion['tables'][0][:2] == (None, 'a')
+
+
 def test_distinct_suggests_cols():
     suggestions = suggest_type("SELECT DISTINCT ", "SELECT DISTINCT ")
     assert suggestions == [{"type": "column", "tables": []}]

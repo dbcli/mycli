@@ -8,6 +8,7 @@ Features
 * Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
 * Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
 * Check much faster whether a long query drops the current database.
+* Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
 
 
 Bug Fixes

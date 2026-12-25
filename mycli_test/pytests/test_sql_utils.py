@@ -221,6 +221,10 @@ def test_extract_tables_preserves_keyword_and_subquery_scope(query: str, expecte
     assert extract_tables(query) == expected
 
 
+def test_extract_tables_load_data() -> None:
+    assert extract_tables("LOAD DATA INFILE 'f' INTO TABLE test.alpha") == [('test', 'alpha', None)]
+
+
 def test_extract_tables_from_complete_statements():
     tables = extract_tables_from_complete_statements('SELECT * FROM my_table AS m WHERE m.a > 5')
     assert tables == [(None, 'my_table', 'm')]
