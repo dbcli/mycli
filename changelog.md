@@ -23,6 +23,7 @@ Bug Fixes
 * End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
 * Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
+* Complete keywords, tables and columns in the query of `/fs <name> <query>`.
 
 
 Internal
