@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import click
 from click.testing import CliRunner
+from configobj import ConfigObj
 import prompt_toolkit
 from prompt_toolkit.formatted_text import (
     FormattedText,
@@ -2420,7 +2421,7 @@ def test_get_last_query_returns_latest_query() -> None:
 def test_connect_reports_expired_password_login_error(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_bare_mycli()
     cli.config_without_package_defaults = {'connection': {}}
-    cli.config = {'connection': {}, 'main': {}}
+    cli.config = ConfigObj({'connection': {}, 'main': {}})
     cli.logger = cast(Any, DummyLogger())
     echo_calls: list[str] = []
     cli.echo = lambda message, **kwargs: echo_calls.append(str(message))  # type: ignore[assignment]
@@ -2442,7 +2443,7 @@ def test_connect_reports_expired_password_login_error(monkeypatch: pytest.Monkey
 def test_connect_sets_cli_sandbox_mode_when_sql_execute_enters_sandbox(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_bare_mycli()
     cli.config_without_package_defaults = {'connection': {}}
-    cli.config = {'connection': {}, 'main': {}}
+    cli.config = ConfigObj({'connection': {}, 'main': {}})
     cli.logger = cast(Any, DummyLogger())
     echo_calls: list[str] = []
     cli.echo = lambda message, **kwargs: echo_calls.append(str(message))  # type: ignore[assignment]

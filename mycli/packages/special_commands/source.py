@@ -150,6 +150,11 @@ def parse_source_arguments(arg: str) -> SourceArguments:
     )
 
 
+def is_sql_use_statement(query: str) -> bool:
+    """Whether the query is a plain `USE`, which is SQL as well as a special command."""
+    return query.partition(' ')[0].lower() == 'use'
+
+
 def source_special_command_is_safe(query: str) -> bool:
     parsed = _registered_special_command(query)
     if parsed is None:
