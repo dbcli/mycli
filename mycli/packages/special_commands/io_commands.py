@@ -4,6 +4,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 import locale
 import logging
+import math
 import os
 import re
 import shlex
@@ -1223,9 +1224,13 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
         arg = right_arg
         try:
             seconds = float(left_arg)
-            continue
         except ValueError:
             pass
+        else:
+            if not math.isfinite(seconds) or seconds < 0:
+                yield SQLResult(status=f'Invalid watch interval: {left_arg}. Use a number of seconds, 0 or more.')
+                return
+            continue
         if left_arg == "-c":
             clear_screen = True
             continue

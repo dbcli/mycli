@@ -36,13 +36,14 @@ Bug Fixes
 * Keep backslash-only commands from matching their unregistered slash names.
 * Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
 * Show all result sets when a favorite query or `/watch` calls a stored procedure.
+* Ask before running a favorite query with a destructive statement, as for typed SQL.
+* Give an error when a favorite query runs another favorite query.
+* Don't ask about destructive statements when only saving a favorite query.
 * Complete after a comment with a quote character in it, such as `-- don't`.
 * Split statements like MySQL after a column named `begin`, a `GO` or an unclosed parenthesis.
 * Show the output of `/system` and other special commands run from a favorite query.
 * Open quoted file names with spaces in `\e`, and quote such names when completing them.
-* Ask before running a favorite query with a destructive statement, as for typed SQL.
-* Give an error when a favorite query runs another favorite query.
-* Don't ask about destructive statements when only saving a favorite query.
+* Reject a negative or non-finite `/watch` interval before running the query.
 
 
 Internal
