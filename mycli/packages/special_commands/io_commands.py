@@ -512,7 +512,7 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
             cur.execute(sql)
             if cur.description:
                 header = [x[0] for x in cur.description]
-                yield SQLResult(preamble=preamble, header=header, rows=cur)
+                yield SQLResult(preamble=preamble, header=header, rows=cur, query=sql)
             else:
                 yield SQLResult(preamble=preamble)
 
@@ -1117,7 +1117,8 @@ def flush_pipe_once_if_written(
         if not timed_out and not returncode and (stdout_data or force):
             with open(PIPE_ONCE['stdout_file'], PIPE_ONCE['stdout_mode'], encoding='utf-8') as f:
                 if stdout_data:
-                    print(stdout_data, file=f)
+                    # Most commands end their output with a newline already.
+                    f.write(stdout_data if stdout_data.endswith('\n') else f'{stdout_data}\n')
             _run_post_redirect_hook(post_redirect_command, PIPE_ONCE['stdout_file'])
     elif stdout_data:
         if before_output is not None:
@@ -1194,7 +1195,7 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
                 }
                 if cur.description:
                     header = [x[0] for x in cur.description]
-                    yield SQLResult(preamble=preamble, header=header, rows=cur, command=command)
+                    yield SQLResult(preamble=preamble, header=header, rows=cur, command=command, query=sql)
                 else:
                     yield SQLResult(preamble=preamble, command=command)
             sleep(seconds)

@@ -17,6 +17,7 @@ from cli_helpers.tabular_output import TabularOutputFormatter
 from configobj import ConfigObj
 from prompt_toolkit.formatted_text import to_formatted_text, to_plain_text
 import pymysql
+from pymysql.constants.SERVER_STATUS import SERVER_STATUS_AUTOCOMMIT, SERVER_STATUS_IN_TRANS
 import pytest
 
 import mycli.main_modes.repl as repl_mode
@@ -26,6 +27,7 @@ from mycli.packages.execution.sql_execute import SQLExecute
 from mycli.packages.redirection import hybrid_redirection
 from mycli.packages.special_commands import io_commands
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.types import Query
 from mycli_test.utils import make_streaming_cursor  # type: ignore[attr-defined]
 
 
@@ -620,6 +622,27 @@ def test_nonretryable_error_cleans_up_one_time_redirect(
     assert not cli.query_history[-1].successful
     assert not io_commands.is_redirected()
     cli.reconnect.assert_not_called()
+
+
+@pytest.mark.parametrize('mode', ['/once', '/pipe_once'])
+def test_input_which_is_not_run_again_cleans_up_one_time_redirect(
+    redirect_cli: tuple[Any, BackgroundRunner, Mock],
+    tmp_path: Path,
+    mode: str,
+) -> None:
+    cli, _, _ = redirect_cli
+    command = arm_test_redirect(cli, mode, tmp_path / 'rows.csv')
+
+    def run(text: str) -> Iterator[SQLResult]:
+        yield SQLResult(status='OK')
+        raise pymysql.err.OperationalError(2013, 'lost connection')
+
+    cli.sql_execute.run.side_effect = run
+    cli.reconnect.return_value = True
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), command)
+
+    cli.reconnect.assert_called_once_with()
+    assert not io_commands.is_redirected()
 
 
 def test_redirecting_does_not_override_active_database_interrupt(
@@ -2534,9 +2557,7 @@ def test_transform_shell_redirect_writes_formatted_transformed_rows(
     sql.run.assert_called_once_with('SELECT id FROM orders')
     assert cli.log_queries == [command]
     assert cli.query_history[-1].query == command
-    assert destination.read_text().splitlines() == (['old'] if suffix.endswith('>>') else []) + ['"id"', '"1"'] + (
-        [''] if suffix.startswith('$|') else []
-    )
+    assert destination.read_text().splitlines() == (['old'] if suffix.endswith('>>') else []) + ['"id"', '"1"']
     hook.assert_called_once_with(None, str(destination))
     assert not io_commands.is_redirected()
 
@@ -3168,6 +3189,132 @@ def test_one_iteration_covers_reconnect_and_error_paths(monkeypatch: pytest.Monk
 
     with pytest.raises(EOFError):
         repl_mode._one_iteration(cli_error, repl_mode.ReplState(), 'eof')
+
+
+class LosingSQLExecute:
+    """Yield the given results, then lose the connection, on each of the first *losses* runs."""
+
+    def __init__(
+        self,
+        error: Exception,
+        results: list[SQLResult] | None = None,
+        losses: int = 1,
+        server_status: int = SERVER_STATUS_AUTOCOMMIT,
+    ) -> None:
+        self.dbname = 'db'
+        self.connection_id = 0
+        self.conn = SimpleNamespace(server_status=server_status)
+        self.error = error
+        self.results = results or []
+        self.losses = losses
+        self.calls: list[str] = []
+
+    def run(self, text: str) -> Iterator[SQLResult]:
+        self.calls.append(text)
+        yield from self.results
+        if len(self.calls) <= self.losses:
+            raise self.error
+        yield SQLResult(status='OK')
+
+
+def make_losing_cli(monkeypatch: pytest.MonkeyPatch, sql: LosingSQLExecute, new_status: int = SERVER_STATUS_AUTOCOMMIT) -> Any:
+    patch_repl_runtime_defaults(monkeypatch)
+    cli = make_repl_cli(sql)
+
+    def reconnect() -> bool:
+        sql.conn = SimpleNamespace(server_status=new_status)
+        return True
+
+    cli.reconnect = Mock(side_effect=reconnect)
+    return cli
+
+
+LOST_CONNECTION_ERRORS = [pymysql.err.InterfaceError(0, ''), pymysql.err.OperationalError(2013, 'lost')]
+
+
+@pytest.mark.parametrize('error', LOST_CONNECTION_ERRORS)
+@pytest.mark.parametrize(
+    ('server_status', 'reason'),
+    [
+        (SERVER_STATUS_AUTOCOMMIT | SERVER_STATUS_IN_TRANS, 'A transaction was open.'),
+        (0, 'Autocommit was off.'),
+    ],
+)
+def test_lost_transaction_is_not_continued_on_new_connection(
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    server_status: int,
+    reason: str,
+) -> None:
+    sql = LosingSQLExecute(error, server_status=server_status)
+    cli = make_losing_cli(monkeypatch, sql)
+
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), 'UPDATE t SET a = 1')
+
+    assert sql.calls == ['UPDATE t SET a = 1']
+    cli.reconnect.assert_called_once_with()
+    assert f'{reason} The input was not run again.' in cli.echo_calls
+    assert cli.query_history == [Query('UPDATE t SET a = 1', False, False)]
+
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), 'SELECT 1')
+    assert sql.calls[1:] == ['SELECT 1']
+
+
+@pytest.mark.parametrize('error', LOST_CONNECTION_ERRORS)
+def test_completed_statements_are_not_run_again_after_reconnect(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
+    sql = LosingSQLExecute(error, results=[SQLResult(status='Query OK, 1 row affected')])
+    cli = make_losing_cli(monkeypatch, sql)
+
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), 'INSERT INTO a VALUES (1); INSERT INTO b VALUES (2)')
+
+    assert len(sql.calls) == 1
+    cli.reconnect.assert_called_once_with()
+    assert 'Part of the input had already run. The input was not run again.' in cli.echo_calls
+
+
+@pytest.mark.parametrize('error', LOST_CONNECTION_ERRORS)
+def test_input_is_run_again_only_once(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
+    sql = LosingSQLExecute(error, losses=5)
+    cli = make_losing_cli(monkeypatch, sql)
+
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), 'UPDATE t SET a = a + 1')
+
+    assert len(sql.calls) == 2
+    assert cli.reconnect.call_count == 2
+    assert 'The connection was lost again. The input was not run again.' in cli.echo_calls
+
+
+def test_input_is_run_again_after_earlier_successful_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    sql = LosingSQLExecute(pymysql.err.OperationalError(2013, 'lost'), losses=0)
+    cli = make_losing_cli(monkeypatch, sql)
+    state = repl_mode.ReplState()
+
+    repl_mode._one_iteration(cli, state, 'SELECT 1')
+    sql.losses = 2
+    repl_mode._one_iteration(cli, state, 'SELECT 2')
+
+    assert sql.calls == ['SELECT 1', 'SELECT 2', 'SELECT 2']
+    assert cli.query_history[-1].successful
+
+
+def test_input_is_run_again_when_server_does_not_report_autocommit(monkeypatch: pytest.MonkeyPatch) -> None:
+    sql = LosingSQLExecute(pymysql.err.OperationalError(2013, 'lost'), server_status=0)
+    cli = make_losing_cli(monkeypatch, sql, new_status=0)
+
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), 'SELECT 1')
+
+    assert sql.calls == ['SELECT 1', 'SELECT 1']
+
+
+def test_source_markers_do_not_prevent_running_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    marker = SQLResult(command={'name': 'source_show', 'text': 'SELECT 1'})
+    sql = LosingSQLExecute(pymysql.err.OperationalError(2013, 'lost'), results=[marker])
+    cli = make_losing_cli(monkeypatch, sql)
+
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), '/source --show file.sql')
+
+    assert len(sql.calls) == 2
+    assert cli.query_history[-1].successful
 
 
 def test_one_iteration_reraises_eoferror(monkeypatch: pytest.MonkeyPatch) -> None:
