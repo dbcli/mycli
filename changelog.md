@@ -27,6 +27,11 @@ Internal
 * Tell agents to prefer using `sqlglot` over `sqlparse`.
 
 
+Bug Fixes
+--------
+* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
+
+
 v2.34.0 (2026/12/23)
 ==============
 
