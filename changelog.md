@@ -25,7 +25,6 @@ Bug Fixes
 * End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
 * Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
-* Complete after a comment with a quote character in it, such as `-- don't`.
 * Complete keywords, tables and columns in the query of `/fs <name> <query>`.
 * Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
 * Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
@@ -34,6 +33,7 @@ Bug Fixes
 * Notice `USE db` after a comment or without a space, and send it even for the current database.
 * Keep backslash-only commands from matching their unregistered slash names.
 * Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
+* Complete after a comment with a quote character in it, such as `-- don't`.
 
 
 Internal
