@@ -2664,6 +2664,48 @@ def test_preprocess_cli_args_rejects_same_batch_and_logfile(
     assert 'Error: --batch and --logfile must be different files.' in capsys.readouterr().err
 
 
+@pytest.mark.parametrize('use_link', [False, True])
+def test_preprocess_cli_args_rejects_same_checkpoint_and_logfile(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    use_link: bool,
+) -> None:
+    checkpoint = tmp_path / 'checkpoint.sql'
+    checkpoint.touch()
+    logfile = checkpoint
+    if use_link:
+        logfile = tmp_path / 'log.txt'
+        logfile.hardlink_to(checkpoint)
+
+    cli_args = CliArgs()
+    cli_args.checkpoint = str(checkpoint)
+    with logfile.open('a', encoding='utf-8') as log:
+        cli_args.logfile = log  # type: ignore[assignment]
+        with pytest.raises(SystemExit) as excinfo:
+            preprocess_cli_args(cli_args, valid_connection_scheme)
+
+    assert excinfo.value.code == 1
+    assert 'Error: --checkpoint and --logfile must be different files.' in capsys.readouterr().err
+
+
+def test_checkpoint_cannot_share_configured_audit_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    batch = tmp_path / 'batch.sql'
+    batch.write_text('select 1;\n', encoding='utf-8')
+    checkpoint = tmp_path / 'checkpoint.sql'
+    config = tmp_path / 'myclirc'
+    config.write_text(f'[main]\naudit_log = {checkpoint}\nlog_level = NONE\n', encoding='utf-8')
+    monkeypatch.setattr(MyCli, 'connect', lambda *args, **kwargs: pytest.fail('Should fail before connecting.'))
+
+    result = CliRunner().invoke(
+        click_entrypoint,
+        ['--myclirc', str(config), '--batch', str(batch), '--checkpoint', str(checkpoint)],
+    )
+
+    assert result.exit_code == 1
+    assert '--checkpoint and audit_log must be different files.' in result.output
+    assert not checkpoint.exists() or not checkpoint.read_bytes()
+
+
 def test_preprocess_cli_args_rejects_verbose_and_quiet(capsys: pytest.CaptureFixture[str]) -> None:
     cli_args = CliArgs()
     cli_args.verbose = 1

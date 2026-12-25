@@ -28,6 +28,7 @@ Bug Fixes
 * Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
 * Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
 * Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
+* Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
 
 
 Internal
