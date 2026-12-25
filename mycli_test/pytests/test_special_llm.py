@@ -380,12 +380,30 @@ def test_handle_llm_wraps_context_errors(mock_llm, executor, monkeypatch) -> Non
 
 
 @pytest.mark.parametrize(
+    'text',
+    [
+        "/llm what's the biggest table?",
+        '/llm Most visited urls?\\',
+    ],
+)
+@patch('mycli.packages.special_commands.llm.ensure_mycli_template')
+@patch('mycli.packages.special_commands.llm.sql_using_llm')
+def test_handle_llm_sends_unparsable_text_as_question(mock_sql_using_llm, mock_ensure_template, text: str, monkeypatch) -> None:
+    monkeypatch.setattr(llm_module, 'LLM_IMPORTED', True)
+    mock_sql_using_llm.return_value = ('CTX', 'SELECT 1;')
+
+    context, sql, _ = handle_llm(text, None, 'mysql', 0, 0)
+
+    assert (context, sql) == ('CTX', 'SELECT 1;')
+    assert mock_sql_using_llm.call_args.kwargs['question'] == text.split(' ', 1)[1]
+
+
+@pytest.mark.parametrize(
     ('text', 'reason'),
     [
-        ("/llm what's the biggest table?", 'No closing quotation'),
         ("/ai -c and last month's?", 'No closing quotation'),
-        ('/llm "Most visited urls?', 'No closing quotation'),
-        ('/llm Most visited urls?\\', 'No escaped character'),
+        ("/llm prompt what's up", 'No closing quotation'),
+        ("/llm -m gpt what's up", 'No closing quotation'),
     ],
 )
 def test_handle_llm_reports_unparsable_arguments(text: str, reason: str, monkeypatch) -> None:
