@@ -7,6 +7,7 @@ Features
 * Check long statements such as a multi-row `INSERT` for destructive commands much faster.
 * Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
 * Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
+* Check much faster whether a long query drops the current database.
 
 
 Bug Fixes
