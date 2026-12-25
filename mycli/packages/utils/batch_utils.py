@@ -3,11 +3,8 @@ from typing import IO, Generator
 
 import sqlglot
 from sqlglot.tokens import TokenType
-import sqlparse
 
-from mycli.packages.utils.sqlparse_utils import split_statements, use_mysql_lexer_patterns
-
-use_mysql_lexer_patterns()
+from mycli.packages.utils.split_utils import split_statements
 
 # Changed by max_statement_lines under [batch] in ~/.myclirc.
 MAX_MULTILINE_BATCH_STATEMENT = 100_000
@@ -79,7 +76,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             # If the line does have a semicolon, the SQL after that semicolon may
             # continue on the next line, so don't end the statement here. The
             # exception is a line whose last command is another `use` or `source`.
-            if delimiter != ';' or not _has_semicolon(command) or (not terminated and LINE_COMMAND_RE.match(sqlparse.split(command)[-1])):
+            if delimiter != ';' or not _has_semicolon(command) or (not terminated and LINE_COMMAND_RE.match(split_statements(command)[-1])):
                 # A source filename can contain SQL comment markers such as '#'.
                 if terminated:
                     command = command[: -len(delimiter)].rstrip()
@@ -107,8 +104,6 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             if not tokens:
                 continue
             if tokens[-1].token_type == TokenType.SEMICOLON:
-                # The advantage of sqlparse for splitting is that it preserves the input.
-                # https://github.com/tobymao/sqlglot/issues/2587#issuecomment-1823109501
                 for statement in split_statements(statements, tokens):
                     yield (statement, batch_counter)
                     batch_counter += 1
