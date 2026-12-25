@@ -2736,3 +2736,18 @@ def test_inside_quotes_backtick_03():
     """
     text = 'select ``'
     assert is_inside_quotes(text, -2) is False
+
+
+def test_suggest_type_after_long_unbroken_token() -> None:
+    blob = '0x' + 'ab' * 4000
+    text = f'SELECT * FROM orders WHERE hash = {blob} AND status = '
+    suggestions = suggest_type(text, text)
+    assert {'type': 'enum_value', 'tables': [(None, 'orders', None)], 'column': 'status', 'parent': None} in suggestions
+
+    qualified = f'SELECT * FROM orders o WHERE hash = {blob} AND o.status = '
+    qualified_suggestions = suggest_type(qualified, qualified)
+    assert {'type': 'enum_value', 'tables': [(None, 'orders', 'o')], 'column': 'status', 'parent': 'o'} in qualified_suggestions
+
+    no_equals = f'SELECT * FROM orders WHERE hash = {blob} AND '
+    no_equals_suggestions = suggest_type(no_equals, no_equals)
+    assert all(item['type'] != 'enum_value' for item in no_equals_suggestions)
