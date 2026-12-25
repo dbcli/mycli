@@ -4,6 +4,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 import locale
 import logging
+import math
 import os
 import re
 import shlex
@@ -19,7 +20,6 @@ from jinja2 import TemplateError
 from prompt_toolkit.formatted_text import ANSI, FormattedText, to_plain_text
 from pymysql.cursors import Cursor
 import pyperclip
-import sqlparse
 
 from mycli.compat import WIN
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
@@ -38,10 +38,8 @@ from mycli.packages.special_commands.main import execute as special_execute
 from mycli.packages.special_commands.special_command_utils import compute_current_dsn, handle_cd_command
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
+from mycli.packages.utils.split_utils import split_statements
 from mycli.packages.utils.sql_utils import normalize_use
-
-sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
-sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
 
 TIMING_ENABLED = False
 use_expanded_output = False
@@ -276,14 +274,27 @@ def get_editor_query(sql: str) -> str:
     return sql
 
 
+def _parse_editor_filename(arg: str) -> str:
+    """Return the first word of the editor argument, honoring quotes like /source."""
+    arguments = shlex.split(arg, posix=not WIN)
+    if not arguments:
+        return ''
+    return _strip_matching_quotes(arguments[0]) if WIN else arguments[0]
+
+
 def open_external_editor(filename: str | None = None, sql: str | None = None) -> tuple[str, str | None]:
     """Open external editor, wait for the user to type in their query, return
     the query.
     """
 
-    filename = os.path.expanduser(filename.strip().split(" ", 1)[0]) if filename else None
     sql = sql or ""
     MARKER = "# Type your query above this line.\n"
+
+    if filename:
+        try:
+            filename = os.path.expanduser(_parse_editor_filename(filename))
+        except ValueError as error:
+            return ('', f'Invalid filename: {error}.')
 
     if filename:
         query = ''
@@ -508,7 +519,7 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
-    for sql in sqlparse.split(query):
+    for sql in split_statements(query):
         sql = sql.rstrip(";")
         preamble = f"> {sql}" if is_show_favorite_query() else None
         sql = normalize_use(sql)
@@ -519,7 +530,12 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
                 break
         if is_special:
             for result in special_execute(cur, sql):
-                result.preamble = preamble
+                # The preamble can be the output of the command, as for /system.
+                # For /watch it is the query, which our preamble shows already.
+                if result.preamble and result.command is None:
+                    result.preamble = f'{preamble}\n{result.preamble}' if preamble else result.preamble
+                else:
+                    result.preamble = preamble
                 # special_execute() already returns a SQLResult
                 yield result
         else:
@@ -1178,9 +1194,13 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
         arg = right_arg
         try:
             seconds = float(left_arg)
-            continue
         except ValueError:
             pass
+        else:
+            if not math.isfinite(seconds) or seconds < 0:
+                yield SQLResult(status=f'Invalid watch interval: {left_arg}. Use a number of seconds, 0 or more.')
+                return
+            continue
         if left_arg == "-c":
             clear_screen = True
             continue
@@ -1192,7 +1212,7 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
     elif destructive_prompt is True:
         click.secho("Your call!")
     cur = kwargs["cur"]
-    sql_list = [(sql.rstrip(";"), f"> {sql}") for sql in sqlparse.split(statement)]
+    sql_list = [(sql.rstrip(";"), f"> {sql}") for sql in split_statements(statement)]
     old_pager_enabled = is_pager_enabled()
     while True:
         if clear_screen:
