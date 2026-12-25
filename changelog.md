@@ -4,11 +4,11 @@ Upcoming (TBD)
 Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
-* Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
 * Check long statements such as a multi-row `INSERT` for destructive commands much faster.
 * Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
 * Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
 * Check much faster whether a long query drops the current database.
+* Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
 
 
 Bug Fixes
