@@ -35,6 +35,7 @@ Bug Fixes
 * Keep backslash-only commands from matching their unregistered slash names.
 * Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
 * Show all result sets when a favorite query or `/watch` calls a stored procedure.
+* Complete after a comment with a quote character in it, such as `-- don't`.
 
 
 Internal
