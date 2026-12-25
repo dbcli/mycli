@@ -418,6 +418,48 @@ def test_parseargfile():
         assert expected == mycli.packages.special_commands.io_commands.parseargfile("-o ~/filename")
 
 
+@pytest.mark.parametrize(
+    ('arg', 'expected'),
+    [
+        ('"my logs/out.txt"', ('my logs/out.txt', 'a')),
+        ("'my logs/out.txt'", ('my logs/out.txt', 'a')),
+        ('-o "my logs/out.txt"', ('my logs/out.txt', 'w')),
+        ('  my logs/out.txt  ', ('my logs/out.txt', 'a')),
+    ],
+)
+def test_parseargfile_quoted_filename(arg: str, expected: tuple[str, str]) -> None:
+    assert io_commands.parseargfile(arg) == expected
+
+
+@pytest.mark.parametrize(
+    ('arg', 'message'),
+    [
+        ("'out.txt' extra", 'Only one filename is allowed. Quote a filename with spaces.'),
+        ("'out.txt", 'Invalid filename: No closing quotation.'),
+    ],
+)
+def test_parseargfile_bad_quoted_filename(arg: str, message: str) -> None:
+    with pytest.raises(OSError, match=message):
+        io_commands.parseargfile(arg)
+
+
+def test_tee_and_once_open_quoted_filename_with_spaces(monkeypatch, tmp_path: Path) -> None:
+    (tmp_path / 'my logs').mkdir()
+    monkeypatch.chdir(tmp_path)
+    try:
+        io_commands.set_tee(arg='"my logs/tee.txt"')
+        io_commands.write_tee('select 1')
+        io_commands.set_once(arg="-o 'my logs/once.txt'")
+        io_commands.write_once('select 2')
+    finally:
+        io_commands.close_tee()
+        io_commands.abort_redirect()
+
+    assert (tmp_path / 'my logs' / 'tee.txt').read_text(encoding='utf-8') == 'select 1\n'
+    assert (tmp_path / 'my logs' / 'once.txt').read_text(encoding='utf-8') == 'select 2\n'
+    assert sorted(path.name for path in tmp_path.iterdir()) == ['my logs']
+
+
 def test_parseargfile_no_file():
     """Test that parseargfile raises a TypeError if there is no filename."""
     with pytest.raises(TypeError):
