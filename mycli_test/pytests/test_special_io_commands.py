@@ -1382,6 +1382,20 @@ def test_execute_favorite_query_special_and_plain_sql(monkeypatch) -> None:
     assert cursor.executed == ['select 1']
 
 
+def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest.MonkeyPatch) -> None:
+    favorite_queries = FakeFavoriteQueries({'switch': '/* c */ USE foo; /* c */ select 1'})
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+    monkeypatch.setattr(io_commands, 'SPECIAL_COMMANDS', {'use': object()})
+    monkeypatch.setattr(io_commands, 'special_execute', lambda cur, sql: [SQLResult(status=f'ran {sql}')])
+
+    cursor = FakeCursor({'/* c */ select 1': None})
+    results = list(io_commands.execute_favorite_query(cursor, 'switch'))
+
+    assert results[0].status == 'ran use foo'
+    assert results[0].preamble == '> /* c */ USE foo'
+    assert cursor.executed == ['/* c */ select 1']
+
+
 def test_execute_favorite_query_returns_header_for_result_sets(monkeypatch) -> None:
     monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'rows': 'select 2'}), raising=False)
 
