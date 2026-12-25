@@ -50,6 +50,10 @@ def test_parse_source_arguments(
         '--throttle',
         '--throttle=',
         '--throttle nope query.sql',
+        '--throttle nan query.sql',
+        '--throttle=inf query.sql',
+        '--throttle=-inf query.sql',
+        '--throttle 1e999 query.sql',
     ],
 )
 def test_parse_source_arguments_rejects_invalid_throttle(arg: str) -> None:

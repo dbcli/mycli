@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import click
 from click.testing import CliRunner
+from configobj import ConfigObj
 import prompt_toolkit
 from prompt_toolkit.formatted_text import (
     FormattedText,
@@ -446,6 +447,28 @@ def test_reconnect_with_same_database(executor):
     result = next(mycli.packages.special_commands.execute(executor, sql))
     expected = f'You are already connected to database "{database}" as user "{USER}"'
     assert expected in result.status
+
+
+@dbtest
+@pytest.mark.parametrize(
+    ('sql', 'database'),
+    [
+        (f'/* c */ USE {DEFAULT_DATABASE}', DEFAULT_DATABASE),
+        (f'USE\n{DEFAULT_DATABASE}', DEFAULT_DATABASE),
+        (f'-- c\nUSE {DEFAULT_DATABASE}; USE {DATABASE}', DATABASE),
+        # The server has no database selected after the DROP (#756).
+        (f'DROP DATABASE {DATABASE}; CREATE DATABASE {DATABASE}; USE {DATABASE}', DATABASE),
+    ],
+)
+def test_use_selects_same_database_as_server(executor, sql: str, database: str) -> None:
+    m = MyCli()
+    m.sql_execute = executor
+    m.register_special_commands()
+
+    results = list(executor.run(f'{sql}; SELECT DATABASE()'))
+
+    assert list(results[-1].rows) == [(database,)]
+    assert executor.dbname == database
 
 
 @dbtest
@@ -2420,7 +2443,7 @@ def test_get_last_query_returns_latest_query() -> None:
 def test_connect_reports_expired_password_login_error(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_bare_mycli()
     cli.config_without_package_defaults = {'connection': {}}
-    cli.config = {'connection': {}, 'main': {}}
+    cli.config = ConfigObj({'connection': {}, 'main': {}})
     cli.logger = cast(Any, DummyLogger())
     echo_calls: list[str] = []
     cli.echo = lambda message, **kwargs: echo_calls.append(str(message))  # type: ignore[assignment]
@@ -2442,7 +2465,7 @@ def test_connect_reports_expired_password_login_error(monkeypatch: pytest.Monkey
 def test_connect_sets_cli_sandbox_mode_when_sql_execute_enters_sandbox(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_bare_mycli()
     cli.config_without_package_defaults = {'connection': {}}
-    cli.config = {'connection': {}, 'main': {}}
+    cli.config = ConfigObj({'connection': {}, 'main': {}})
     cli.logger = cast(Any, DummyLogger())
     echo_calls: list[str] = []
     cli.echo = lambda message, **kwargs: echo_calls.append(str(message))  # type: ignore[assignment]
@@ -2661,6 +2684,60 @@ def test_preprocess_cli_args_rejects_same_batch_and_logfile(
 
     assert excinfo.value.code == 1
     assert 'Error: --batch and --logfile must be different files.' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('use_link', [False, True])
+def test_preprocess_cli_args_rejects_same_checkpoint_and_logfile(
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    use_link: bool,
+) -> None:
+    checkpoint = tmp_path / 'checkpoint.sql'
+    checkpoint.touch()
+    logfile = checkpoint
+    if use_link:
+        logfile = tmp_path / 'log.txt'
+        logfile.hardlink_to(checkpoint)
+
+    cli_args = CliArgs()
+    cli_args.checkpoint = str(checkpoint)
+    with logfile.open('a', encoding='utf-8') as log:
+        cli_args.logfile = log  # type: ignore[assignment]
+        with pytest.raises(SystemExit) as excinfo:
+            preprocess_cli_args(cli_args, valid_connection_scheme)
+
+    assert excinfo.value.code == 1
+    assert 'Error: --checkpoint and --logfile must be different files.' in capsys.readouterr().err
+
+
+def test_checkpoint_cannot_share_configured_audit_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    batch = tmp_path / 'batch.sql'
+    batch.write_text('select 1;\n', encoding='utf-8')
+    checkpoint = tmp_path / 'checkpoint.sql'
+    config = tmp_path / 'myclirc'
+    config.write_text(f'[main]\naudit_log = {checkpoint}\nlog_level = NONE\n', encoding='utf-8')
+    monkeypatch.setattr(MyCli, 'connect', lambda *args, **kwargs: pytest.fail('Should fail before connecting.'))
+
+    result = CliRunner().invoke(
+        click_entrypoint,
+        ['--myclirc', str(config), '--batch', str(batch), '--checkpoint', str(checkpoint)],
+    )
+
+    assert result.exit_code == 1
+    assert '--checkpoint and audit_log must be different files.' in result.output
+    assert not checkpoint.exists() or not checkpoint.read_bytes()
+
+
+@pytest.mark.parametrize('value', ['nan', 'inf', '-inf', '1e999'])
+def test_preprocess_cli_args_rejects_nonfinite_throttle(value: str, capsys: pytest.CaptureFixture[str]) -> None:
+    cli_args = CliArgs()
+    cli_args.throttle = float(value)
+
+    with pytest.raises(SystemExit) as excinfo:
+        preprocess_cli_args(cli_args, valid_connection_scheme)
+
+    assert excinfo.value.code == 1
+    assert '--throttle must be finite' in capsys.readouterr().err
 
 
 def test_preprocess_cli_args_rejects_verbose_and_quiet(capsys: pytest.CaptureFixture[str]) -> None:

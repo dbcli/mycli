@@ -3,6 +3,8 @@ import json
 from types import SimpleNamespace
 import urllib.error
 
+import pytest
+
 from mycli.main_modes import checkup
 
 
@@ -205,6 +207,21 @@ def test_configuration_checkup_skips_transitioned_and_free_entry_items(capsys) -
     assert 'Unsupported in user ~/.myclirc:' in output
     assert 'The entire section:\n\n    [unsupported_section]\n' in output
     assert '[favorite_queries]' not in output
+
+
+@pytest.mark.parametrize('section_name', ['favorite_queries', 'init-commands', 'alias_dsn', 'alias_dsn.init-commands'])
+def test_configuration_checkup_does_not_report_shared_entries_as_missing(section_name: str, capsys) -> None:
+    mycli = SimpleNamespace(
+        config={section_name: {'own': 'select 1', 'shared': 'select 2'}},
+        config_without_package_defaults={section_name: {'own': 'select 1'}},
+        config_without_user_options={section_name: {}},
+    )
+
+    checkup._configuration_checkup(mycli)
+    output = capsys.readouterr().out
+
+    assert 'User configuration all up to date!' in output
+    assert 'shared =' not in output
 
 
 def test_configuration_checkup_reports_deprecated_transition(capsys) -> None:
