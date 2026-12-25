@@ -276,11 +276,10 @@ class ClientCommandsMixin:
 
         assert isinstance(self.sql_execute, SQLExecute)
 
-        if self.sql_execute.dbname == arg:
-            msg = f'You are already connected to database "{self.sql_execute.dbname}" as user "{self.sql_execute.user}"'
-        else:
-            self.sql_execute.change_db(arg)
-            msg = f'You are now connected to database "{self.sql_execute.dbname}" as user "{self.sql_execute.user}"'
+        adverb = 'already' if self.sql_execute.dbname == arg else 'now'
+        # Always select the database. DROP DATABASE deselects it on the server, for example.
+        self.sql_execute.change_db(arg)
+        msg = f'You are {adverb} connected to database "{self.sql_execute.dbname}" as user "{self.sql_execute.user}"'
 
         # todo: this jump back to repl.py is a sign that separation is incomplete.
         # also: it should not be needed.  Don't titles update on every new prompt?

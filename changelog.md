@@ -15,6 +15,7 @@ Bug Fixes
 --------
 * Continue startup with an error message when the log file cannot be opened.
 * Don't add a blank line to the file in `$| command $> file`.
+* Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
 * Name the table of each statement in `sql-insert` and `sql-update` output.
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
 * Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
@@ -29,7 +30,7 @@ Bug Fixes
 * Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
 * Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 * Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
-* Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
+* Notice `USE db` after a comment or without a space, and send it even for the current database.
 
 
 Internal

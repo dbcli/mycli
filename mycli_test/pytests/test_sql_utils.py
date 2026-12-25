@@ -30,6 +30,7 @@ from mycli.packages.utils.sql_utils import (
     last_word,
     need_completion_refresh,
     need_completion_reset,
+    normalize_use,
     queries_start_with,
     query_has_where_clause,
     query_is_single_table_update,
@@ -891,6 +892,7 @@ def test_is_dropping_database_does_not_tokenize_other_queries(monkeypatch, sql: 
         ('use foo;', True),
         ('/connect foo localhost root', True),
         ('/use foo', True),
+        ('use`foo`;', True),
         ('connect foo localhost root', True),
         ('drop table foo;', True),
         ('rename table foo to bar;', True),
@@ -928,6 +930,7 @@ def test_need_completion_refresh_ignores_queries_that_fail_to_split(monkeypatch)
         ('/connect foo localhost root', True),
         ('connect', False),
         ('connect foo localhost root', True),
+        ('use`foo`;', True),
         ('/* note */ use foo;', True),
         ('-- note\nuse foo;', True),
         ('# note\n\\u foo;', True),
@@ -939,6 +942,53 @@ def test_need_completion_refresh_ignores_queries_that_fail_to_split(monkeypatch)
 )
 def test_need_completion_reset(queries, expected):
     assert need_completion_reset(queries) is expected
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('/* c */ USE foo', 'use foo'),
+        ('-- c\nUSE foo', 'use foo'),
+        ('#c\nuse foo', 'use foo'),
+        ('/* a */ -- b\nUSE /* c */ foo /* d */', 'use foo'),
+        ('/* c */ USE\nfoo', 'use foo'),
+        ('/* c */ USE foo; -- d', 'use foo'),
+        ('/* c */ USE foo /* d */;', 'use foo'),
+        ('/* c */ USE `a``b -- c`', 'use `a``b -- c`'),
+        ('USE\tfoo', 'use foo'),
+        ('use\nfoo', 'use foo'),
+        ('USE`foo`', 'use `foo`'),
+        ('USE/**/foo', 'use foo'),
+    ],
+)
+def test_normalize_use(sql: str, expected: str) -> None:
+    assert normalize_use(sql) == expected
+
+
+@pytest.mark.parametrize(
+    'sql',
+    [
+        'USE foo',
+        'USE foo#bar',
+        'use',
+        'use+ foo',
+        'user foo',
+        '/* c */ USE',
+        '/* c */ USE "foo"',
+        '/* c */ USE foo bar',
+        '/* c */',
+        '--c\nUSE foo',
+        "/* c */ SELECT 'USE foo'",
+        '/* c */ INSERT INTO t VALUES (1) -- d',
+        "/* c */ USE 'foo",
+        '/*!40101 USE foo */',
+        '/*M!100000 SET @a = 1 */ USE foo',
+        '/*!40101 SET @a = 1 */ USE foo',
+        '/* c */ USE foo /*!40101 bar */',
+    ],
+)
+def test_normalize_use_keeps_other_statements(sql: str) -> None:
+    assert normalize_use(sql) == sql
 
 
 def test_need_completion_reset_ignores_queries_that_fail_to_split(monkeypatch):

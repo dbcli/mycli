@@ -38,6 +38,7 @@ from mycli.packages.special_commands.main import execute as special_execute
 from mycli.packages.special_commands.special_command_utils import compute_current_dsn, handle_cd_command
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
+from mycli.packages.utils.sql_utils import normalize_use
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
@@ -498,6 +499,7 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
     for sql in sqlparse.split(query):
         sql = sql.rstrip(";")
         preamble = f"> {sql}" if is_show_favorite_query() else None
+        sql = normalize_use(sql)
         is_special = False
         for special in SPECIAL_COMMANDS:
             if sql.lower().startswith(special.lower()):
