@@ -53,7 +53,13 @@ class MySQLStatementSplitter(StatementSplitter):
         if first_word is None or first_word in COMPOUND_STATEMENTS:
             return True
         if first_word.startswith(('CREATE', 'ALTER')):
-            return next((word in STORED_PROGRAMS for word in words if word in STORED_PROGRAMS | OTHER_OBJECTS), True)
+            for word in words:
+                if word == '=':
+                    # Skip the user in DEFINER=role@localhost.
+                    next(words, None)
+                elif word in STORED_PROGRAMS | OTHER_OBJECTS:
+                    return word in STORED_PROGRAMS
+            return True
         # A label, as in "label: BEGIN".
         return next(words, None) == ':'
 
