@@ -1382,6 +1382,33 @@ def test_execute_favorite_query_special_and_plain_sql(monkeypatch) -> None:
     assert cursor.executed == ['select 1']
 
 
+@pytest.mark.parametrize('outer_expanded', [False, True])
+def test_execute_favorite_query_applies_terminators_per_statement(monkeypatch, outer_expanded: bool) -> None:
+    query = r'select 1\G; select 2 \g; select 3\x; select 4'
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'mixed': query}), raising=False)
+    io_commands.set_expanded_output(outer_expanded)
+    io_commands.set_forced_horizontal_output(False)
+    io_commands.set_explorer_output(False)
+
+    cursor = FakeCursor({'select 1': [('a',)], 'select 2': [('b',)], 'select 3': [('c',)], 'select 4': [('d',)]})
+    output_modes = []
+    try:
+        for _result in io_commands.execute_favorite_query(cursor, 'mixed'):
+            output_modes.append((io_commands.is_expanded_output(), io_commands.forced_horizontal(), io_commands.is_explorer_output()))
+    finally:
+        io_commands.set_expanded_output(False)
+        io_commands.set_forced_horizontal_output(False)
+        io_commands.set_explorer_output(False)
+
+    assert cursor.executed == ['select 1', 'select 2', 'select 3', 'select 4']
+    assert output_modes == [
+        (True, False, False),
+        (False, True, False),
+        (False, False, True),
+        (outer_expanded, False, False),
+    ]
+
+
 def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest.MonkeyPatch) -> None:
     favorite_queries = FakeFavoriteQueries({'switch': '/* c */ USE foo; /* c */ select 1'})
     monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)

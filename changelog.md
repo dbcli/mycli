@@ -33,6 +33,7 @@ Bug Fixes
 * Notice `USE db` after a comment or without a space, and send it even for the current database.
 * Keep backslash-only commands from matching their unregistered slash names.
 * Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
+* Apply `\G`, `\g` or `\x` after a statement inside a favorite query, instead of failing.
 
 
 Internal
