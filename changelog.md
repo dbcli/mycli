@@ -41,6 +41,7 @@ Bug Fixes
 * Show the output of `/system` and other special commands run from a favorite query.
 * Open quoted file names with spaces in `\e`, and quote such names when completing them.
 * Reject a negative or non-finite `/watch` interval before running the query.
+* Keep binary output intact in `$| command $> file`, such as from `gzip`.
 
 
 Internal
