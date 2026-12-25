@@ -5,6 +5,7 @@ Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 * Check long statements such as a multi-row `INSERT` for destructive commands much faster.
+* Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
 * Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
 
 
@@ -26,6 +27,11 @@ Bug Fixes
 Internal
 --------
 * Tell agents to prefer using `sqlglot` over `sqlparse`.
+
+
+Bug Fixes
+--------
+* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 
 
 v2.34.0 (2026/12/23)
