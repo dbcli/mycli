@@ -2728,6 +2728,18 @@ def test_checkpoint_cannot_share_configured_audit_log(tmp_path: Path, monkeypatc
     assert not checkpoint.exists() or not checkpoint.read_bytes()
 
 
+@pytest.mark.parametrize('value', ['nan', 'inf', '-inf', '1e999'])
+def test_preprocess_cli_args_rejects_nonfinite_throttle(value: str, capsys: pytest.CaptureFixture[str]) -> None:
+    cli_args = CliArgs()
+    cli_args.throttle = float(value)
+
+    with pytest.raises(SystemExit) as excinfo:
+        preprocess_cli_args(cli_args, valid_connection_scheme)
+
+    assert excinfo.value.code == 1
+    assert '--throttle must be finite' in capsys.readouterr().err
+
+
 def test_preprocess_cli_args_rejects_verbose_and_quiet(capsys: pytest.CaptureFixture[str]) -> None:
     cli_args = CliArgs()
     cli_args.verbose = 1
