@@ -98,6 +98,9 @@ class FakeCursor:
         self.executed.append(sql)
         self.description = self.descriptions.get(sql)
 
+    def nextset(self) -> None:
+        return None
+
 
 class SequenceCursor:
     def __init__(self, descriptions: list[list[tuple[str]] | None]) -> None:
@@ -108,6 +111,27 @@ class SequenceCursor:
     def execute(self, sql: str) -> None:
         self.executed.append(sql)
         self.description = self.descriptions.pop(0)
+
+    def nextset(self) -> None:
+        return None
+
+
+class ProcedureCursor:
+    """Return two result sets and the empty one that ends a CALL."""
+
+    def __init__(self) -> None:
+        self.pending: list[list[tuple[str]] | None] = []
+        self.description: list[tuple[str]] | None = None
+
+    def execute(self, sql: str) -> None:
+        self.pending = [[('a',)], [('b',)], None] if sql.startswith('call') else [[('c',)]]
+        self.description = self.pending.pop(0)
+
+    def nextset(self) -> bool | None:
+        if not self.pending:
+            return None
+        self.description = self.pending.pop(0)
+        return True
 
 
 class FakeProcess:
@@ -1422,6 +1446,39 @@ def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest
     assert cursor.executed == ['/* c */ select 1']
 
 
+@pytest.mark.parametrize(
+    ('show_query', 'expected_preamble'),
+    [
+        (True, '> /system ls\nfile.txt\n'),
+        (False, 'file.txt\n'),
+    ],
+)
+def test_execute_favorite_query_keeps_special_command_output(monkeypatch, show_query: bool, expected_preamble: str) -> None:
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'files': '/system ls'}), raising=False)
+    monkeypatch.setattr(io_commands, 'SHOW_FAVORITE_QUERY', show_query)
+    monkeypatch.setattr(io_commands.subprocess, 'Popen', lambda *_args, **_kwargs: FakeProcess(stdout=b'file.txt\n'))
+
+    results = list(io_commands.execute_favorite_query(FakeCursor(), 'files'))
+
+    assert [result.preamble for result in results] == [expected_preamble]
+
+
+@pytest.mark.parametrize(
+    ('show_query', 'expected_preamble'),
+    [
+        (True, '> /watch 1 select 1'),
+        (False, None),
+    ],
+)
+def test_execute_favorite_query_does_not_repeat_watched_query(monkeypatch, show_query: bool, expected_preamble: str | None) -> None:
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'poll': '/watch 1 select 1'}), raising=False)
+    monkeypatch.setattr(io_commands, 'SHOW_FAVORITE_QUERY', show_query)
+
+    result = next(io_commands.execute_favorite_query(FakeCursor({'select 1': [('1',)]}), 'poll'))
+
+    assert result.preamble == expected_preamble
+
+
 def test_execute_favorite_query_returns_header_for_result_sets(monkeypatch) -> None:
     monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'rows': 'select 2'}), raising=False)
 
@@ -1432,6 +1489,19 @@ def test_execute_favorite_query_returns_header_for_result_sets(monkeypatch) -> N
     assert results[0].query == 'select 2'
     assert results[0].header == ['col']
     assert results[0].rows is cursor
+
+
+def test_execute_favorite_query_returns_all_result_sets_of_a_procedure(monkeypatch) -> None:
+    favorite_queries = FakeFavoriteQueries({'proc': 'call p(); select c'})
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+
+    results = list(io_commands.execute_favorite_query(ProcedureCursor(), 'proc'))
+
+    assert [(result.preamble, result.header) for result in results] == [
+        ('> call p()', ['a']),
+        (None, ['b']),
+        ('> select c', ['c']),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -2386,6 +2456,20 @@ def test_watch_query_returns_rows_without_destructive_confirmation(monkeypatch: 
         message.assert_not_called()
     finally:
         generator.close()
+
+
+def test_watch_query_returns_all_result_sets_and_one_command_per_iteration(monkeypatch) -> None:
+    sleep = Mock(side_effect=[None, KeyboardInterrupt])
+    monkeypatch.setattr(io_commands, 'sleep', sleep)
+
+    results = list(io_commands.watch_query('2 call p(); select c', cur=ProcedureCursor()))
+
+    iteration = [
+        ('> call p();', ['a'], {'name': 'watch', 'seconds': 2.0}),
+        (None, ['b'], None),
+        ('> select c', ['c'], None),
+    ]
+    assert [(result.preamble, result.header, result.command) for result in results] == iteration * 2
 
 
 def test_watch_query_usage_and_destructive_cancel(monkeypatch) -> None:

@@ -32,10 +32,8 @@ from mycli.packages.utils.sql_utils import (
     need_completion_reset,
     normalize_use,
     queries_start_with,
-    query_has_where_clause,
     query_is_single_table_update,
     query_starts_with,
-    skip_with_clause,
 )
 
 
@@ -695,15 +693,76 @@ def test_is_destructive_with_clause(sql, expected):
 @pytest.mark.parametrize(
     ('sql', 'expected'),
     [
-        ('WITH x AS (SELECT 1) DELETE FROM t', 'DELETE FROM t'),
-        ('/* note */ with x as (select 1) update t set a = 1', 'update t set a = 1'),
-        ('DELETE FROM t', 'DELETE FROM t'),
-        ('WITH x AS (SELECT 1)', 'WITH x AS (SELECT 1)'),
-        ('', ''),
+        # updates of one table with a WHERE clause
+        ("UPDATE db.t AS x SET x.a = 'where', b = now() WHERE id IN (SELECT id FROM u)", False),
+        ('update t set a = case when b then 1 else 2 end where id = 1', False),
+        ("update t set a = replace(b, 'x', 'y'), `where` = @x where id = 1 limit 1", False),
+        ('update t set a = a - -1 -- note\n where id = 1', False),
+        # no WHERE clause of the UPDATE itself
+        ('update t set a = (select 1 from u where id = 1)', True),
+        ("update t set a = 'where'", True),
+        ('update t set a = `where`', True),
+        ('update t set a = t.where', True),
+        ('update t set a = t. where', True),
+        ('update t set a = @where', True),
+        ('update t set a = :where', True),
+        ('update t set a = 1 -- where id = 1', True),
+        ('update t set a = 1 # where id = 1', True),
+        ('update t set a = 1 /* where id = 1 */', True),
+        ('update t set a = 1 /*!99999 where id = 1 */', True),
+        ('update t set a = 1 --where id = 1', True),
+        # several tables
+        ('update t join u on t.id = u.id set a = 1 where t.id = 1', True),
+        ('update t straight_join u set a = 1 where t.id = 1', True),
+        # malformed queries
+        ('update t', True),
+        ('update t set', True),
+        ('update t set where id = 1', True),
+        ('update t set a = 1 where', True),
+        ('update t set a = 1) where id = 1', True),
+        ('update t set a = (1 where id = 1', True),
+        ("update t set a = '1 where id = 1", True),
+        ('update t set a = 1 update u set a = 1 where id = 1', True),
     ],
 )
-def test_skip_with_clause(sql, expected):
-    assert skip_with_clause(sql) == expected
+def test_is_destructive_update(sql: str, expected: bool) -> None:
+    assert is_destructive(['delete', 'update'], sql) is expected
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('WITH x AS (SELECT 1) SELECT * FROM t FOR UPDATE', False),
+        ('WITH x AS (SELECT 1) SELECT x.`delete`, replace(a, 1, 2) FROM x', False),
+        ("WITH x AS (SELECT 1) SELECT 'a' -- delete\n", False),
+        ('WITH x AS (SELECT 1) INSERT INTO t SELECT * FROM x ON DUPLICATE KEY UPDATE a = 1', False),
+        ('WITH x AS (SELECT 1)', False),
+        ('WITH x(a) AS (SELECT 1), y AS (SELECT 2) /* note */ DELETE FROM t WHERE id = 1', True),
+        ('WITH x AS (SELECT 1) /*!80000 DELETE FROM t */', True),
+        ('WITH x AS (SELECT 1) for update', True),
+        ('WITH x AS (SELECT 1) SELECT 1 DELETE FROM t', True),
+        ('WITH x AS (SELECT 1 DELETE FROM t', True),
+        ("WITH x AS (SELECT 'a) DELETE FROM t", True),
+    ],
+)
+def test_is_destructive_with_clause_verbs(sql: str, expected: bool) -> None:
+    assert is_destructive(['delete', 'update'], sql) is expected
+
+
+@pytest.mark.parametrize('sql', ['UPDATE t SET a = 1 WHERE id IN ({})', 'WITH x AS (SELECT 1) SELECT * FROM x WHERE id IN ({})'])
+def test_is_destructive_does_not_parse_all_with_sqlparse(monkeypatch, sql: str) -> None:
+    lexed = []
+    tokenize = sqlparse.lexer.tokenize
+
+    def count_tokens(sql, encoding=None):
+        for token in tokenize(sql, encoding):
+            lexed.append(token)
+            yield token
+
+    monkeypatch.setattr(sqlparse.lexer, 'tokenize', count_tokens)
+
+    assert is_destructive(['delete', 'update'], sql.format(', '.join(['1'] * 1000))) is False
+    assert len(lexed) < 100
 
 
 def test_is_destructive_checks_queries_after_safe_update():
@@ -796,17 +855,6 @@ def test_is_destructive_splits_at_current_delimiter(monkeypatch, delimiter: str,
     monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', delimiter)
 
     assert is_destructive(['delete', 'update'], sql) is expected
-
-
-@pytest.mark.parametrize(
-    ("sql", "has_where_clause"),
-    [
-        ("update test set dummy = 1;", False),
-        ("update test set dummy = 1 where id = 1);", True),
-    ],
-)
-def test_query_has_where_clause(sql, has_where_clause):
-    assert query_has_where_clause(sql) is has_where_clause
 
 
 @pytest.mark.parametrize(
@@ -1184,3 +1232,8 @@ def test_extract_physical_tables_preserves_non_cte_statement_order() -> None:
         ('app', 'second_table', None),
         (None, 'third_table', None),
     ]
+
+
+def test_destructive_statement_after_a_name_begin() -> None:
+    assert is_destructive(['drop'], 'select begin from t; drop table t;') is True
+    assert is_destructive(['drop'], 'create procedure p() begin select 1; drop table t; end;') is False

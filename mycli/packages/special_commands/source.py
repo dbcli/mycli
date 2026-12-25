@@ -4,12 +4,11 @@ import math
 import shlex
 from typing import Any, NoReturn
 
-import sqlparse
-
 from mycli.compat import WIN
 from mycli.packages import special_commands
 from mycli.packages.special_commands import main as special_main
 from mycli.packages.special_commands.io_commands import _strip_matching_quotes, expand_favorite_query
+from mycli.packages.utils.split_utils import split_statements
 
 INVALID_SOURCE_FILENAME = 'Source accepts exactly one filename; filenames containing spaces must be quoted.'
 SOURCE_BOOLEAN_OPTIONS = ('--special', '--show', '--page')
@@ -105,7 +104,7 @@ def _favorite_source_command_is_safe(arg: str) -> bool:
     query, _error = expand_favorite_query(arg)
     if query is None:
         return True
-    return not any(special_commands.is_special_command(statement.rstrip(';')) for statement in sqlparse.split(query))
+    return not any(special_commands.is_special_command(statement.rstrip(';')) for statement in split_statements(query))
 
 
 def _parse_source_throttle(value: str) -> float:
