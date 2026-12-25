@@ -40,6 +40,7 @@ Bug Fixes
 * Split statements like MySQL after a column named `begin`, a `GO` or an unclosed parenthesis.
 * Show the output of `/system` and other special commands run from a favorite query.
 * Open quoted file names with spaces in `\e`, and quote such names when completing them.
+* Reject a negative or non-finite `/watch` interval before running the query.
 
 
 Internal
