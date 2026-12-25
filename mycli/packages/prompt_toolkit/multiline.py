@@ -24,7 +24,7 @@ def repl_is_multiline(mycli) -> Filter:
 def _multiline_exception(text: str) -> bool:
     orig = text
     text = text.strip()
-    first_word = text.split()[0] if text else ''
+    first_word = text.split(maxsplit=1)[0] if text else ''
 
     # Multi-statement favorite query is a special case. Because there will
     # be a semicolon separating statements, we can't consider semicolon an
