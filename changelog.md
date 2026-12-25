@@ -10,6 +10,8 @@ Features
 * Check much faster whether a long query drops the current database.
 * Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
 * Accept batch statements of up to 100,000 lines, and add `max_statement_lines` in `[batch]`.
+* Check long `UPDATE` and `WITH` statements for destructive commands much faster.
+* Run a multi-row `INSERT` at the prompt, in batch input and in `/source` without a long delay.
 
 
 Bug Fixes
@@ -34,6 +36,11 @@ Bug Fixes
 * Keep backslash-only commands from matching their unregistered slash names.
 * Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
 * Show all result sets when a favorite query or `/watch` calls a stored procedure.
+* Complete after a comment with a quote character in it, such as `-- don't`.
+* Split statements like MySQL after a column named `begin`, a `GO` or an unclosed parenthesis.
+* Show the output of `/system` and other special commands run from a favorite query.
+* Open quoted file names with spaces in `\e`, and quote such names when completing them.
+* Reject a negative or non-finite `/watch` interval before running the query.
 * Complete backticked names which contain spaces, replacing the whole unfinished name.
 
 

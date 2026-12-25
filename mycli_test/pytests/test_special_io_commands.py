@@ -504,6 +504,19 @@ def test_watch_query_bad_arguments():
             next(watch_query("-c -a select 1;", cur=cur))
 
 
+@pytest.mark.parametrize('interval', ['-1', '-0.5', 'nan', 'inf', '-inf'])
+def test_watch_query_rejects_bad_interval(monkeypatch: pytest.MonkeyPatch, interval: str) -> None:
+    cur = Mock()
+    sleep_calls: list[float] = []
+    monkeypatch.setattr(io_commands, 'sleep', sleep_calls.append)
+
+    results = list(io_commands.watch_query(arg=f'-c {interval} select 1', cur=cur))
+
+    assert [result.status for result in results] == [f'Invalid watch interval: {interval}. Use a number of seconds, 0 or more.']
+    cur.execute.assert_not_called()
+    assert sleep_calls == []
+
+
 @dbtest
 @patch("click.clear")
 def test_watch_query_interval_clear(clear_mock):
@@ -646,6 +659,32 @@ def test_open_external_editor_filename_paths(monkeypatch, tmp_path: Path) -> Non
 
     assert query == ''
     assert message == f'Error reading file: {filename}'
+
+
+@pytest.mark.parametrize('quoted', ['"{}"', "'{}'"])
+def test_open_external_editor_quoted_filename_with_spaces(monkeypatch, tmp_path: Path, quoted: str) -> None:
+    filename = tmp_path / 'my queries' / 'query.sql'
+    filename.parent.mkdir()
+    filename.write_text('select 1\n', encoding='utf-8')
+    edit_calls: list[str] = []
+
+    monkeypatch.setattr(io_commands.click, 'edit', lambda filename: edit_calls.append(filename))
+    query, message = io_commands.open_external_editor(filename=quoted.format(filename) + ' ignored')
+
+    assert query == 'select 1'
+    assert message is None
+    assert edit_calls == [str(filename)]
+
+
+def test_open_external_editor_unclosed_quote(monkeypatch) -> None:
+    edit_calls: list[str] = []
+
+    monkeypatch.setattr(io_commands.click, 'edit', lambda filename: edit_calls.append(filename))
+    query, message = io_commands.open_external_editor(filename="'query.sql")
+
+    assert query == ''
+    assert message == 'Invalid filename: No closing quotation.'
+    assert edit_calls == []
 
 
 def test_open_external_editor_expands_user_in_filename(monkeypatch, tmp_path: Path) -> None:
@@ -1418,6 +1457,39 @@ def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest
     assert results[0].status == 'ran use foo'
     assert results[0].preamble == '> /* c */ USE foo'
     assert cursor.executed == ['/* c */ select 1']
+
+
+@pytest.mark.parametrize(
+    ('show_query', 'expected_preamble'),
+    [
+        (True, '> /system ls\nfile.txt\n'),
+        (False, 'file.txt\n'),
+    ],
+)
+def test_execute_favorite_query_keeps_special_command_output(monkeypatch, show_query: bool, expected_preamble: str) -> None:
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'files': '/system ls'}), raising=False)
+    monkeypatch.setattr(io_commands, 'SHOW_FAVORITE_QUERY', show_query)
+    monkeypatch.setattr(io_commands.subprocess, 'Popen', lambda *_args, **_kwargs: FakeProcess(stdout=b'file.txt\n'))
+
+    results = list(io_commands.execute_favorite_query(FakeCursor(), 'files'))
+
+    assert [result.preamble for result in results] == [expected_preamble]
+
+
+@pytest.mark.parametrize(
+    ('show_query', 'expected_preamble'),
+    [
+        (True, '> /watch 1 select 1'),
+        (False, None),
+    ],
+)
+def test_execute_favorite_query_does_not_repeat_watched_query(monkeypatch, show_query: bool, expected_preamble: str | None) -> None:
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'poll': '/watch 1 select 1'}), raising=False)
+    monkeypatch.setattr(io_commands, 'SHOW_FAVORITE_QUERY', show_query)
+
+    result = next(io_commands.execute_favorite_query(FakeCursor({'select 1': [('1',)]}), 'poll'))
+
+    assert result.preamble == expected_preamble
 
 
 def test_execute_favorite_query_returns_header_for_result_sets(monkeypatch) -> None:
