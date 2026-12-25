@@ -624,6 +624,32 @@ def test_open_external_editor_filename_paths(monkeypatch, tmp_path: Path) -> Non
     assert message == f'Error reading file: {filename}'
 
 
+@pytest.mark.parametrize('quoted', ['"{}"', "'{}'"])
+def test_open_external_editor_quoted_filename_with_spaces(monkeypatch, tmp_path: Path, quoted: str) -> None:
+    filename = tmp_path / 'my queries' / 'query.sql'
+    filename.parent.mkdir()
+    filename.write_text('select 1\n', encoding='utf-8')
+    edit_calls: list[str] = []
+
+    monkeypatch.setattr(io_commands.click, 'edit', lambda filename: edit_calls.append(filename))
+    query, message = io_commands.open_external_editor(filename=quoted.format(filename) + ' ignored')
+
+    assert query == 'select 1'
+    assert message is None
+    assert edit_calls == [str(filename)]
+
+
+def test_open_external_editor_unclosed_quote(monkeypatch) -> None:
+    edit_calls: list[str] = []
+
+    monkeypatch.setattr(io_commands.click, 'edit', lambda filename: edit_calls.append(filename))
+    query, message = io_commands.open_external_editor(filename="'query.sql")
+
+    assert query == ''
+    assert message == 'Invalid filename: No closing quotation.'
+    assert edit_calls == []
+
+
 def test_open_external_editor_expands_user_in_filename(monkeypatch, tmp_path: Path) -> None:
     (tmp_path / 'query.sql').write_text('select 1\n', encoding='utf-8')
     edit_calls: list[str] = []

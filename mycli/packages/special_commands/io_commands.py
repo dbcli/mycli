@@ -276,14 +276,27 @@ def get_editor_query(sql: str) -> str:
     return sql
 
 
+def _parse_editor_filename(arg: str) -> str:
+    """Return the first word of the editor argument, honoring quotes like /source."""
+    arguments = shlex.split(arg, posix=not WIN)
+    if not arguments:
+        return ''
+    return _strip_matching_quotes(arguments[0]) if WIN else arguments[0]
+
+
 def open_external_editor(filename: str | None = None, sql: str | None = None) -> tuple[str, str | None]:
     """Open external editor, wait for the user to type in their query, return
     the query.
     """
 
-    filename = os.path.expanduser(filename.strip().split(" ", 1)[0]) if filename else None
     sql = sql or ""
     MARKER = "# Type your query above this line.\n"
+
+    if filename:
+        try:
+            filename = os.path.expanduser(_parse_editor_filename(filename))
+        except ValueError as error:
+            return ('', f'Invalid filename: {error}.')
 
     if filename:
         query = ''

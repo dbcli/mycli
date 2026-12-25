@@ -1178,7 +1178,7 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
         r'\edit',
         '/edit',
     ]:
-        return [{"type": "file_name"}]
+        return [{'type': 'file_name', 'quote_spaces': True, 'source_filename': _arg}]
 
     if cmd in ["\\llm", "/llm", "\\ai", "/ai"]:
         return [{"type": "llm"}]
