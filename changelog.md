@@ -20,7 +20,7 @@ Bug Fixes
 * End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
 * Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
-* Reject a shared file for `--checkpoint` and `--logfile` so log output cannot break `--resume`.
+* Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
 
 
 Internal

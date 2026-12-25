@@ -2687,6 +2687,24 @@ def test_preprocess_cli_args_rejects_same_checkpoint_and_logfile(
     assert 'Error: --checkpoint and --logfile must be different files.' in capsys.readouterr().err
 
 
+def test_checkpoint_cannot_share_configured_audit_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    batch = tmp_path / 'batch.sql'
+    batch.write_text('select 1;\n', encoding='utf-8')
+    checkpoint = tmp_path / 'checkpoint.sql'
+    config = tmp_path / 'myclirc'
+    config.write_text(f'[main]\naudit_log = {checkpoint}\nlog_level = NONE\n', encoding='utf-8')
+    monkeypatch.setattr(MyCli, 'connect', lambda *args, **kwargs: pytest.fail('Should fail before connecting.'))
+
+    result = CliRunner().invoke(
+        click_entrypoint,
+        ['--myclirc', str(config), '--batch', str(batch), '--checkpoint', str(checkpoint)],
+    )
+
+    assert result.exit_code == 1
+    assert '--checkpoint and audit_log must be different files.' in result.output
+    assert not checkpoint.exists() or not checkpoint.read_bytes()
+
+
 def test_preprocess_cli_args_rejects_verbose_and_quiet(capsys: pytest.CaptureFixture[str]) -> None:
     cli_args = CliArgs()
     cli_args.verbose = 1

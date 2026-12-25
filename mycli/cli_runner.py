@@ -167,6 +167,7 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
         myclirc=cli_args.myclirc,
         show_warnings=cli_args.show_warnings,
         cli_verbosity=cli_verbosity,
+        checkpoint_path=cli_args.checkpoint,
     )
 
     if cli_args.checkup:
