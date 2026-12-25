@@ -1237,3 +1237,20 @@ def test_extract_physical_tables_preserves_non_cte_statement_order() -> None:
 def test_destructive_statement_after_a_name_begin() -> None:
     assert is_destructive(['drop'], 'select begin from t; drop table t;') is True
     assert is_destructive(['drop'], 'create procedure p() begin select 1; drop table t; end;') is False
+
+
+@pytest.mark.parametrize(
+    ('include', 'text', 'expected'),
+    [
+        ('alphanum_underscore', '0x' + 'ab' * 4000 + ' AND col_1', 'col_1'),
+        ('alphanum_underscore', '0x' + 'ab' * 4000 + ' AND ', ''),
+        ('alphanum_underscore', '0x' + 'ab' * 4000 + ';', ''),
+        ('many_punctuations', '0x' + 'ab' * 4000 + ' AND t.col', 't.col'),
+        ('many_punctuations', '0x' + 'ab' * 4000 + '(', ''),
+        ('most_punctuations', '0x' + 'ab' * 4000 + ' AND t.col', 'col'),
+        ('most_punctuations', '0x' + 'ab' * 4000 + '.', ''),
+        ('all_punctuations', '0x' + 'ab' * 4000 + ' AND $foo', '$foo'),
+    ],
+)
+def test_last_word_handles_long_unbroken_tokens(include: str, text: str, expected: str) -> None:
+    assert last_word(text, include=include) == expected
