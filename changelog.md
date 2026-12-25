@@ -18,6 +18,7 @@ Bug Fixes
 * After a lost connection, don't repeat input which partly ran or was in a transaction.
 * Accept several init-commands which end in a semicolon, instead of failing to connect.
 * End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
+* Confirm a destructive statement which follows one with a column named `begin` too.
 * Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
 
