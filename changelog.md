@@ -26,6 +26,7 @@ Bug Fixes
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
 * Complete keywords, tables and columns in the query of `/fs <name> <query>`.
 * Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
+* Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
 
 
 Internal
