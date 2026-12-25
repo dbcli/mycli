@@ -6,7 +6,7 @@ from typing import Generator
 import sqlparse
 
 from mycli.packages.sql_result.sql_result import SQLResult
-from mycli.packages.utils.sqlparse_utils import split_statements, use_mysql_lexer_patterns
+from mycli.packages.utils.sqlparse_utils import is_single_statement, use_mysql_lexer_patterns
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
@@ -17,15 +17,18 @@ class DelimiterCommand:
     def __init__(self) -> None:
         self._delimiter = ";"
 
-    def _split(self, sql: str) -> list[str]:
+    def _split(self, sql: str) -> Generator[str, None, None]:
         """Temporary workaround until sqlparse.split() learns about custom
         delimiters."""
 
+        # The consumer may change the delimiter between the statements.
+        delimiter = self._delimiter
         placeholder = "\ufffc"  # unicode object replacement character
         delimiter_placeholder = "\ufffb"  # interlinear annotation terminator
 
-        if self._delimiter == ";":
-            return split_statements(sql)
+        if delimiter == ";":
+            yield from self._split_lazily(sql)
+            return
 
         # We must find strings that original sql does not contain.
         # Most likely, our placeholders are enough, but if not, keep looking
@@ -34,13 +37,26 @@ class DelimiterCommand:
         while delimiter_placeholder in sql:
             delimiter_placeholder += delimiter_placeholder[0]
         # Replace the delimiter first, since it may contain a semicolon, e.g. ";;".
-        sql = sql.replace(self._delimiter, delimiter_placeholder)
+        sql = sql.replace(delimiter, delimiter_placeholder)
         sql = sql.replace(";", placeholder)
         sql = sql.replace(delimiter_placeholder, ";")
 
-        split = split_statements(sql)
+        for stmt in self._split_lazily(sql):
+            yield stmt.replace(";", delimiter).replace(placeholder, ";")
 
-        return [stmt.replace(";", self._delimiter).replace(placeholder, ";") for stmt in split]
+    @staticmethod
+    def _split_lazily(sql: str) -> Generator[str, None, None]:
+        """Yield what sqlparse.split() returns, reading only as far as needed."""
+
+        # Text with more DELIMITER commands is split again after each of them, so
+        # don't read all of it to find out if it is a single statement.
+        if "delimiter" not in sql.lower() and is_single_statement(sql):
+            if sql.strip():
+                yield sql.strip()
+            return
+
+        for stmt in sqlparse.engine.FilterStack().run(sql):
+            yield str(stmt).strip()
 
     def _match_command(self, input_str: str, position: int) -> re.Match[str] | None:
         """Match a DELIMITER command, and the current delimiter if it follows."""
@@ -57,7 +73,7 @@ class DelimiterCommand:
 
         position = 0
         queries = self._split(input_str)
-        while queries:
+        while True:
             delimiter = self._delimiter
             # Splitting may cut a DELIMITER command short, so match it whole.
             command = self._match_command(input_str, position)
@@ -65,7 +81,9 @@ class DelimiterCommand:
                 position = command.end()
                 yield command.group(1)
             else:
-                sql = queries.pop(0)
+                sql = next(queries, None)
+                if sql is None:
+                    return
                 position = input_str.index(sql, position) + len(sql)
                 yield sql.removesuffix(delimiter)
 

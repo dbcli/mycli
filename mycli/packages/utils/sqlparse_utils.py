@@ -37,7 +37,7 @@ def use_mysql_lexer_patterns() -> None:
     Lexer.get_default_instance().set_SQL_REGEX(patterns)
 
 
-def _is_single_statement(sql: str, tokens: list[Token] | None) -> bool:
+def is_single_statement(sql: str, tokens: list[Token] | None = None) -> bool:
     """Check if there is no separator before the end, except in strings and quoted names."""
     body = sql.strip().removesuffix(';')
     separators = len(STATEMENT_SEPARATOR_RE.findall(body))
@@ -57,7 +57,7 @@ def split_statements(sql: str, tokens: list[Token] | None = None) -> list[str]:
 
     That is slow for a long statement, such as an INSERT with many rows.
     """
-    if _is_single_statement(sql, tokens):
+    if is_single_statement(sql, tokens):
         statement = sql.strip()
         return [statement] if statement else []
     return sqlparse.split(sql)

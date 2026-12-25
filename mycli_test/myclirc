@@ -307,6 +307,13 @@ use_keyring = False
 # use_keyring must be True or auto.
 keyring_sources = prompt, literal, file, environment, dsn, login_path, fallback
 
+[batch]
+
+# Longest statement, in lines, for --batch, standard input and /source. A longer
+# one is reported as a parsing error, since the cause may be an unclosed quote.
+# Set to 0 or leave empty for no limit.
+max_statement_lines = 100000
+
 [editor]
 
 # Command line to invoke for /edit, instead of respecting the $VISUAL/$EDITOR
@@ -375,6 +382,11 @@ default_local_infile = False
 # How often to send periodic background pings to the server when input is idle.  Ticks are
 # roughly in seconds, but may be faster.  Set to zero to disable.  Suggestion: 300.
 default_keepalive_ticks = 0
+
+# Whether to try TCP/IP on localhost when the connection over the default socket fails.
+# If no default socket is found, TCP/IP is used in any case.  There is no fallback for a
+# socket given by --socket, $MYSQL_UNIX_SOCKET or a DSN, or with an SSH tunnel.
+tcp_fallback = True
 
 # Sets the desired behavior for handling secure connections to the database server.
 # Possible values:
