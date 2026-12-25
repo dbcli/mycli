@@ -604,6 +604,7 @@ def test_find_matches_filters_short_rapidfuzz_candidates(monkeypatch) -> None:
         ('SEL', ['select'], 'auto', [('SELECT', Fuzziness.PERFECT)]),
         ('sel', ['select'], 'upper', [('SELECT', Fuzziness.PERFECT)]),
         ('SEL', ['SELECT'], 'lower', [('select', Fuzziness.PERFECT)]),
+        ('`foreign ', ['FOREIGN KEY'], 'auto', [('`foreign key`', Fuzziness.PERFECT)]),
     ],
 )
 def test_find_matches_applies_casing(

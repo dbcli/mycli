@@ -1498,14 +1498,95 @@ def test_string_no_completion_backtick(completer, complete_event):
     assert result == []
 
 
-# todo this shouldn't suggest anything but the space resets the logic
-# and it completes on "bar" alone
-@pytest.mark.xfail
 def test_backticked_no_completion_spaces(completer, complete_event):
     text = 'select * from `nocomplete bar'
     position = len(text)
     result = list(completer.get_completions(Document(text=text, cursor_position=position), complete_event))
     assert result == []
+
+
+@pytest.fixture
+def spaced_completer(completer):
+    tables = ['order details', 'order dates', 'a`b c', '`lead name', 'İl kodu']
+    columns = ['unit price', 'unit package', 'from date', 'cost (usd), net']
+    completer.extend_relations([(table,) for table in tables], kind='tables')
+    completer.extend_columns([('orders', column) for column in columns] + [('users', 'unit plan')], kind='tables')
+    completer.load_schema_metadata(
+        schema='test 2',
+        table_columns={'`order drafts`': ['*']},
+        indexed_columns={},
+        foreign_keys={},
+        enum_values={},
+        functions={},
+        procedures={},
+    )
+    return completer
+
+
+@pytest.mark.parametrize(
+    ('before', 'name', 'after', 'expected'),
+    [
+        ('SELECT * FROM ', '`order d', '', ['`order dates`', '`order details`']),
+        ('SELECT * FROM ', '`order ', '', ['`order dates`', '`order details`']),
+        ('SELECT * FROM ', '`test ', '', ['`test 2`']),
+        ('SELECT * FROM test.', '`order d', '', ['`order dates`', '`order details`']),
+        ('SELECT * FROM test.', '`İl k', '', ['`İl kodu`']),
+        ('SELECT * FROM `test 2`.', '`order d', '', ['`order drafts`']),
+        ('SELECT * FROM ', '`a``b ', '', ['`a``b c`']),
+        ('SELECT * FROM ', '```lead n', '', ['```lead name`']),
+        ('SELECT ', '`unit p', ' FROM `orders`', ['`unit price`', '`unit package`']),
+        ('SELECT ', '`unit p', '` FROM orders', ['`unit price', '`unit package']),
+        ('SELECT o.', '`unit p', ' FROM orders o', ['`unit price`', '`unit package`']),
+        ('SELECT `o`.', '`unit pr', ' FROM orders o', ['`unit price`']),
+        ("SELECT '`', ", '`unit pr', ' FROM orders', ['`unit price`']),
+        ('SELECT 1; SELECT ', '`unit pr', ' FROM orders', ['`unit price`']),
+        ('SELECT * FROM orders WHERE ', '`from d', '', ['`from date`']),
+        ('SELECT ', '`cost (usd), n', ' FROM orders', ['`cost (usd), net`']),
+    ],
+)
+def test_backticked_completion_with_spaces(
+    spaced_completer,
+    complete_event,
+    before: str,
+    name: str,
+    after: str,
+    expected: list[str],
+) -> None:
+    spaced_completer.completion_match_order = ('perfect',)
+    text = before + name
+    document = Document(text + after, cursor_position=len(text))
+    result = list(spaced_completer.get_completions(document, complete_event))
+    assert [(item.text, item.start_position) for item in result] == [(value, -len(name)) for value in expected]
+
+
+@pytest.mark.parametrize('name', ['`order d', '`ORDER D'])
+def test_backticked_completion_with_spaces_default_matching(spaced_completer, complete_event, name: str) -> None:
+    result = list(spaced_completer.get_completions(Document(f'SELECT * FROM {name}'), complete_event))
+    assert [item.text for item in result[:2]] == ['`order dates`', '`order details`']
+    assert {item.start_position for item in result} == {-len(name)}
+
+
+def test_backticked_completion_with_spaces_without_smart_completion(spaced_completer, complete_event) -> None:
+    document = Document('SELECT * FROM `order d')
+    result = list(spaced_completer.get_completions(document, complete_event, smart_completion=False))
+    # Without smart completion, the names of all schemas match.
+    expected = ['`order dates`', '`order details`', '`order drafts`']
+    assert sorted((item.text, item.start_position) for item in result) == [(value, -8) for value in expected]
+
+
+def test_backtick_in_string_with_spaces_no_completion(spaced_completer, complete_event) -> None:
+    assert list(spaced_completer.get_completions(Document('SELECT * FROM "`order d'), complete_event)) == []
+
+
+def test_backtick_in_path_keeps_last_word(completer, complete_event, monkeypatch) -> None:
+    monkeypatch.setattr(completer, 'find_files', lambda word, *, sql_only=True: [(word + '.sql', 0)])
+    result = list(completer.get_completions(Document(r'\o `my d'), complete_event))
+    assert [(item.text, item.start_position) for item in result] == [('d.sql', -1)]
+
+
+def test_unclosed_backtick_on_earlier_line_keeps_last_word(completer, complete_event) -> None:
+    result = list(completer.get_completions(Document('-- `note\nSELECT first'), complete_event))
+    assert ('first_name', -5) in [(item.text.strip('`'), item.start_position) for item in result]
 
 
 # Foreign key completion tests
