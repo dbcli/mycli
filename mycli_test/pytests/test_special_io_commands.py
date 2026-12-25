@@ -1,6 +1,7 @@
 # type: ignore
 
 import builtins
+import gzip
 import os
 from pathlib import Path
 import platform
@@ -766,7 +767,7 @@ def test_clip_helpers_and_clipboard(monkeypatch) -> None:
 @pytest.mark.parametrize('pipe', [False, True])
 def test_temporary_redirect_finalizes_empty_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pipe: bool) -> None:
     process = Mock(returncode=0)
-    process.communicate.return_value = ('', '')
+    process.communicate.return_value = (b'', b'')
     monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
     destination = tmp_path / 'empty.csv'
     hook = Mock()
@@ -780,20 +781,20 @@ def test_temporary_redirect_finalizes_empty_output(monkeypatch: pytest.MonkeyPat
     hook.assert_called_once_with('post {}', str(destination))
     assert io_commands.PIPE_ONCE == previous_pipe
     if pipe:
-        process.communicate.assert_called_once_with(input='', timeout=60)
+        process.communicate.assert_called_once_with(input=b'', timeout=60)
 
 
-@pytest.mark.parametrize('stdout', ['"id"\n"1"\n', '"id"\n"1"'])
+@pytest.mark.parametrize('stdout', [b'"id"\n"1"\n', b'"id"\n"1"'])
 @pytest.mark.parametrize(('operator', 'before'), [('>', ''), ('>>', 'existing data\n')])
 def test_temporary_pipe_writes_file_without_blank_line(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    stdout: str,
+    stdout: bytes,
     operator: str,
     before: str,
 ) -> None:
     process = Mock(returncode=0)
-    process.communicate.return_value = (stdout, '')
+    process.communicate.return_value = (stdout, b'')
     monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
     destination = tmp_path / 'output.csv'
     destination.write_text('existing data\n')
@@ -802,6 +803,50 @@ def test_temporary_pipe_writes_file_without_blank_line(
         io_commands.write_pipe_once('row')
 
     assert destination.read_text() == f'{before}"id"\n"1"\n'
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='Requires a POSIX shell.')
+@pytest.mark.parametrize(('operator', 'before'), [('>', b''), ('>>', b'existing data\n')])
+def test_temporary_pipe_writes_readable_gzip_file(tmp_path: Path, operator: str, before: bytes) -> None:
+    destination = tmp_path / 'output.gz'
+    destination.write_bytes(gzip.compress(b'existing data\n'))
+
+    with io_commands.temporary_redirect('gzip -c', operator, str(destination), None):
+        io_commands.write_pipe_once('caf\u00e9')
+
+    assert gzip.decompress(destination.read_bytes()) == before + 'caf\u00e9\n'.encode()
+
+
+@pytest.mark.parametrize(
+    ('output', 'expected'),
+    [
+        (b'caf\xe9', b'caf\xe9'),
+        (b'a\x00b\x00', b'a\x00b\x00'),
+        (b'a\r\nb\r\n', b'a\r\nb\r\n'),
+        (b'a\nb\n', b'a\nb\n'),
+        (b'caf\xc3\xa9', b'caf\xc3\xa9' + os.linesep.encode()),
+    ],
+)
+def test_temporary_pipe_keeps_output_bytes(tmp_path: Path, output: bytes, expected: bytes) -> None:
+    python = Path(sys.executable).as_posix()
+    command = f'"{python}" -c "import sys; sys.stdout.buffer.write(bytes.fromhex(\'{output.hex()}\'))"'
+    destination = tmp_path / 'output'
+
+    with io_commands.temporary_redirect(command, '>', str(destination), None):
+        pass
+
+    assert destination.read_bytes() == expected
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='Requires a POSIX shell.')
+def test_temporary_pipe_to_file_shows_undecodable_stderr(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    secho = Mock()
+    monkeypatch.setattr(io_commands.click, 'secho', secho)
+
+    with io_commands.temporary_redirect(r"printf '50%%\rna\357ve\r\n' >&2", '>', str(tmp_path / 'output'), None):
+        pass
+
+    secho.assert_called_once_with('50%\nna\ufffdve', err=True, fg='red')
 
 
 @pytest.mark.parametrize('stdout', ['', 'partial output'])
@@ -1019,7 +1064,7 @@ def test_temporary_redirect_cleans_up_after_post_hook_failure(monkeypatch: pytes
     monkeypatch.setattr(io_commands, '_kill_pipe_process', Mock())
     process = Mock(returncode=0)
     process.poll.return_value = 0
-    process.communicate.return_value = ('row', '')
+    process.communicate.return_value = (b'row', b'')
     monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
     monkeypatch.setattr(io_commands, '_run_post_redirect_hook', Mock(side_effect=OSError('hook failed')))
     with pytest.raises(OSError, match='hook failed'):
