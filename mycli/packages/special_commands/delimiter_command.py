@@ -12,8 +12,6 @@ sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
 use_mysql_lexer_patterns()
 
-DELIMITER_COMMAND_RE = re.compile(r'''\s*/?delimiter\s+((['"]).*?\2|\S+)''', re.IGNORECASE)
-
 
 class DelimiterCommand:
     def __init__(self) -> None:
@@ -44,38 +42,37 @@ class DelimiterCommand:
 
         return [stmt.replace(";", self._delimiter).replace(placeholder, ";") for stmt in split]
 
+    def _match_command(self, input_str: str, position: int) -> re.Match[str] | None:
+        """Match a DELIMITER command, and the current delimiter if it follows."""
+
+        delimiter = re.escape(self._delimiter)
+        # The current delimiter ends the command in "DELIMITER ;//", but it is
+        # a part of the new one in "DELIMITER ;;".
+        argument = rf'''(['"]).*?\2|(?!{delimiter})\S+?|\S+'''
+        command = rf'\s*(/?delimiter\s+(?:{argument}))(?:\s*{delimiter})?(?!\S)'
+        return re.compile(command, re.IGNORECASE).match(input_str, position)
+
     def queries_iter(self, input_str: str) -> Generator[str, None, None]:
         """Iterate over queries in the input string."""
 
-        # Splitting would cut short a new delimiter containing the current
-        # one, such as ";;", so yield a leading DELIMITER command whole.
-        command = DELIMITER_COMMAND_RE.match(input_str)
-        if command and self._delimiter in command.group(1):
-            yield command.group(0).strip()
-            input_str = input_str[command.end() :]
-            if not input_str.strip():
-                return
-
+        position = 0
         queries = self._split(input_str)
         while queries:
             delimiter = self._delimiter
-            sql = queries.pop(0)
-            if sql.endswith(delimiter):
-                trailing_delimiter = True
-                sql = sql[: -len(delimiter)]
+            # Splitting may cut a DELIMITER command short, so match it whole.
+            command = self._match_command(input_str, position)
+            if command:
+                position = command.end()
+                yield command.group(1)
             else:
-                trailing_delimiter = False
+                sql = queries.pop(0)
+                position = input_str.index(sql, position) + len(sql)
+                yield sql.removesuffix(delimiter)
 
-            yield sql
-
-            # if the delimiter was changed by the last command,
-            # re-split everything, and if we previously stripped
-            # the delimiter, append it to the end
-            if self._delimiter != delimiter:
-                combined_statement = " ".join([sql] + queries)
-                if trailing_delimiter:
-                    combined_statement += delimiter
-                queries = self._split(combined_statement)[1:]
+            # What follows was split by the old delimiter.  Split the original
+            # input again, as joining the queries would lose its line breaks.
+            if command or self._delimiter != delimiter:
+                queries = self._split(input_str[position:])
 
     def set(self, arg: str, **_) -> list[SQLResult]:
         """Change delimiter.

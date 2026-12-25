@@ -33,6 +33,9 @@ or install these libraries separately:
    dataframe operations
  * if a result field contains a MySQL `Decimal` value which is too large for
    Polars, an error will be displayed in the REPL, and no output will be returned
+ * Polars requires unique column names, so when a result repeats a column name,
+   as in `SELECT 1 AS id, 2 AS id`, the later columns are renamed to `id_1`,
+   `id_2`, and so on
  * `SET` fields are treated as strings
  * `GEOMETRY` fields are treated as binary strings
 
