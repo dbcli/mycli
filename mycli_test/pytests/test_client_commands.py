@@ -970,6 +970,47 @@ def test_execute_from_file_rejects_special_commands(command: str, tmp_path: Path
     assert client.sql_execute.runs == []
 
 
+def test_execute_from_file_allows_use_statement(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(special_commands_main, 'COMMANDS', {})
+    monkeypatch.setattr(special_commands_main, 'CASE_SENSITIVE_COMMANDS', set())
+    monkeypatch.setattr(special_commands_main, 'CASE_INSENSITIVE_COMMANDS', set())
+    client = DummyClient()
+    client.register_special_commands()
+    # the statements around USE are as in the output of mysqldump --databases
+    sql_file = tmp_path / 'dump.sql'
+    sql_file.write_text('CREATE DATABASE `shop`;\n\nUSE `shop`;\nuse blog;\nINSERT INTO `t` VALUES (1);\n', encoding='utf-8')
+    client.destructive_warning = False
+    client.destructive_keywords = set()
+    client.sql_execute = FakeSQLExecute()
+
+    assert not any(result.is_error for result in client.execute_from_file(str(sql_file)))
+    assert client.sql_execute.runs == [
+        'CREATE DATABASE `shop`;',
+        'USE `shop`',
+        'use blog',
+        'INSERT INTO `t` VALUES (1);',
+    ]
+
+
+@pytest.mark.parametrize('command', ['/use shop;', '\\u shop;'])
+def test_execute_from_file_rejects_special_forms_of_use(command: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(special_commands_main, 'COMMANDS', {})
+    monkeypatch.setattr(special_commands_main, 'CASE_SENSITIVE_COMMANDS', set())
+    monkeypatch.setattr(special_commands_main, 'CASE_INSENSITIVE_COMMANDS', set())
+    client = DummyClient()
+    client.register_special_commands()
+    sql_file = tmp_path / 'query.sql'
+    sql_file.write_text(command, encoding='utf-8')
+    client.destructive_warning = False
+    client.destructive_keywords = set()
+    client.sql_execute = FakeSQLExecute()
+
+    assert list(client.execute_from_file(str(sql_file))) == [
+        SQLResult(status='Special commands are not supported without /source --special.', is_error=True)
+    ]
+    assert client.sql_execute.runs == []
+
+
 def test_execute_from_file_allows_sql_comments(tmp_path: Path) -> None:
     client = DummyClient()
     sql_file = tmp_path / 'query.sql'
