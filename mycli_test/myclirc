@@ -376,6 +376,11 @@ default_local_infile = False
 # roughly in seconds, but may be faster.  Set to zero to disable.  Suggestion: 300.
 default_keepalive_ticks = 0
 
+# Whether to try TCP/IP on localhost when the connection over the default socket fails.
+# If no default socket is found, TCP/IP is used in any case.  There is no fallback for a
+# socket given by --socket, $MYSQL_UNIX_SOCKET or a DSN, or with an SSH tunnel.
+tcp_fallback = True
+
 # Sets the desired behavior for handling secure connections to the database server.
 # Possible values:
 # auto = SSL is preferred for TCP/IP connections. Will attempt to connect via SSL, but will fall
