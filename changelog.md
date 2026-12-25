@@ -32,6 +32,7 @@ Bug Fixes
 Internal
 --------
 * Tell agents to prefer using `sqlglot` over `sqlparse`.
+* Update `cli_helpers` dependency to v3.1.0.
 
 
 Bug Fixes
