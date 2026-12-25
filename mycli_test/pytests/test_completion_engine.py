@@ -2661,6 +2661,39 @@ def test_inside_quotes_06():
 
 
 @pytest.mark.parametrize(
+    ['text', 'expected'],
+    [
+        ("-- don't\nselect ",          False),
+        ("# don't\nselect ",           False),
+        ("/* don't */ select ",        False),
+        ("select 1 -- don't",          False),
+        ("select 1 /* don't",          False),
+        ('-- the `id\nselect ',        False),
+        ("-- don't\nselect '",         'single'),
+        ("/* don't */ select `",       'backtick'),
+        ("select '-- ",                'single'),
+        ("select '# ",                 'single'),
+        ('select "/* ',                'double'),
+        ('select `# ',                 'backtick'),
+        ("select '-- a' '",            'single'),
+        ("select 5--'",                'single'),
+        ("/*!80000 select '",          'single'),
+    ]
+)  # fmt: skip
+def test_inside_quotes_skips_comments(text: str, expected: str | bool) -> None:
+    assert is_inside_quotes(text, len(text)) == expected
+
+
+@pytest.mark.parametrize('comment', ["-- don't\n", "# don't\n", "/* don't */ ", '-- 5" wide\n'])
+def test_suggestions_after_comment_with_quote(comment: str) -> None:
+    text = comment + 'select * from us'
+    assert suggest_type(text, text) == suggest_type('select * from us', 'select * from us')
+
+    text = 'select * from users where ' + comment + 'na'
+    assert suggest_type(text, text) == suggest_type('select * from users where na', 'select * from users where na')
+
+
+@pytest.mark.parametrize(
     ["text", "position", "expected"],
     [
         ("select `'",      len("select `'"),  'backtick'),
