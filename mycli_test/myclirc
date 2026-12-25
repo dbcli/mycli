@@ -307,6 +307,13 @@ use_keyring = False
 # use_keyring must be True or auto.
 keyring_sources = prompt, literal, file, environment, dsn, login_path, fallback
 
+[batch]
+
+# Longest statement, in lines, for --batch, standard input and /source. A longer
+# one is reported as a parsing error, since the cause may be an unclosed quote.
+# Set to 0 or leave empty for no limit.
+max_statement_lines = 100000
+
 [editor]
 
 # Command line to invoke for /edit, instead of respecting the $VISUAL/$EDITOR

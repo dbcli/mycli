@@ -14,6 +14,7 @@ from mycli.client import MyCli
 from mycli.packages.special_commands.dsn_aliases import DsnAliases
 from mycli.packages.special_commands.favorite_queries import FavoriteQueries
 from mycli.packages.tabular_output import sql_format
+from mycli.packages.utils import batch_utils
 
 
 def write_myclirc(tmp_path: Path, content: str) -> str:
@@ -95,6 +96,19 @@ def test_init_configures_completion_tiebreaker(monkeypatch: pytest.MonkeyPatch, 
 
     assert cli.completer.completion_tiebreaker == expected
     assert messages == (['Invalid completion_tiebreaker; using frecency.'] if value == 'invalid' else [])
+
+
+@pytest.mark.parametrize(('value', 'expected'), [(None, 100_000), ('', 0), ('0', 0), ('7', 7)])
+def test_init_configures_batch_max_statement_lines(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str | None, expected: int
+) -> None:
+    patch_constructor_side_effects(monkeypatch)
+    monkeypatch.setattr(batch_utils, 'MAX_MULTILINE_BATCH_STATEMENT', 1)
+    setting = f'max_statement_lines = {value}\n' if value is not None else ''
+
+    MyCli(myclirc=write_myclirc(tmp_path, f'[batch]\n{setting}'))
+
+    assert batch_utils.MAX_MULTILINE_BATCH_STATEMENT == expected
 
 
 @pytest.mark.parametrize(('value', 'expected'), [(None, 3), ('', 3), ('5', 5), ('0', 0), ('-1', 0)])

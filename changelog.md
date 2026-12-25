@@ -9,6 +9,7 @@ Features
 * Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
 * Check much faster whether a long query drops the current database.
 * Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
+* Accept batch statements of up to 100,000 lines, and add `max_statement_lines` in `[batch]`.
 
 
 Bug Fixes
