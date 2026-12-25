@@ -263,3 +263,66 @@ def test_statements_from_filehandle_preserves_semicolon_literal_before_comment(c
         (query, 0),
         ('select 2;', 1),
     ]
+
+
+@pytest.mark.parametrize('value', ['plain', 'semi;colon', 'ends with;', r'back\\slash', r'it\'s', 'a -- b', 'a # b'])
+def test_statements_from_filehandle_does_not_tokenize_again_for_every_row(monkeypatch, value: str) -> None:
+    tokenize_calls: list[str] = []
+    original_tokenize = batch_utils.sqlglot.tokenize
+
+    def counting_tokenize(sql: str, read: str) -> list:
+        tokenize_calls.append(sql)
+        return original_tokenize(sql, read=read)
+
+    monkeypatch.setattr(batch_utils.sqlglot, 'tokenize', counting_tokenize)
+    rows = ',\n'.join(f"({i},'{value}')" for i in range(200))
+    query = f'INSERT INTO `t` VALUES\n{rows};'
+
+    assert collect_statements(f'{query}\nselect 2;\n') == [(query, 0), ('select 2;', 1)]
+    assert len(tokenize_calls) == 2
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('select 1; /* a\nb */\nselect 2;\n', ['select 1;', '/* a\nb */', 'select 2;']),
+        ('select 1; /* a;\nb\n*/ select 2\n, 3;\n', ['select 1;', '/* a;\nb\n*/ select 2\n, 3;']),
+        ('select 1 /* a;\nb; */\n+ 1;\nselect 2;\n', ['select 1 /* a;\nb; */\n+ 1;', 'select 2;']),
+        ('select 1; -- a; b\nselect 2;\n', ['select 1; -- a; b', 'select 2;']),
+        ('select 1; # a\nselect 2;\n', ['select 1; # a', 'select 2;']),
+        ('select 1;# a\nselect 2;\n', ['select 1;# a', 'select 2;']),
+        ('select 1; \t\nselect 2;\n', ['select 1;', 'select 2;']),
+        ('select 1\n;\nselect 2;\n', ['select 1\n;', 'select 2;']),
+        ('select 1; {# a #}\nselect 2;\n', ['select 1;', '{# a #}', 'select 2;']),
+        ('select 1; {# a\nb #}\nselect 2;\n', ['select 1;', '{# a\nb #}', 'select 2;']),
+        ('select 1 -- a;\n+ 1;\nselect 2;\n', ['select 1 -- a;\n+ 1;', 'select 2;']),
+        ("select 'a;\nb;\n';\nselect 2;\n", ["select 'a;\nb;\n';", 'select 2;']),
+        ('select `a;\nb`;\nselect 2;\n', ['select `a;\nb`;', 'select 2;']),
+        ('select 1\n\n+ 1;\n\nselect 2;\n', ['select 1\n\n+ 1;', 'select 2;']),
+    ],
+)
+def test_statements_from_filehandle_finds_semicolon_across_lines(sql: str, expected: list[str]) -> None:
+    assert collect_statements(sql) == [(statement, counter) for counter, statement in enumerate(expected)]
+
+
+@pytest.mark.parametrize(
+    'query',
+    [
+        'select 1\n+ 1\\G',
+        'select 1\n+ 1\\g',
+        'select 1\\G -- a',
+        'select 1\\G# a',
+        'select 1\\G /* a\nb */',
+        'select 1 \\\nG',
+        'select 1 \\\n-- a\ng',
+        "select '\\\\'\n'G'",
+    ],
+)
+def test_statements_from_filehandle_finds_backslash_g_across_lines(query: str) -> None:
+    assert collect_statements(f'{query}\nselect 2;\n') == [(query, 0), ('select 2;', 1)]
+
+
+def test_statements_from_filehandle_keeps_backslash_g_inside_string() -> None:
+    query = "select 'a\\G\nb\\g'\n, 2;"
+
+    assert collect_statements(f'{query}\nselect 2;\n') == [(query, 0), ('select 2;', 1)]
