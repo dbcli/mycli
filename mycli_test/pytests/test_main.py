@@ -2312,6 +2312,30 @@ def test_click_entrypoint_callback_covers_dsn_list_init_commands(monkeypatch: py
     assert dummy.connect_calls[-1]['init_command'] == 'set a=1; set b=2; set c=3'
 
 
+def test_click_entrypoint_callback_joins_init_commands_with_semicolons(monkeypatch: pytest.MonkeyPatch) -> None:
+    dummy_class = make_dummy_mycli_class(
+        config={
+            'main': {'use_keyring': 'false'},
+            'connection': {'default_keepalive_ticks': 0},
+            'init-commands': {'one': 'set a=1;', 'two': "set b=';'; ", 'blank': ' ; '},
+            'alias_dsn': {'prod': 'mysql://u:p@h/db'},
+            'alias_dsn.init-commands': {'prod': 'set c=3; set d=4;'},
+        }
+    )
+    monkeypatch.setattr(client_module, 'MyCli', dummy_class)
+    monkeypatch.setattr(sys, 'stdin', SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setattr(sys.stderr, 'isatty', lambda: True)
+
+    cli_args = main.CliArgs()
+    cli_args.dsn = 'prod'
+    cli_args.init_command = 'set e=5;'
+    call_click_entrypoint_direct(cli_args)
+
+    dummy = dummy_class.last_instance
+    assert dummy is not None
+    assert dummy.connect_calls[-1]['init_command'] == "set a=1; set b=';'; set c=3; set d=4; set e=5"
+
+
 def test_click_entrypoint_callback_uses_batch_with_progress_path(monkeypatch: pytest.MonkeyPatch) -> None:
     dummy_class = make_dummy_mycli_class(
         config={
