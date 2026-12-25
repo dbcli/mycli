@@ -5,6 +5,7 @@ Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 * Check long statements such as a multi-row `INSERT` for destructive commands much faster.
+* Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
 
 
 Bug Fixes
