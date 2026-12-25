@@ -592,6 +592,25 @@ def _first_word(query: str) -> str:
     return words[0] if words else ''
 
 
+def normalize_use(sql: str) -> str:
+    """Rewrite a USE statement which isn't recognized as a special command.
+
+    "/* c */ USE db" and "USE\\ndb" give "use db", for example.
+    Other statements, and any with an executable comment, are returned unchanged.
+    """
+    if not re.match(r'/\*|--|#|use(?:[^\S ]|`|/\*)', sql, re.IGNORECASE) or re.search(r'/\*M?!', sql):
+        return sql
+    tt = sqlglot.tokens.TokenType
+    try:
+        tokens = [token for token in sqlglot.tokenize(sql, read='mysql') if token.token_type != tt.SEMICOLON]
+    except sqlglot.errors.TokenError:
+        return sql
+    # The server handles anything but a single name, and a name in ANSI quotes.
+    if len(tokens) != 2 or tokens[0].token_type != tt.USE or tokens[1].token_type == tt.STRING:
+        return sql
+    return f'use {sql[tokens[1].start : tokens[1].end + 1]}'
+
+
 def skip_with_clause(query: str) -> str:
     """Return the main statement of a query that starts with a WITH clause.
 
@@ -722,7 +741,7 @@ def need_completion_refresh(queries: str) -> bool:
     statement is an alter, create, drop or change db."""
     for query in sqlparse.split(queries):
         try:
-            first_token = query.split()[0]
+            first_token = normalize_use(query).split()[0]
             if first_token.startswith(("/*", "--", "#")):
                 # skip leading comments, such as "/* note */ create table ..."
                 first_token = strip_comments(query).split()[0]
@@ -753,7 +772,7 @@ def need_completion_reset(queries: str) -> bool:
     """
     for query in sqlparse.split(queries):
         try:
-            tokens = query.split()
+            tokens = normalize_use(query).split()
             if tokens[0].startswith(("/*", "--", "#")):
                 # skip leading comments, such as "/* note */ use db"
                 tokens = strip_comments(query).split()

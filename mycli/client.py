@@ -7,6 +7,7 @@ import threading
 from typing import IO, Literal
 
 from cli_helpers.tabular_output import TabularOutputFormatter
+import click
 from configobj import ConfigObj
 from prompt_toolkit.formatted_text import to_formatted_text
 from prompt_toolkit.shortcuts import PromptSession
@@ -48,6 +49,7 @@ from mycli.packages.prompt_toolkit.style import style_factory_helpers, style_fac
 from mycli.packages.special_commands.dsn_aliases import DsnAliases
 from mycli.packages.special_commands.favorite_queries import FavoriteQueries
 from mycli.packages.tabular_output import sql_format
+from mycli.packages.utils.batch_utils import set_max_statement_lines
 from mycli.types import Query
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
@@ -79,6 +81,7 @@ class MyCli(AppStateMixin, OutputMixin, ClientCommandsMixin, ClientConnectionMix
         myclirc: str | None = None,
         show_warnings: bool | None = None,
         cli_verbosity: int = 0,
+        checkpoint_path: str | None = None,
     ) -> None:
         self.sql_execute = sql_execute
         self.ssh_tunnel: SshTunnel | None = None
@@ -116,6 +119,7 @@ class MyCli(AppStateMixin, OutputMixin, ClientCommandsMixin, ClientConnectionMix
             special_commands.set_show_warnings_enabled(c['main'].as_bool('show_warnings'))
         self.beep_after_seconds = float(c["main"]["beep_after_seconds"] or 0)
         self.default_keepalive_ticks = c['connection'].as_int('default_keepalive_ticks')
+        set_max_statement_lines(int(c['batch']['max_statement_lines'] or 0))
 
         FavoriteQueries.instance = FavoriteQueries.from_config(
             self.config,
@@ -194,6 +198,10 @@ class MyCli(AppStateMixin, OutputMixin, ClientCommandsMixin, ClientConnectionMix
             except (IOError, OSError):
                 self.echo("Error: Unable to open the audit log file. Your queries will not be logged.", err=True, fg="red")
                 self.logfile = False
+            else:
+                if checkpoint_path and os.path.exists(checkpoint_path) and os.path.samefile(checkpoint_path, self.logfile.name):
+                    self.logfile.close()
+                    raise click.ClickException("--checkpoint and audit_log must be different files.")
 
         self.completion_refresher = CompletionRefresher(self._invalidate_prompt_session)
         self.prefetch_schemas_mode = c["main"].get("prefetch_schemas_mode", "always") or "always"

@@ -499,7 +499,8 @@ def test_change_db_reports_when_database_is_already_selected(monkeypatch: pytest
     monkeypatch.setattr(client_commands, 'set_all_external_titles', lambda value: title_calls.append(value))
 
     assert result_statuses(client.change_db('same_db')) == ['You are already connected to database "same_db" as user "alice"']
-    assert client.sql_execute.changed_to == []
+    # The server may not have it selected, as after DROP DATABASE and CREATE DATABASE.
+    assert client.sql_execute.changed_to == ['same_db']
     assert title_calls == [client]
 
 

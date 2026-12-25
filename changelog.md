@@ -9,6 +9,7 @@ Features
 * Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
 * Check much faster whether a long query drops the current database.
 * Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
+* Accept batch statements of up to 100,000 lines, and add `max_statement_lines` in `[batch]`.
 
 
 Bug Fixes
@@ -27,16 +28,17 @@ Bug Fixes
 * Complete keywords, tables and columns in the query of `/fs <name> <query>`.
 * Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
 * Show all result sets when a favorite query or `/watch` calls a stored procedure.
+* Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
+* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
+* Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
+* Notice `USE db` after a comment or without a space, and send it even for the current database.
+* Keep backslash-only commands from matching their unregistered slash names.
 
 
 Internal
 --------
 * Tell agents to prefer using `sqlglot` over `sqlparse`.
-
-
-Bug Fixes
---------
-* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
+* Update `cli_helpers` dependency to v3.1.0.
 
 
 v2.34.0 (2026/12/23)
