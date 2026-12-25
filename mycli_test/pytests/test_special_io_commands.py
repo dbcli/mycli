@@ -592,6 +592,45 @@ def test_is_favorite_save_command(statement: str, expected: bool) -> None:
     assert io_commands.is_favorite_save_command(statement) is expected
 
 
+@pytest.mark.parametrize(
+    ('statement', 'expected'),
+    [
+        (r'\f sample', 'SELECT 1'),
+        ('/f  sample', 'SELECT 1'),
+        ('/f+ sample', 'SELECT 1'),
+        (r'/f sample\G', 'SELECT 1'),
+        (r'/f sample \g', 'SELECT 1'),
+        (r'/f sample\x', 'SELECT 1'),
+        (r'/f sample\G \x', 'SELECT 1'),
+        ('/f sample\n\\G', 'SELECT 1'),
+        ('/f sample\n\\g\n\\x', 'SELECT 1'),
+        (r'\favorite run sample', 'SELECT 1'),
+        ('/FAVORITE Run\tsample', 'SELECT 1'),
+        ('/f args 2 --name=x', "SELECT 2, 'x'"),
+        ('/favorite run args 2 --name=x', "SELECT 2, 'x'"),
+        # This isn't at the end, so it's an argument.
+        ('/f args --name=x \\g ', "SELECT g, 'x'"),
+        ('/f args', None),
+        ('/f unknown', None),
+        ('/f', None),
+        ('/F sample', None),
+        ('/favorite', None),
+        ('/favorite run', None),
+        ('/favorite sample', None),
+        ('/favorite eval sample', None),
+        ('/favorite delete sample', None),
+        ('/fs sample SELECT 2', None),
+        ('/fd sample', None),
+        ('SELECT 1', None),
+    ],
+)
+def test_expand_favorite_run_command(monkeypatch, statement: str, expected: str | None) -> None:
+    favorite_queries = FakeFavoriteQueries({'sample': 'SELECT 1', 'args': "SELECT $1, '{{ kv.name }}'"})
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+
+    assert io_commands.expand_favorite_run_command(statement) == expected
+
+
 def test_simple_setters_and_toggle_timing() -> None:
     config = {'favorite_queries': {'demo': 'select 1'}}
 
@@ -1457,6 +1496,39 @@ def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest
     assert results[0].status == 'ran use foo'
     assert results[0].preamble == '> /* c */ USE foo'
     assert cursor.executed == ['/* c */ select 1']
+
+
+@pytest.mark.parametrize(
+    'query',
+    [
+        '/f other',
+        r'select 1; \f other $1;',
+        'select 1; /f+ other; select 2',
+        '/favorite run other',
+        r'\Favorite  RUN other',
+        '/f unknown',
+        '/f outer x',
+    ],
+)
+def test_execute_favorite_query_does_not_run_another_favorite_query(monkeypatch, query: str) -> None:
+    favorite_queries = FakeFavoriteQueries({'outer': query, 'other': 'delete from t'})
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+    cursor = FakeCursor()
+    arg = 'outer x' if '$1' in query else 'outer'
+
+    with pytest.raises(ValueError, match='A favorite query cannot run another favorite query.'):
+        list(io_commands.execute_favorite_query(cursor, arg))
+
+    assert cursor.executed == []
+
+
+def test_execute_favorite_query_can_list_favorite_queries(monkeypatch) -> None:
+    favorite_queries = FakeFavoriteQueries({'names': '/favorite list; /f'})
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+
+    results = list(io_commands.execute_favorite_query(FakeCursor(), 'names'))
+
+    assert [result.header for result in results] == [['Name', 'Query']] * 2
 
 
 @pytest.mark.parametrize(

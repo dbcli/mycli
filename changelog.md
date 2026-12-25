@@ -41,6 +41,9 @@ Bug Fixes
 * Show the output of `/system` and other special commands run from a favorite query.
 * Open quoted file names with spaces in `\e`, and quote such names when completing them.
 * Reject a negative or non-finite `/watch` interval before running the query.
+* Ask before running a favorite query with a destructive statement, as for typed SQL.
+* Give an error when a favorite query runs another favorite query.
+* Don't ask about destructive statements when only saving a favorite query.
 
 
 Internal
