@@ -3,14 +3,8 @@ from __future__ import annotations
 import re
 from typing import Generator
 
-import sqlparse
-
 from mycli.packages.sql_result.sql_result import SQLResult
-from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
-
-sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
-sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
-use_mysql_lexer_patterns()
+from mycli.packages.utils.split_utils import iter_statements
 
 
 class DelimiterCommand:
@@ -18,8 +12,7 @@ class DelimiterCommand:
         self._delimiter = ";"
 
     def _split(self, sql: str) -> Generator[str, None, None]:
-        """Temporary workaround until sqlparse.split() learns about custom
-        delimiters."""
+        """Split at the current delimiter, reading only as far as needed."""
 
         # The consumer may change the delimiter between the statements.
         delimiter = self._delimiter
@@ -27,7 +20,7 @@ class DelimiterCommand:
         delimiter_placeholder = "\ufffb"  # interlinear annotation terminator
 
         if delimiter == ";":
-            yield from self._split_lazily(sql)
+            yield from iter_statements(sql)
             return
 
         # We must find strings that original sql does not contain.
@@ -41,15 +34,9 @@ class DelimiterCommand:
         sql = sql.replace(";", placeholder)
         sql = sql.replace(delimiter_placeholder, ";")
 
-        for stmt in self._split_lazily(sql):
+        # Only the delimiter ends a statement, also in a BEGIN block.
+        for stmt in iter_statements(sql, blocks=False):
             yield stmt.replace(";", delimiter).replace(placeholder, ";")
-
-    @staticmethod
-    def _split_lazily(sql: str) -> Generator[str, None, None]:
-        """Yield what sqlparse.split() returns, reading only as far as needed."""
-
-        for stmt in sqlparse.engine.FilterStack().run(sql):
-            yield str(stmt).strip()
 
     def _match_command(self, input_str: str, position: int) -> re.Match[str] | None:
         """Match a DELIMITER command, and the current delimiter if it follows."""
@@ -89,7 +76,7 @@ class DelimiterCommand:
         """Change delimiter.
 
         Since `arg` is everything that follows the DELIMITER token
-        after sqlparse (it may include other statements separated by
+        after splitting (it may include other statements separated by
         the new delimiter), we want to set the delimiter to the first
         word of it.
 

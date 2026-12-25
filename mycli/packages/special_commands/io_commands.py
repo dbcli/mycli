@@ -19,7 +19,6 @@ from jinja2 import TemplateError
 from prompt_toolkit.formatted_text import ANSI, FormattedText, to_plain_text
 from pymysql.cursors import Cursor
 import pyperclip
-import sqlparse
 
 from mycli.compat import WIN
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
@@ -38,10 +37,8 @@ from mycli.packages.special_commands.main import execute as special_execute
 from mycli.packages.special_commands.special_command_utils import compute_current_dsn, handle_cd_command
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
+from mycli.packages.utils.split_utils import split_statements
 from mycli.packages.utils.sql_utils import normalize_use
-
-sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
-sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
 
 TIMING_ENABLED = False
 use_expanded_output = False
@@ -508,7 +505,7 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
-    for sql in sqlparse.split(query):
+    for sql in split_statements(query):
         sql = sql.rstrip(";")
         preamble = f"> {sql}" if is_show_favorite_query() else None
         sql = normalize_use(sql)
@@ -1192,7 +1189,7 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
     elif destructive_prompt is True:
         click.secho("Your call!")
     cur = kwargs["cur"]
-    sql_list = [(sql.rstrip(";"), f"> {sql}") for sql in sqlparse.split(statement)]
+    sql_list = [(sql.rstrip(";"), f"> {sql}") for sql in split_statements(statement)]
     old_pager_enabled = is_pager_enabled()
     while True:
         if clear_screen:
