@@ -337,6 +337,8 @@ class ClientCommandsMixin:
                             is_error=True,
                         )
                         return
+                    if self.destructive_warning and confirm_destructive_query(self.destructive_keywords, special_query) is False:
+                        continue
                     if executed_statement and source_arguments.throttle > 0:
                         time.sleep(source_arguments.throttle)
                     if source_arguments.show_queries:

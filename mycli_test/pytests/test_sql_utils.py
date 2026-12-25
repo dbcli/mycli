@@ -12,6 +12,7 @@ from sqlparse.tokens import DML, Keyword, Punctuation
 from mycli.packages.completion.completion_engine import suggest_type
 from mycli.packages.completion.sql_completer import SQLCompleter
 from mycli.packages.special_commands import io_commands
+from mycli.packages.special_commands.favorite_queries import FavoriteQueries
 from mycli.packages.utils import sql_utils, sqlparse_utils
 from mycli.packages.utils.sql_utils import (
     extract_columns_from_select,
@@ -796,6 +797,73 @@ def test_is_destructive_splits_at_current_delimiter(monkeypatch, delimiter: str,
     monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', delimiter)
 
     assert is_destructive(['delete', 'update'], sql) is expected
+
+
+@pytest.fixture
+def favorite_queries(monkeypatch) -> None:
+    queries = {
+        'report': 'select 1',
+        'cleanup': 'select 1; delete from t',
+        'by_table': '$1 from t',
+        'by_id': 'update t set a = 1{% if kv.id %} where id = {{ kv.id }}{% endif %}',
+        'note': 'select 1 -- note',
+        'column': 'select begin from t',
+        'outer': 'select 1; /f by_table delete',
+        'long': 'select 1; ' * 1001 + '/f cleanup',
+        'list': ['delete from t', 'select 1'],
+        'loop': '/f loop; /f loop',
+        'longer': '/f longer "$1 x"',
+    }
+    monkeypatch.setattr(FavoriteQueries, 'instance', FavoriteQueries({'favorite_queries': queries}), raising=False)
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        (r'\f cleanup', True),
+        ('/favorite run cleanup;', True),
+        ('select 1; /f cleanup', True),
+        ('/f report; select 1', False),
+        ('/f by_table delete', True),
+        ('/f by_table "select 1"', False),
+        ('/f by_table "select 1"; /f by_table delete', True),
+        ('/f by_id', True),
+        ('/f by_id --id=1', False),
+        # One favorite doesn't hide the next one.
+        ('/f note; /f cleanup', True),
+        ('/f column; /f cleanup', True),
+        ('/f outer', True),
+        # These favorites run themselves.
+        ('/f loop', False),
+        ('/f longer x', False),
+        # These give an error.
+        ('/f missing', False),
+        ('/f list', False),
+        ('/f cleanup unexpected_argument', False),
+        # These don't run the favorite.
+        ('/f', False),
+        ('/fd cleanup', False),
+        ('/favorite eval cleanup', False),
+        ('/fs new /f cleanup', False),
+        ('/fs new select 1; /f cleanup', False),
+        ('/fs new select 1; delete from t', False),
+        ("select '; /f cleanup'", False),
+    ],
+)
+def test_is_destructive_checks_favorite_queries(favorite_queries, sql: str, expected: bool) -> None:
+    assert is_destructive(['delete', 'update'], sql) is expected
+
+
+@pytest.mark.parametrize('sql', ['/f report; ' * 1001 + '/f cleanup', '/f long'], ids=['many favorites', 'long favorite'])
+def test_is_destructive_checks_favorite_query_after_many_queries(favorite_queries, sql: str) -> None:
+    assert is_destructive(['delete'], sql) is True
+
+
+def test_is_destructive_splits_favorite_query_at_semicolon(favorite_queries, monkeypatch) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', '$$')
+
+    assert is_destructive(['delete'], 'select 1$$ /f cleanup$$') is True
+    assert is_destructive(['delete'], 'select 1$$ /f outer$$') is True
 
 
 @pytest.mark.parametrize(

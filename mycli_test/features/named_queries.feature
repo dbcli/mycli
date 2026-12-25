@@ -32,3 +32,10 @@ Feature: named queries:
       then we see the attached template values rendered
       when we use a templated named query with split values
       then we see the split template values rendered
+
+  Scenario: decline a destructive named query
+     When we query "/favorite save clear_foo DELETE FROM foo"
+      then we see the named query saved
+      when we query "/favorite run clear_foo"
+      and we answer the destructive warning with "n"
+      then we see text "Wise choice!"

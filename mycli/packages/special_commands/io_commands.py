@@ -33,7 +33,7 @@ from mycli.packages.special_commands.favorite_queries import (
     favorite_query_variable_pattern,
 )
 from mycli.packages.special_commands.main import COMMANDS as SPECIAL_COMMANDS
-from mycli.packages.special_commands.main import ArgType, SpecialCommandAlias, special_command
+from mycli.packages.special_commands.main import ArgType, SpecialCommandAlias, parse_special_command, special_command
 from mycli.packages.special_commands.main import execute as special_execute
 from mycli.packages.special_commands.special_command_utils import compute_current_dsn, handle_cd_command
 from mycli.packages.sql_result.sql_result import SQLResult
@@ -713,6 +713,27 @@ def is_favorite_save_command(statement: str) -> bool:
     return len(parts) >= 2 and parts[0].lower() in (r'\favorite', '/favorite') and parts[1].lower() == 'save'
 
 
+def expand_favorite_run_command(statement: str) -> str | None:
+    """Return the SQL of the favorite query which the statement runs, or None."""
+    command, _verbosity, arg = parse_special_command(statement)
+    if command.lower() in (r'\favorite', '/favorite'):
+        args = arg.split(maxsplit=1)
+        if len(args) != 2 or args[0].lower() != 'run':
+            return None
+        arg = args[1]
+    elif command not in (r'\f', '/f'):
+        return None
+    # SQLExecute.run() also removes \x, and then \G or \g, from the end.
+    arg = arg.removesuffix(r'\x').rstrip()
+    arg = arg.removesuffix(r'\G').removesuffix(r'\g').rstrip()
+    try:
+        query, _error = expand_favorite_query(arg)
+    except Exception:
+        # Running the favorite query gives the same error.
+        return None
+    return query
+
+
 @special_command(
     "\\fd",
     "/fd <name>",
@@ -1173,7 +1194,8 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
             clear_screen = True
             continue
         statement = f"{left_arg} {arg}"
-    destructive_prompt = confirm_destructive_query(DESTRUCTIVE_KEYWORDS, statement)
+    # A favorite query can't run here, so there is nothing to confirm.
+    destructive_prompt = None if expand_favorite_run_command(statement) else confirm_destructive_query(DESTRUCTIVE_KEYWORDS, statement)
     if destructive_prompt is False:
         click.secho("Wise choice!")
         return

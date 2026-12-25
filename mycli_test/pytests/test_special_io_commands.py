@@ -555,6 +555,42 @@ def test_is_favorite_save_command(statement: str, expected: bool) -> None:
     assert io_commands.is_favorite_save_command(statement) is expected
 
 
+@pytest.mark.parametrize(
+    ('statement', 'expected'),
+    [
+        (r'\f sample', 'SELECT 1'),
+        ('/f  sample', 'SELECT 1'),
+        ('/f+ sample', 'SELECT 1'),
+        (r'/f sample\G', 'SELECT 1'),
+        (r'/f sample \g', 'SELECT 1'),
+        (r'/f sample\x', 'SELECT 1'),
+        (r'/f sample\G \x', 'SELECT 1'),
+        ('/f sample\n\\G', 'SELECT 1'),
+        ('/f sample\n\\g\n\\x', 'SELECT 1'),
+        (r'\favorite run sample', 'SELECT 1'),
+        ('/FAVORITE Run\tsample', 'SELECT 1'),
+        ('/f args 2 --name=x', "SELECT 2, 'x'"),
+        ('/f args', None),
+        ('/f unknown', None),
+        ('/f', None),
+        ('/F sample', None),
+        ('/favorite', None),
+        ('/favorite run', None),
+        ('/favorite sample', None),
+        ('/favorite eval sample', None),
+        ('/favorite delete sample', None),
+        ('/fs sample SELECT 2', None),
+        ('/fd sample', None),
+        ('SELECT 1', None),
+    ],
+)
+def test_expand_favorite_run_command(monkeypatch, statement: str, expected: str | None) -> None:
+    favorite_queries = FakeFavoriteQueries({'sample': 'SELECT 1', 'args': "SELECT $1, '{{ kv.name }}'"})
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+
+    assert io_commands.expand_favorite_run_command(statement) == expected
+
+
 def test_simple_setters_and_toggle_timing() -> None:
     config = {'favorite_queries': {'demo': 'select 1'}}
 
@@ -2375,6 +2411,21 @@ def test_watch_query_usage_and_destructive_cancel(monkeypatch) -> None:
 
     assert list(io_commands.watch_query('drop table t', cur=SequenceCursor([None]))) == []
     assert secho_calls == ['Wise choice!']
+
+
+def test_watch_query_does_not_confirm_favorite_query(monkeypatch) -> None:
+    # /watch sends the text to the server, which gives a syntax error.
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'cleanup': 'delete from t'}), raising=False)
+    confirm_destructive_query = Mock(return_value=None)
+    monkeypatch.setattr(io_commands, 'confirm_destructive_query', confirm_destructive_query)
+    cursor = Mock()
+    cursor.execute.side_effect = ProgrammingError(1064, 'syntax error')
+
+    with pytest.raises(ProgrammingError):
+        list(io_commands.watch_query('1 /f cleanup', cur=cursor))
+
+    cursor.execute.assert_called_once_with('/f cleanup')
+    confirm_destructive_query.assert_not_called()
 
 
 def test_watch_query_confirmed_without_description_and_keyboard_interrupt(monkeypatch) -> None:
