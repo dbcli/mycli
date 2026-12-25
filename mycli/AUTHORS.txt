@@ -150,6 +150,9 @@ Contributors:
   * Jivhesh
   * Jayeskumar M
   * mubarizmuradov
+  * Ciastekbatak
+  * Bungic
+  * thekuddlekoala
 
 
 Created by:
