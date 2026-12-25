@@ -1498,6 +1498,36 @@ def test_connect_falls_back_to_tcp_after_socket_connection_error(
     assert FakeSQLExecute.calls[1]['port'] == 3306
 
 
+@pytest.mark.parametrize('value', ['False', 'off', 'no'])
+def test_connect_does_not_fall_back_to_tcp_when_disabled(value: str) -> None:
+    client = DummyClient(
+        config={'connection': {'tcp_fallback': value}},
+        config_without_package_defaults={'connection': {'default_socket': '/default/mysql.sock'}},
+    )
+    FakeSQLExecute.effects = [op_error(2003, 'no socket'), None]
+
+    with pytest.raises(SystemExit) as excinfo:
+        client.connect(user='alice', port=None)
+
+    assert excinfo.value.code == 1
+    assert [call['socket'] for call in FakeSQLExecute.calls] == ['/default/mysql.sock']
+    assert not any('Retrying over TCP/IP' in call[0][0] for call in client.echo_calls)
+    assert any('no socket' in call[0][0] for call in client.echo_calls)
+
+
+@pytest.mark.parametrize('value', ['True', '', 'maybe'])
+def test_connect_falls_back_to_tcp_when_enabled_or_invalid(value: str) -> None:
+    client = DummyClient(
+        config={'connection': {'tcp_fallback': value}},
+        config_without_package_defaults={'connection': {'default_socket': '/default/mysql.sock'}},
+    )
+    FakeSQLExecute.effects = [op_error(2003, 'no socket'), None]
+
+    client.connect(user='alice', port=None)
+
+    assert [call['socket'] for call in FakeSQLExecute.calls] == ['/default/mysql.sock', None]
+
+
 @pytest.mark.parametrize('port', [None, 3307])
 def test_connect_does_not_fall_back_to_tcp_when_the_socket_was_given(port: int | None) -> None:
     client = DummyClient(config_without_package_defaults={'connection': {'default_socket': '/default/mysql.sock'}})

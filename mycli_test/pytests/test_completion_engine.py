@@ -1003,6 +1003,7 @@ def test_suggest_type_handles_parser_results_shorter_than_cursor(monkeypatch):
         ('/redirectformat ', [{'type': 'table_format'}]),
         ('/f ', [{'type': 'favoritequery'}]),
         ('/fs ', [{'type': 'favoritequery'}]),
+        ('/fs rep', [{'type': 'favoritequery'}]),
         ('/fd ', [{'type': 'favoritequery'}]),
         ('/f report', [{'type': 'favoritequery'}]),
         ('/f report ', [{'type': 'favoritequery_template_key', 'name': 'report', 'used_keys': set()}]),
@@ -1295,6 +1296,9 @@ def test_short_format_commands_suggest_table_formats(command: str, argument: str
         ('/favorite save report ', ''),
         ('/favorite save report SELECT * FROM ', 'SELECT * FROM '),
         (r'\favorite SAVE report SELECT col', 'SELECT col'),
+        ('/fs report ', ''),
+        ('/fs report SELECT * FROM ', 'SELECT * FROM '),
+        (r'\fs report SELECT col', 'SELECT col'),
     ],
 )
 def test_suggest_special_routes_favorite_save_query_to_sql_completion(monkeypatch, text: str, query: str) -> None:
