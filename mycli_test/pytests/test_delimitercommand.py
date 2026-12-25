@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from typing import Any, Generator
+from typing import Any
 
 import pytest
-from sqlparse import lexer
 
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
+from mycli.packages.utils import split_utils
 
 
 def test_delimiter_command_defaults_to_semicolon() -> None:
@@ -269,17 +269,16 @@ def test_queries_iter_runs_script_with_delimiter_commands(script: str, expected:
 
 
 def test_queries_iter_does_not_resplit_whole_input_after_every_delimiter_command(monkeypatch: pytest.MonkeyPatch) -> None:
-    tokens_read = 0
-    tokenize = lexer.tokenize
+    characters_read = 0
+    tokenize = split_utils.sqlglot.tokenize
 
-    def counting_tokenize(*args: Any) -> Generator[tuple[Any, str], None, None]:
-        nonlocal tokens_read
-        for token in tokenize(*args):
-            tokens_read += 1
-            yield token
+    def counting_tokenize(sql: str, read: str) -> list[Any]:
+        nonlocal characters_read
+        characters_read += len(sql)
+        return tokenize(sql, read=read)
 
-    monkeypatch.setattr(lexer, 'tokenize', counting_tokenize)
-    script = 'DELIMITER ;;\nselect 1; select 2;;\nDELIMITER ;\nselect 3;\n' * 20
+    monkeypatch.setattr(split_utils.sqlglot, 'tokenize', counting_tokenize)
+    script = 'DELIMITER ;;\nselect 1; select 2;;\nDELIMITER ;\nselect 3;\n' * 200
     command = DelimiterCommand()
     queries = []
     for query in command.queries_iter(script):
@@ -288,6 +287,17 @@ def test_queries_iter_does_not_resplit_whole_input_after_every_delimiter_command
         else:
             queries.append(query)
 
-    assert queries == ['select 1; select 2', 'select 3'] * 20
-    # Every token is at least one character long, so this allows about one pass.
-    assert 0 < tokens_read < len(script)
+    assert queries == ['select 1; select 2', 'select 3'] * 200
+    # The input is split again after each of the 400 commands, but only one chunk of it.
+    assert 0 < characters_read <= 400 * split_utils.CHUNK_SIZE
+
+
+def test_custom_delimiter_ends_a_block() -> None:
+    delimiter = DelimiterCommand()
+    delimiter.set('//')
+    sql = 'create procedure p() begin select 1; end// create procedure q() begin select 2; // select 3//'
+    assert list(delimiter.queries_iter(sql)) == [
+        'create procedure p() begin select 1; end',
+        'create procedure q() begin select 2; ',
+        'select 3',
+    ]

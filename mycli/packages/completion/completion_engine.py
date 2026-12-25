@@ -23,6 +23,8 @@ _ENUM_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 _QUOTED_ENUM_TOKENS = re.compile(r"""--(?=\s|$)[^\n]*|\#[^\n]*|/\*[\s\S]*?(?:\*/|$)|`(?:``|[^`])*`|['"]""")
+# The body of an executable comment such as /*!80000 ... */ is SQL, so it is not skipped.
+_COMMENT_RE = re.compile(r'--(?=\s|$)[^\n]*|#[^\n]*|/\*(?!!)[\s\S]*?(?:\*/|$)')
 _ON_DUPLICATE_KEY_UPDATE_RE = re.compile(r"\bon\s+duplicate\s+key\s+update\s*$", re.IGNORECASE)
 _WINDOW_PARTITION_BY_RE = re.compile(r"\(\s*partition\s+by\s*$", re.IGNORECASE)
 _ALTER_TABLE_COLUMN_RE = re.compile(
@@ -916,8 +918,16 @@ def is_inside_quotes(text: str, pos: int) -> Literal[False, 'single', 'double', 
     if backtick not in up_to_pos and single_quote not in up_to_pos and double_quote not in up_to_pos:
         return False
 
+    comment_end = 0
     for index in range(0, pos):
+        if index < comment_end:
+            continue
         ch = text[index]
+        if ch in '-#/' and not (in_single or in_double or in_backticks):
+            # A quote character in a comment does not open a string.
+            if comment := _COMMENT_RE.match(text, index, pos):
+                comment_end = comment.end()
+                continue
         if index in doubled_backtick_positions:
             index += 1
             continue
@@ -1178,7 +1188,7 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
         r'\edit',
         '/edit',
     ]:
-        return [{"type": "file_name"}]
+        return [{'type': 'file_name', 'quote_spaces': True, 'source_filename': _arg}]
 
     if cmd in ["\\llm", "/llm", "\\ai", "/ai"]:
         return [{"type": "llm"}]

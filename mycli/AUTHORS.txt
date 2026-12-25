@@ -154,6 +154,8 @@ Contributors:
   * Bungic
   * thekuddlekoala
   * Poboking
+  * juno-kyojin
+  * Sadiq Khan
 
 
 Created by:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 import re
 import sys
 from typing import Any, Generator, Literal
@@ -8,10 +9,12 @@ from typing import Any, Generator, Literal
 import sqlglot
 from sqlglot.optimizer.scope import traverse_scope
 import sqlglot.tokens
+from sqlglot.tokens import TokenType
 import sqlparse
 from sqlparse.sql import Function, Identifier, IdentifierList, Token, TokenList
 from sqlparse.tokens import DML, Assignment, Comment, Keyword, Name, Operator, Punctuation, Whitespace
 
+from mycli.packages.utils.split_utils import split_statements
 from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
@@ -530,6 +533,28 @@ def find_prev_keyword(sql: str) -> tuple[Token | None, str]:
 
 EXECUTABLE_COMMENT_PATTERN = re.compile(r'/\*M?!(?:\d{5,6})?(.*)\*/', re.DOTALL | re.IGNORECASE)
 PLAIN_WORD_PATTERN = re.compile(r'\w+(?=\s|\Z)')
+QUOTED_TOKEN_TYPES = (TokenType.IDENTIFIER, TokenType.STRING)
+# One assignment of an UPDATE, such as "t . a = 1".
+ASSIGNMENT_PATTERN = re.compile(r'[^\s.=]\S* (?:\. \S+ ){0,2}:?= .*')
+# Words which don't belong between SET and WHERE, unless something is wrong.
+UNEXPECTED_IN_ASSIGNMENT = frozenset([
+    'as',
+    'begin',
+    'by',
+    'delete',
+    'from',
+    'into',
+    'join',
+    'limit',
+    'order',
+    'select',
+    'set',
+    'table',
+    'update',
+    'with',
+])
+# The statements that can follow a WITH clause.
+MAIN_VERBS = frozenset(['select', 'insert', 'replace', 'update', 'delete', 'merge', 'upsert'])
 
 
 def unwrap_executable_comments(sql: str) -> str:
@@ -566,9 +591,9 @@ def _split_at_delimiters(queries: str) -> list[str]:
     # The server still runs each statement that ends in a semicolon when the
     # delimiter is another one.  Split the original text too, as the delimiter
     # can also occur by chance, such as "//" between two comments.
-    split = [query.removesuffix(';') for query in sqlparse.split(queries)]
+    split = [query.removesuffix(';') for query in split_statements(queries)]
     if delimiter != ';':
-        by_delimiter = sqlparse.split(queries.replace(delimiter, ';'))
+        by_delimiter = split_statements(queries.replace(delimiter, ';'), blocks=False)
         split += [query.removesuffix(';').replace(';', delimiter) for query in by_delimiter]
     return split
 
@@ -629,27 +654,6 @@ def normalize_use(sql: str) -> str:
     return f'use {sql[tokens[1].start : tokens[1].end + 1]}'
 
 
-def skip_with_clause(query: str) -> str:
-    """Return the main statement of a query that starts with a WITH clause.
-
-    "WITH x AS (SELECT 1) DELETE FROM t" gives "DELETE FROM t".  Other
-    queries are returned unchanged.
-    """
-    # Avoid parsing the whole query when it cannot start with a WITH keyword.
-    if not _first_word(query).startswith('with'):
-        return query
-    parsed = sqlparse.parse(strip_comments(query))
-    if not parsed:
-        return query
-    tokens = [token for token in parsed[0].tokens if not token.is_whitespace]
-    if not tokens or tokens[0].ttype is not Keyword.CTE:
-        return query
-    for index, token in enumerate(parsed[0].tokens):
-        if token.ttype is DML:
-            return ''.join(str(t) for t in parsed[0].tokens[index:])
-    return query
-
-
 def query_starts_with(query: str, prefixes: list[str]) -> bool:
     """Check if the query starts with any item from *prefixes*."""
     word = _first_word(query)
@@ -658,15 +662,10 @@ def query_starts_with(query: str, prefixes: list[str]) -> bool:
 
 def queries_start_with(queries: str, prefixes: list[str]) -> bool:
     """Check if any queries start with any item from *prefixes*."""
-    for query in sqlparse.split(queries):
+    for query in split_statements(queries):
         if query and query_starts_with(query, prefixes) is True:
             return True
     return False
-
-
-def query_has_where_clause(query: str) -> bool:
-    """Check if the query contains a where-clause."""
-    return any(isinstance(token, sqlparse.sql.Where) for token_list in sqlparse.parse(query) for token in token_list)
 
 
 # todo: handle "UPDATE LOW_PRIORITY" and "UPDATE IGNORE"
@@ -694,18 +693,110 @@ def query_is_single_table_update(query: str) -> bool:
     return retval
 
 
+def _are_adjacent(token: sqlglot.tokens.Token, next_token: sqlglot.tokens.Token) -> bool:
+    return token.end + 1 == next_token.start
+
+
+def _update_has_where_clause(tokens: list[sqlglot.tokens.Token]) -> bool:
+    """Check the tokens of an UPDATE after SET, without those in parentheses.
+
+    Anything unusual before WHERE gives False.
+    """
+    words = ['`name`' if token.token_type in QUOTED_TOKEN_TYPES else token.text.lower() for token in tokens]
+    if 'where' not in words:
+        return False
+    where_position = words.index('where')
+    before = words[:where_position]
+    if where_position + 1 == len(words) or words[where_position + 1] == '.':
+        return False
+    # sqlparse read "WHERE(" as a function, so this still gives a warning.
+    if words[where_position + 1] == '(' and _are_adjacent(tokens[where_position], tokens[where_position + 1]):
+        return False
+    # A name or a value comes before WHERE, not a sign such as "@" or ".".
+    if not before or not re.search(r'[\w`$)]$|^\d+\.$', before[-1]):
+        return False
+    if not UNEXPECTED_IN_ASSIGNMENT.isdisjoint(before) or before.count('case') != before.count('end'):
+        return False
+    assignments = ' '.join(before).split(' , ')
+    return all(ASSIGNMENT_PATTERN.fullmatch(assignment) for assignment in assignments)
+
+
+def _is_destructive_with_or_update(keywords: list[str], query: str) -> bool:
+    """Check one query that starts with a WITH clause or with UPDATE.
+
+    An UPDATE of a single table with a WHERE clause is not destructive.
+    A query that is not understood counts as destructive.
+    """
+    unwrapped = unwrap_executable_comments(query) if '/*' in query else query
+    try:
+        tokens = sqlglot.tokenize(unwrapped, read='mysql')
+    except sqlglot.errors.TokenError:
+        return True
+
+    # Subqueries, column lists and function arguments don't matter here.
+    depth = 0
+    outer_tokens = []
+    for token in tokens:
+        if token.token_type is TokenType.R_PAREN:
+            depth -= 1
+        if depth < 0 or token.token_type is TokenType.SEMICOLON:
+            return True
+        if depth == 0:
+            outer_tokens.append(token)
+        if token.token_type is TokenType.L_PAREN:
+            depth += 1
+    if depth:
+        return True
+
+    words = ['' if token.token_type in QUOTED_TOKEN_TYPES else token.text.lower() for token in outer_tokens]
+    if words and words[0] == 'with':
+        verbs: list[int] = []
+        for index, word in enumerate(words):
+            if word not in MAIN_VERBS:
+                continue
+            is_call = words[index + 1 : index + 2] == ['(']
+            # Skip "FOR UPDATE", "ON DUPLICATE KEY UPDATE" and functions such as REPLACE().
+            if verbs and (is_call or words[index - 1] in ('for', 'key')):
+                continue
+            # sqlparse didn't read "SELECT(" as a verb, so "SELECT(1) ... FOR UPDATE" still gives a warning.
+            if is_call and word not in keywords and _are_adjacent(outer_tokens[index], outer_tokens[index + 1]):
+                continue
+            verbs.append(index)
+        if not verbs:
+            return 'with' in keywords
+        destructive = [index for index in verbs if words[index] in keywords]
+        if not destructive:
+            return False
+        if destructive[0] != verbs[0]:
+            return True
+        outer_tokens = outer_tokens[verbs[0] :]
+        words = words[verbs[0] :]
+
+    if not words or words[0] not in keywords:
+        return False
+    # The server version decides if the text in an executable comment counts.
+    if words[0] != 'update' or 'set' not in words or unwrapped != query:
+        return True
+    # MySQL reads "--x" as two signs, and other tools as a comment.
+    if any(token.text == after.text == '-' and _are_adjacent(token, after) for token, after in pairwise(tokens)):
+        return True
+    set_position = words.index('set')
+    up_to_set = query[outer_tokens[0].start : outer_tokens[set_position].end + 1]
+    return not (query_is_single_table_update(up_to_set) and _update_has_where_clause(outer_tokens[set_position + 1 :]))
+
+
 def is_destructive(keywords: list[str], queries: str) -> bool:
     """Returns True if any of the queries in *queries* is destructive."""
+    keywords = [keyword.lower() for keyword in keywords]
     for query in _split_queries(queries):
         if not query:
             continue
-        query = skip_with_clause(query)
-        if not query_starts_with(query, keywords):
-            continue
-        # subtle: if "UPDATE" is one of our keywords AND "query" starts with "UPDATE"
-        if query_starts_with(query, ["update"]) and query_has_where_clause(query) and query_is_single_table_update(query):
-            continue
-        return True
+        word = _first_word(query)
+        if word.startswith('with') or (word == 'update' and word in keywords):
+            if _is_destructive_with_or_update(keywords, query):
+                return True
+        elif word in keywords:
+            return True
 
     return False
 
@@ -757,7 +848,7 @@ def is_dropping_database(queries: str, dbname: str | None) -> bool:
 def need_completion_refresh(queries: str) -> bool:
     """Determines if the completion needs a refresh by checking if the sql
     statement is an alter, create, drop or change db."""
-    for query in sqlparse.split(queries):
+    for query in split_statements(queries):
         try:
             first_token = normalize_use(query).split()[0]
             if first_token.startswith(("/*", "--", "#")):
@@ -788,7 +879,7 @@ def need_completion_reset(queries: str) -> bool:
     When a database is changed the existing completions must be reset before we
     start the completion refresh for the new database.
     """
-    for query in sqlparse.split(queries):
+    for query in split_statements(queries):
         try:
             tokens = normalize_use(query).split()
             if tokens[0].startswith(("/*", "--", "#")):
