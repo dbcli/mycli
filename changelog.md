@@ -38,6 +38,7 @@ Bug Fixes
 * Show all result sets when a favorite query or `/watch` calls a stored procedure.
 * Complete after a comment with a quote character in it, such as `-- don't`.
 * Split statements like MySQL after a column named `begin`, a `GO` or an unclosed parenthesis.
+* Show the output of `/system` and other special commands run from a favorite query.
 
 
 Internal

@@ -1420,6 +1420,39 @@ def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest
     assert cursor.executed == ['/* c */ select 1']
 
 
+@pytest.mark.parametrize(
+    ('show_query', 'expected_preamble'),
+    [
+        (True, '> /system ls\nfile.txt\n'),
+        (False, 'file.txt\n'),
+    ],
+)
+def test_execute_favorite_query_keeps_special_command_output(monkeypatch, show_query: bool, expected_preamble: str) -> None:
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'files': '/system ls'}), raising=False)
+    monkeypatch.setattr(io_commands, 'SHOW_FAVORITE_QUERY', show_query)
+    monkeypatch.setattr(io_commands.subprocess, 'Popen', lambda *_args, **_kwargs: FakeProcess(stdout=b'file.txt\n'))
+
+    results = list(io_commands.execute_favorite_query(FakeCursor(), 'files'))
+
+    assert [result.preamble for result in results] == [expected_preamble]
+
+
+@pytest.mark.parametrize(
+    ('show_query', 'expected_preamble'),
+    [
+        (True, '> /watch 1 select 1'),
+        (False, None),
+    ],
+)
+def test_execute_favorite_query_does_not_repeat_watched_query(monkeypatch, show_query: bool, expected_preamble: str | None) -> None:
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'poll': '/watch 1 select 1'}), raising=False)
+    monkeypatch.setattr(io_commands, 'SHOW_FAVORITE_QUERY', show_query)
+
+    result = next(io_commands.execute_favorite_query(FakeCursor({'select 1': [('1',)]}), 'poll'))
+
+    assert result.preamble == expected_preamble
+
+
 def test_execute_favorite_query_returns_header_for_result_sets(monkeypatch) -> None:
     monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'rows': 'select 2'}), raising=False)
 
