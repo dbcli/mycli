@@ -1257,6 +1257,34 @@ def test_run_uses_special_command_results_without_regular_execution(monkeypatch)
     assert cursor.executed == []
 
 
+@pytest.mark.parametrize(
+    ('sql', 'special_sql'),
+    [
+        ('/* c */ USE foo', 'use foo'),
+        ('/* c */ SELECT 1', '/* c */ SELECT 1'),
+    ],
+)
+def test_run_recognizes_use_after_comment(monkeypatch: pytest.MonkeyPatch, sql: str, special_sql: str) -> None:
+    cursor = FakeQueryCursor()
+    execute_calls: list[str] = []
+
+    def fake_execute(_cur: FakeQueryCursor, sql: str) -> list[SQLResult]:
+        execute_calls.append(sql)
+        if sql.startswith('use '):
+            return [SQLResult(status='changed')]
+        raise sql_execute.CommandNotFound('not a special command')
+
+    monkeypatch.setattr(sql_execute, 'Connection', FakeQueryConnection)
+    monkeypatch.setattr(sql_execute, 'execute', fake_execute)
+    executor = make_executor_for_run_tests(FakeQueryConnection([cursor]))
+
+    results = list(executor.run(sql))
+
+    assert execute_calls == [special_sql]
+    assert results[0].query == sql
+    assert cursor.executed == ([] if special_sql.startswith('use ') else [sql])
+
+
 def test_run_falls_back_to_regular_sql_and_handles_output_flags(monkeypatch) -> None:
     cursors = [FakeQueryCursor(), FakeQueryCursor(), FakeQueryCursor()]
     expanded_values: list[bool] = []
