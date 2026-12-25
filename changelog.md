@@ -27,17 +27,13 @@ Bug Fixes
 * Complete keywords, tables and columns in the query of `/fs <name> <query>`.
 * Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
 * Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
+* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 
 
 Internal
 --------
 * Tell agents to prefer using `sqlglot` over `sqlparse`.
 * Update `cli_helpers` dependency to v3.1.0.
-
-
-Bug Fixes
---------
-* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 
 
 v2.34.0 (2026/12/23)
