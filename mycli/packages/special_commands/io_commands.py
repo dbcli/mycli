@@ -478,6 +478,18 @@ def favorite(arg: str, cur: Cursor | None = None, **_) -> Iterable[SQLResult]:
     return [SQLResult(preamble=FAVORITE_COMMAND_HELP)]
 
 
+def _execute_result_sets(cur: Cursor, sql: str) -> Generator[list[str] | None, None, None]:
+    """Execute *sql*, and yield the header of each result set while the cursor is on it.
+
+    A stored procedure can return several result sets, and ends with an empty one.
+    """
+    cur.execute(sql)
+    while True:
+        yield [x[0] for x in cur.description] if cur.description else None
+        if not cur.nextset() or cur.description is None:
+            return
+
+
 @special_command(
     "\\f",
     "/f [name [args] [--key=val]]",
@@ -511,12 +523,12 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
                 # special_execute() already returns a SQLResult
                 yield result
         else:
-            cur.execute(sql)
-            if cur.description:
-                header = [x[0] for x in cur.description]
-                yield SQLResult(preamble=preamble, header=header, rows=cur, query=sql)
-            else:
-                yield SQLResult(preamble=preamble)
+            for header in _execute_result_sets(cur, sql):
+                if header:
+                    yield SQLResult(preamble=preamble, header=header, rows=cur, query=sql)
+                else:
+                    yield SQLResult(preamble=preamble)
+                preamble = None
 
 
 def parse_favorite_query_args(arg_str: str) -> tuple[list[str], dict[str, str]]:
@@ -1211,17 +1223,21 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
             # Somewhere in the code the pager its activated after every yield,
             # so we disable it in every iteration
             set_pager_enabled(False)
-            for sql, preamble in sql_list:
-                cur.execute(sql)
-                command: dict[str, str | float] = {
-                    "name": "watch",
-                    "seconds": seconds,
-                }
-                if cur.description:
-                    header = [x[0] for x in cur.description]
-                    yield SQLResult(preamble=preamble, header=header, rows=cur, command=command, query=sql)
-                else:
-                    yield SQLResult(preamble=preamble, command=command)
+            # For each result with a "watch" command, the REPL subtracts one sleep
+            # from the printed time. There is one sleep per iteration, so only the
+            # first result of an iteration gets the command.
+            command: dict[str, str | float] | None = {
+                "name": "watch",
+                "seconds": seconds,
+            }
+            for sql, sql_preamble in sql_list:
+                preamble: str | None = sql_preamble
+                for header in _execute_result_sets(cur, sql):
+                    if header:
+                        yield SQLResult(preamble=preamble, header=header, rows=cur, command=command, query=sql)
+                    else:
+                        yield SQLResult(preamble=preamble, command=command)
+                    preamble = command = None
             sleep(seconds)
         except KeyboardInterrupt:
             # This prints the Ctrl-C character in its own line, which prevents
