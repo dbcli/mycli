@@ -824,6 +824,16 @@ def test_format_sqlresult_keeps_table_when_first_line_fits_width() -> None:
     assert list(OutputMixin.format_sqlresult(cli, result, max_width=100)) == ['plain output']
 
 
+def test_format_sqlresult_keeps_redirect_format_when_too_wide() -> None:
+    cli = make_bare_mycli()
+    cli.redirect_formatter = TabularOutputFormatter(format_name='csv')
+    result = SQLResult(header=['id', 'name'], rows=[(1, 'a')])
+
+    output = list(OutputMixin.format_sqlresult(cli, result, is_redirected=True, max_width=2))
+
+    assert output == ['"id","name"', '"1","a"']
+
+
 def test_get_reserved_space_caps_ratio(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_bare_mycli()
     monkeypatch.setattr(shutil, 'get_terminal_size', lambda *args, **kwargs: (120, 40))
