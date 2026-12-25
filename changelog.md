@@ -29,6 +29,7 @@ Bug Fixes
 * Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
 * Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 * Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
+* Notice `USE db` after a comment or without a space, and send it even for the current database.
 
 
 Internal
