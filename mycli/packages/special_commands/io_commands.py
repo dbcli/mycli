@@ -507,7 +507,12 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
                 break
         if is_special:
             for result in special_execute(cur, sql):
-                result.preamble = preamble
+                # The preamble can be the output of the command, as for /system.
+                # For /watch it is the query, which our preamble shows already.
+                if result.preamble and result.command is None:
+                    result.preamble = f'{preamble}\n{result.preamble}' if preamble else result.preamble
+                else:
+                    result.preamble = preamble
                 # special_execute() already returns a SQLResult
                 yield result
         else:
