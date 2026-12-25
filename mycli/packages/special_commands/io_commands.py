@@ -926,10 +926,20 @@ def execute_system_command(arg: str, **_) -> list[SQLResult]:
 def parseargfile(arg: str) -> tuple[str, str]:
     if arg.startswith("-o "):
         mode = "w"
-        filename = arg[3:]
+        filename = arg[3:].strip()
     else:
         mode = "a"
-        filename = arg
+        filename = arg.strip()
+
+    # A quoted name is one word, as in /source. An unquoted name is kept whole.
+    if filename.startswith(('"', "'")):
+        try:
+            words = shlex.split(filename, posix=not WIN)
+        except ValueError as e:
+            raise OSError(f'Invalid filename: {e}.') from None
+        if len(words) != 1:
+            raise OSError('Only one filename is allowed. Quote a filename with spaces.')
+        filename = _strip_matching_quotes(words[0]) if WIN else words[0]
 
     if not filename:
         raise TypeError("You must provide a filename.")
@@ -946,8 +956,9 @@ def parseargfile(arg: str) -> tuple[str, str]:
 def set_tee(arg: str, **_) -> list[SQLResult]:
     global tee_file
 
+    filename, mode = parseargfile(arg)
     try:
-        tee_file = open(*parseargfile(arg), encoding='utf-8')
+        tee_file = open(filename, mode, encoding='utf-8')
     except (IOError, OSError) as e:
         raise OSError(f"Cannot write to file '{e.filename}': {e.strerror}") from e
 
