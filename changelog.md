@@ -31,6 +31,7 @@ Bug Fixes
 * Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 * Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
 * Notice `USE db` after a comment or without a space, and send it even for the current database.
+* Keep backslash-only commands from matching their unregistered slash names.
 
 
 Internal
