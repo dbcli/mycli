@@ -15,6 +15,10 @@ MAX_MULTILINE_BATCH_STATEMENT = 100_000
 DELIMITER_RE = re.compile(r'^\s*delimiter\s+(\S+)\s*$', re.IGNORECASE)
 # Client commands the vendor client ends at the newline, without a delimiter
 LINE_COMMAND_RE = re.compile(r'^\s*(/?use|/?source|[/\\]u|[/\\]\.)\s+\S', re.IGNORECASE)
+# A line can only end a statement if it has a ';' or G with nothing but whitespace or
+# a comment after it, or if it closes a block comment, which can follow an earlier ';'.
+# sqlglot also reads {# #} as a comment, and a quoted G after a backslash as \G.
+STATEMENT_END_RE = re.compile(r'''(;|g['"`]?)\s*(--|#|$)|\*/|#\}''', re.IGNORECASE)
 
 
 def set_max_statement_lines(lines: int) -> None:
@@ -94,6 +98,9 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
                 batch_counter += 1
                 statements = ''
                 line_counter = 0
+            continue
+        # Tokenizing everything again for every line is slow for long statements.
+        if not STATEMENT_END_RE.search(batch_text):
             continue
         try:
             tokens = sqlglot.tokenize(statements, read='mysql')
