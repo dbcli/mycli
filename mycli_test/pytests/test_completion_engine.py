@@ -1177,8 +1177,9 @@ def test_suggest_type_handles_parser_results_shorter_than_cursor(monkeypatch):
         ('/once ', [{'type': 'file_name', 'all_files': True}]),
         ('tee ', [{'type': 'file_name', 'all_files': True}]),
         ('/tee ', [{'type': 'file_name', 'all_files': True}]),
-        ('/e ', [{'type': 'file_name'}]),
-        ('/edit ', [{'type': 'file_name'}]),
+        ('/e ', [{'type': 'file_name', 'quote_spaces': True, 'source_filename': ''}]),
+        ('/edit ', [{'type': 'file_name', 'quote_spaces': True, 'source_filename': ''}]),
+        ('\\e "my queries/r', [{'type': 'file_name', 'quote_spaces': True, 'source_filename': '"my queries/r'}]),
         ('/llm ', [{'type': 'llm'}]),
         ('/ai ', [{'type': 'llm'}]),
         ('/config ', [{'type': 'special_subcommand', 'subcommands': ['help', 'get', 'search', 'edit']}]),
@@ -2658,6 +2659,39 @@ def test_inside_quotes_05():
 def test_inside_quotes_06():
     text = 'select ""'
     assert is_inside_quotes(text, len(text)) is False
+
+
+@pytest.mark.parametrize(
+    ['text', 'expected'],
+    [
+        ("-- don't\nselect ",          False),
+        ("# don't\nselect ",           False),
+        ("/* don't */ select ",        False),
+        ("select 1 -- don't",          False),
+        ("select 1 /* don't",          False),
+        ('-- the `id\nselect ',        False),
+        ("-- don't\nselect '",         'single'),
+        ("/* don't */ select `",       'backtick'),
+        ("select '-- ",                'single'),
+        ("select '# ",                 'single'),
+        ('select "/* ',                'double'),
+        ('select `# ',                 'backtick'),
+        ("select '-- a' '",            'single'),
+        ("select 5--'",                'single'),
+        ("/*!80000 select '",          'single'),
+    ]
+)  # fmt: skip
+def test_inside_quotes_skips_comments(text: str, expected: str | bool) -> None:
+    assert is_inside_quotes(text, len(text)) == expected
+
+
+@pytest.mark.parametrize('comment', ["-- don't\n", "# don't\n", "/* don't */ ", '-- 5" wide\n'])
+def test_suggestions_after_comment_with_quote(comment: str) -> None:
+    text = comment + 'select * from us'
+    assert suggest_type(text, text) == suggest_type('select * from us', 'select * from us')
+
+    text = 'select * from users where ' + comment + 'na'
+    assert suggest_type(text, text) == suggest_type('select * from users where na', 'select * from users where na')
 
 
 @pytest.mark.parametrize(
