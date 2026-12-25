@@ -21,6 +21,7 @@ from mycli.packages.utils.sql_utils import is_destructive
         'CREATE TABLE event (begin DATETIME);',
         'CREATE INDEX event ON t (begin);',
         'ALTER TABLE t ADD begin DATETIME;',
+        'CREATE DEFINER=event@localhost VIEW v AS SELECT begin FROM t;',
         'XA BEGIN "x";',
     ],
 )
@@ -41,6 +42,8 @@ def test_statement_ends_after_a_name_begin(query: str) -> None:
         'CREATE DEFINER=`a`@`b` PROCEDURE p() l: BEGIN SELECT 1; DELETE FROM t; END;',
         'CREATE PROCEDURE p() BEGIN DECLARE a INT; SELECT 1; DELETE FROM t; END;',
         'CREATE DEFINER=current_user() FUNCTION f() RETURNS INT BEGIN DELETE FROM t; RETURN 1; END;',
+        'CREATE DEFINER=role PROCEDURE p() BEGIN SELECT 1; DELETE FROM t; END;',
+        'CREATE DEFINER = server@localhost TRIGGER x BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; DELETE FROM t; END;',
         'CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW BEGIN SET @a = 1; DELETE FROM t; END;',
         'CREATE EVENT e ON SCHEDULE EVERY 1 DAY DO BEGIN SELECT 1; DELETE FROM t; END;',
         'ALTER EVENT e DO BEGIN SELECT 1; DELETE FROM t; END;',
