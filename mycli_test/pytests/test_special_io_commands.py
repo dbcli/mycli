@@ -480,6 +480,19 @@ def test_watch_query_bad_arguments():
             next(watch_query("-c -a select 1;", cur=cur))
 
 
+@pytest.mark.parametrize('interval', ['-1', '-0.5', 'nan', 'inf', '-inf'])
+def test_watch_query_rejects_bad_interval(monkeypatch: pytest.MonkeyPatch, interval: str) -> None:
+    cur = Mock()
+    sleep_calls: list[float] = []
+    monkeypatch.setattr(io_commands, 'sleep', sleep_calls.append)
+
+    results = list(io_commands.watch_query(arg=f'-c {interval} select 1', cur=cur))
+
+    assert [result.status for result in results] == [f'Invalid watch interval: {interval}. Use a number of seconds, 0 or more.']
+    cur.execute.assert_not_called()
+    assert sleep_calls == []
+
+
 @dbtest
 @patch("click.clear")
 def test_watch_query_interval_clear(clear_mock):
