@@ -24,6 +24,7 @@ Bug Fixes
 * Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
 * Complete keywords, tables and columns in the query of `/fs <name> <query>`.
+* Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
 
 
 Internal
