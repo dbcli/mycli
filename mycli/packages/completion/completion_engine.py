@@ -258,6 +258,10 @@ def _emit_lparen(ctx: SuggestContext) -> list[Suggestion]:
     return _emit_column_for_tables(ctx)
 
 
+def _emit_column_list(ctx: SuggestContext) -> list[Suggestion]:
+    return [{'type': 'column', 'tables': [_table_of_column_list(ctx)]}]
+
+
 def _emit_procedure(_ctx: SuggestContext) -> list[Suggestion]:
     return [{'type': 'procedure', 'schema': []}]
 
@@ -362,8 +366,8 @@ def _emit_relation_like(ctx: SuggestContext) -> list[Suggestion]:
         # Suggest schemas
         suggest.append({'type': 'database'})
 
-    # Only tables can be TRUNCATED, otherwise suggest views
-    if ctx.token_value != 'truncate':
+    # Only tables can be TRUNCATED or REFERENCED, otherwise suggest views
+    if ctx.token_value not in ('truncate', 'references'):
         suggest.append({'type': 'view', 'schema': schema})
 
     return suggest
@@ -572,21 +576,41 @@ def _token_is_window_partition_by(ctx: SuggestContext) -> bool:
     return bool(_WINDOW_PARTITION_BY_RE.search(text))
 
 
-def _text_matches(ctx: SuggestContext, regex: re.Pattern[str]) -> bool:
-    text = ctx.text_before_cursor
+def _text_before_word(ctx: SuggestContext) -> str:
     if ctx.word_before_cursor:
-        text = text[: -len(ctx.word_before_cursor)]
-    return bool(regex.search(text))
+        return ctx.text_before_cursor[: -len(ctx.word_before_cursor)]
+    return ctx.text_before_cursor
+
+
+def _text_matches(ctx: SuggestContext, regex: re.Pattern[str]) -> bool:
+    return bool(regex.search(_text_before_word(ctx)))
 
 
 def _if_exists_object_type(ctx: SuggestContext) -> str | None:
     if not (ctx.token_value and ctx.token_value.endswith('exists')):
         return None
-    text = ctx.text_before_cursor
-    if ctx.word_before_cursor:
-        text = text[: -len(ctx.word_before_cursor)]
-    match = _IF_EXISTS_RE.search(text)
+    match = _IF_EXISTS_RE.search(_text_before_word(ctx))
     return match.group(1) if match else None
+
+
+def _table_of_column_list(ctx: SuggestContext) -> tuple[str | None, str, None] | None:
+    """Return the table in "REFERENCES t (" and "CREATE INDEX i ON t (" while that list is open."""
+    if ctx.word_before_cursor is None:
+        # The text is rewound to an earlier parenthesis, which can be closed already.
+        return None
+    tokens = [token for token in _parse_suggestion_statement(_text_before_word(ctx)).tokens if not token.is_whitespace]
+    first_words = [token.normalized for token in tokens[:3]]
+    # A word such as UNIQUE can precede INDEX. Other statements have the ON of a join.
+    is_create_index = first_words[:1] == ['CREATE'] and 'INDEX' in first_words
+    for keyword, table, lparen in zip(tokens, tokens[1:], tokens[2:], strict=False):
+        # sqlparse groups the parentheses that are closed.
+        if lparen.value != '(':
+            continue
+        if keyword.normalized == 'REFERENCES' or (keyword.normalized == 'ON' and is_create_index):
+            if isinstance(table, Identifier):
+                return (table.get_parent_name(), table.get_real_name(), None)
+            return (None, table.value, None)
+    return None
 
 
 def _token_is_case(ctx: SuggestContext) -> bool:
@@ -600,6 +624,8 @@ def _token_is_relation_keyword(ctx: SuggestContext) -> bool:
         (ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
         or (ctx.token_value in ('copy', 'from', 'update', 'into', 'describe', 'truncate', 'desc', 'explain'))
         or (ctx.token_value == 'like' and re.match(r'^\s*create\s+table\s', ctx.full_text, re.IGNORECASE))
+        # REFERENCES is a privilege in GRANT and REVOKE.
+        or (ctx.token_value == 'references' and ctx.parsed_cb().get_type() in ('ALTER', 'CREATE'))
     )
 
 
@@ -647,6 +673,11 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         'star_token',
         lambda ctx: _token_value_is(ctx, '*'),
         _emit_star,
+    ),
+    SuggestRule(
+        'column_list',
+        lambda ctx: (_token_is_lparen(ctx) or _token_is_binary_or_comma(ctx)) and _table_of_column_list(ctx) is not None,
+        _emit_column_list,
     ),
     SuggestRule(
         'lparen_token',
@@ -1010,6 +1041,17 @@ def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]
     return suggest_based_on_last_token(last_token, text_before_cursor, word_before_cursor, full_text, identifier or Identifier(''))
 
 
+def suggest_favorite_save(text: str, save_arg: str) -> list[dict[str, Any]]:
+    """Suggest a favorite name, then completions for the query to save."""
+    save_arguments = save_arg.split(maxsplit=1)
+    if not save_arguments or (len(save_arguments) == 1 and not text[-1].isspace()):
+        return [{'type': 'favoritequery'}]
+    query = save_arguments[1] if len(save_arguments) == 2 else ''
+    if query and text[-1].isspace():
+        query += ' '
+    return suggest_type(query, query)
+
+
 def suggest_special(text: str) -> list[dict[str, Any]]:
     text = text.lstrip()
     cmd, _separator, _arg = parse_special_command(text)
@@ -1033,7 +1075,10 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
     if cmd in ["\\f", "/f"]:
         return suggest_favorite_query_with_template(text, _arg)
 
-    if cmd in ["\\fs", "/fs", "\\fd", "/fd"]:
+    if cmd in ["\\fs", "/fs"]:
+        return suggest_favorite_save(text, _arg)
+
+    if cmd in ["\\fd", "/fd"]:
         return [{"type": "favoritequery"}]
 
     if cmd in ["\\dt", "/dt", "\\dt+", "/dt+"]:
@@ -1158,15 +1203,7 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
         if favorite_arguments and favorite_arguments[0].lower() == 'save':
             if len(favorite_arguments) == 1 and not text[-1].isspace():
                 return []
-            if len(favorite_arguments) == 1:
-                return [{'type': 'favoritequery'}]
-            save_arguments = favorite_arguments[1].split(maxsplit=1)
-            if len(save_arguments) == 1 and not text[-1].isspace():
-                return [{'type': 'favoritequery'}]
-            query = save_arguments[1] if len(save_arguments) == 2 else ''
-            if query and text[-1].isspace():
-                query += ' '
-            return suggest_type(query, query)
+            return suggest_favorite_save(text, favorite_arguments[1] if len(favorite_arguments) == 2 else '')
         if favorite_arguments and favorite_arguments[0].lower() in ('edit', 'delete'):
             if len(favorite_arguments) == 1:
                 return [] if not text[-1].isspace() else [{'type': 'favoritequery'}]
