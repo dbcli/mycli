@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from typing import Any, Generator
+
 import pytest
+from sqlparse import lexer
 
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
 
@@ -59,7 +62,7 @@ def test_split_handles_placeholder_collision_in_original_sql() -> None:
     command = DelimiterCommand()
     command.set('$$')
 
-    assert command._split('select \ufffc1; select 2$$ select 3$$') == [
+    assert list(command._split('select \ufffc1; select 2$$ select 3$$')) == [
         'select \ufffc1; select 2$$',
         'select 3$$',
     ]
@@ -83,7 +86,7 @@ def test_split_preserves_colliding_delimiter_placeholders(literal: str) -> None:
     command.set('$$')
     sql = f"select '{literal};'$$ select 2$$"
 
-    assert command._split(sql) == [f"select '{literal};'$$", 'select 2$$']
+    assert list(command._split(sql)) == [f"select '{literal};'$$", 'select 2$$']
 
 
 def test_queries_iter_resplits_remaining_input_after_delimiter_change() -> None:
@@ -263,3 +266,28 @@ def test_queries_iter_runs_script_with_delimiter_commands(script: str, expected:
 
     assert queries == expected
     assert command.current == delimiter
+
+
+def test_queries_iter_does_not_resplit_whole_input_after_every_delimiter_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    tokens_read = 0
+    tokenize = lexer.tokenize
+
+    def counting_tokenize(*args: Any) -> Generator[tuple[Any, str], None, None]:
+        nonlocal tokens_read
+        for token in tokenize(*args):
+            tokens_read += 1
+            yield token
+
+    monkeypatch.setattr(lexer, 'tokenize', counting_tokenize)
+    script = 'DELIMITER ;;\nselect 1; select 2;;\nDELIMITER ;\nselect 3;\n' * 20
+    command = DelimiterCommand()
+    queries = []
+    for query in command.queries_iter(script):
+        if query.startswith('DELIMITER '):
+            command.set(query.removeprefix('DELIMITER '))
+        else:
+            queries.append(query)
+
+    assert queries == ['select 1; select 2', 'select 3'] * 20
+    # Every token is at least one character long, so this allows about one pass.
+    assert 0 < tokens_read < len(script)
