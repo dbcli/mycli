@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Check long statements such as a multi-row `INSERT` for destructive commands much faster.
 
 
 Bug Fixes
@@ -18,6 +19,8 @@ Bug Fixes
 * Accept several init-commands which end in a semicolon, instead of failing to connect.
 * End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
 * Confirm a destructive statement which follows one with a column named `begin` too.
+* Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
+* Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
 
 
 Internal
