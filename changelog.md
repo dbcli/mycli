@@ -33,6 +33,7 @@ Bug Fixes
 * Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
 * Notice `USE db` after a comment or without a space, and send it even for the current database.
 * Keep backslash-only commands from matching their unregistered slash names.
+* Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
 
 
 Internal

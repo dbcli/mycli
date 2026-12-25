@@ -1,5 +1,6 @@
 import argparse
 from dataclasses import dataclass
+import math
 import shlex
 from typing import Any, NoReturn
 
@@ -109,7 +110,10 @@ def _favorite_source_command_is_safe(arg: str) -> bool:
 
 def _parse_source_throttle(value: str) -> float:
     try:
-        return float(_strip_matching_quotes(value) if WIN else value)
+        seconds = float(_strip_matching_quotes(value) if WIN else value)
+        if not math.isfinite(seconds):
+            raise ValueError
+        return seconds
     except ValueError:
         raise argparse.ArgumentTypeError(f'invalid float value: {value!r}') from None
 
