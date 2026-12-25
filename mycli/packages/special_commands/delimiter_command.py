@@ -6,7 +6,7 @@ from typing import Generator
 import sqlparse
 
 from mycli.packages.sql_result.sql_result import SQLResult
-from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
+from mycli.packages.utils.sqlparse_utils import split_statements, use_mysql_lexer_patterns
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
@@ -25,7 +25,7 @@ class DelimiterCommand:
         delimiter_placeholder = "\ufffb"  # interlinear annotation terminator
 
         if self._delimiter == ";":
-            return sqlparse.split(sql)
+            return split_statements(sql)
 
         # We must find strings that original sql does not contain.
         # Most likely, our placeholders are enough, but if not, keep looking
@@ -38,7 +38,7 @@ class DelimiterCommand:
         sql = sql.replace(";", placeholder)
         sql = sql.replace(delimiter_placeholder, ";")
 
-        split = sqlparse.split(sql)
+        split = split_statements(sql)
 
         return [stmt.replace(";", self._delimiter).replace(placeholder, ";") for stmt in split]
 

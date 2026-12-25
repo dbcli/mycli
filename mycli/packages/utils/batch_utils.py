@@ -5,7 +5,7 @@ import sqlglot
 from sqlglot.tokens import TokenType
 import sqlparse
 
-from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
+from mycli.packages.utils.sqlparse_utils import split_statements, use_mysql_lexer_patterns
 
 use_mysql_lexer_patterns()
 
@@ -100,7 +100,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             if tokens[-1].token_type == TokenType.SEMICOLON:
                 # The advantage of sqlparse for splitting is that it preserves the input.
                 # https://github.com/tobymao/sqlglot/issues/2587#issuecomment-1823109501
-                for statement in sqlparse.split(statements):
+                for statement in split_statements(statements, tokens):
                     yield (statement, batch_counter)
                     batch_counter += 1
                 statements = ''
@@ -114,6 +114,6 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
         except sqlglot.errors.TokenError:
             continue
     if statements:
-        for statement in sqlparse.split(statements):
+        for statement in split_statements(statements):
             yield (statement, batch_counter)
             batch_counter += 1

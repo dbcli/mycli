@@ -12,7 +12,7 @@ import sqlparse
 from sqlparse.sql import Function, Identifier, IdentifierList, Token, TokenList
 from sqlparse.tokens import DML, Assignment, Comment, Keyword, Name, Operator, Punctuation, Whitespace
 
-from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
+from mycli.packages.utils.sqlparse_utils import split_statements, use_mysql_lexer_patterns
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
@@ -565,7 +565,7 @@ def _split_queries(queries: str) -> list[str]:
     # The server still runs each statement that ends in a semicolon when the
     # delimiter is another one.  Split the original text too, as the delimiter
     # can also occur by chance, such as "//" between two comments.
-    split = [query.removesuffix(';') for query in sqlparse.split(queries)]
+    split = [query.removesuffix(';') for query in split_statements(queries)]
     if delimiter != ';':
         by_delimiter = sqlparse.split(queries.replace(delimiter, ';'))
         split += [query.removesuffix(';').replace(';', delimiter) for query in by_delimiter]
@@ -620,7 +620,7 @@ def query_starts_with(query: str, prefixes: list[str]) -> bool:
 
 def queries_start_with(queries: str, prefixes: list[str]) -> bool:
     """Check if any queries start with any item from *prefixes*."""
-    for query in sqlparse.split(queries):
+    for query in split_statements(queries):
         if query and query_starts_with(query, prefixes) is True:
             return True
     return False
@@ -699,7 +699,7 @@ def is_dropping_database(queries: str, dbname: str | None) -> bool:
 def need_completion_refresh(queries: str) -> bool:
     """Determines if the completion needs a refresh by checking if the sql
     statement is an alter, create, drop or change db."""
-    for query in sqlparse.split(queries):
+    for query in split_statements(queries):
         try:
             first_token = query.split()[0]
             if first_token.startswith(("/*", "--", "#")):
@@ -730,7 +730,7 @@ def need_completion_reset(queries: str) -> bool:
     When a database is changed the existing completions must be reset before we
     start the completion refresh for the new database.
     """
-    for query in sqlparse.split(queries):
+    for query in split_statements(queries):
         try:
             tokens = query.split()
             if tokens[0].startswith(("/*", "--", "#")):
