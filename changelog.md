@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Check long statements such as a multi-row `INSERT` for destructive commands much faster.
 
 
 Bug Fixes
@@ -11,13 +12,15 @@ Bug Fixes
 * Continue startup with an error message when the log file cannot be opened.
 * Don't add a blank line to the file in `$| command $> file`.
 * Name the table of each statement in `sql-insert` and `sql-update` output.
-* Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
 * Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
 * Stop with an error when the socket given with `--socket` fails, like the vendor client.
 * After a lost connection, don't repeat input which partly ran or was in a transaction.
 * Accept several init-commands which end in a semicolon, instead of failing to connect.
 * End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
+* Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
+* Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
+* Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
 
 
 Internal
