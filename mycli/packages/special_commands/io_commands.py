@@ -1201,8 +1201,9 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
             # Somewhere in the code the pager its activated after every yield,
             # so we disable it in every iteration
             set_pager_enabled(False)
-            # The command tells the caller to leave the sleep out of the timing,
-            # so only the first result of each iteration has it.
+            # For each result with a "watch" command, the REPL subtracts one sleep
+            # from the printed time. There is one sleep per iteration, so only the
+            # first result of an iteration gets the command.
             command: dict[str, str | float] | None = {
                 "name": "watch",
                 "seconds": seconds,

@@ -27,13 +27,13 @@ Bug Fixes
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
 * Complete keywords, tables and columns in the query of `/fs <name> <query>`.
 * Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
-* Show all result sets when a favorite query or `/watch` calls a stored procedure.
 * Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
 * Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 * Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
 * Notice `USE db` after a comment or without a space, and send it even for the current database.
 * Keep backslash-only commands from matching their unregistered slash names.
 * Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
+* Show all result sets when a favorite query or `/watch` calls a stored procedure.
 
 
 Internal
