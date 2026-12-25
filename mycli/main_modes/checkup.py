@@ -92,6 +92,8 @@ def _configuration_checkup(mycli) -> None:
         f'{indent}[main]\n{indent}ssl_mode': f'{indent}[connection]\n{indent}default_ssl_mode',
     }
     reverse_transitions = {v: k for k, v in transitions.items()}
+    # Users choose the item names in these sections, so a comparison per item is not meaningful.
+    free_entry_sections = ['favorite_queries', 'init-commands', 'alias_dsn', 'alias_dsn.init-commands']
 
     if not list(mycli.config.keys()):
         print('\n### Missing file:\n')
@@ -104,6 +106,8 @@ def _configuration_checkup(mycli) -> None:
                     print('\n### Missing in user ~/.myclirc:\n')
                 print(f'The entire section:\n\n{indent}[{section_name}]\n')
                 did_output_missing = True
+                continue
+            if section_name in free_entry_sections:
                 continue
             for item_name in mycli.config[section_name]:
                 transition_key = f'{indent}[{section_name}]\n{indent}{item_name}'
@@ -126,13 +130,7 @@ def _configuration_checkup(mycli) -> None:
                 if section_name == 'colors' and item_name.startswith('sql.'):
                     # these are commented out in the package myclirc
                     continue
-                if section_name in [
-                    'favorite_queries',
-                    'init-commands',
-                    'alias_dsn',
-                    'alias_dsn.init-commands',
-                ]:
-                    # these are free-entry sections, so a comparison per item is not meaningful
+                if section_name in free_entry_sections:
                     continue
                 transition_key = f'{indent}[{section_name}]\n{indent}{item_name}'
                 if transition_key in transitions:

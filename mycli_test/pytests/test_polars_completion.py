@@ -267,3 +267,26 @@ def test_sqlcompleter_uses_polars_completion_in_all_modes(smart_completion: bool
     assert candidate.start_position == -2
     assert candidate.display_text == 'filter'
     assert candidate.display_meta_text == '(*predicates, **constraints)'
+
+
+@pytest.mark.parametrize(
+    'key',
+    [
+        '["a", "b"]',
+        '[c for c in df.columns if c != "a"]',
+        '0:2',
+        '0',
+        '-1',
+        ':, ["a", "b"]',
+        '0:1, "a":"b"',
+    ],
+)
+def test_completion_keeps_dataframe_type_for_frame_subscripts(key: str) -> None:
+    pl = pytest.importorskip('polars')
+    frame = pl.DataFrame({'a': [1, 2], 'b': [3, 4]})
+    assert isinstance(eval(f'df[{key}]', {'df': frame}), pl.DataFrame)
+
+    completions = complete_polars_transform(f'select 1 .| df[{key}].group_')
+
+    assert completions is not None
+    assert 'group_by' in [completion.display for completion in completions]

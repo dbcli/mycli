@@ -1326,7 +1326,7 @@ def test_favorite_edit_command_checks_config_file_before_editing(monkeypatch, tm
     config_file = tmp_path / 'myclirc'
     config_file.write_text('[favorite_queries]\nreport = select id\n  from orders\n', encoding='utf-8')
     favorite_queries = io_commands.FavoriteQueries({'favorite_queries': {'report': 'select id'}}, str(config_file))
-    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries)
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
     edit_calls: list[str] = []
     monkeypatch.setattr(io_commands.click, 'edit', lambda query, extension: edit_calls.append(query))
 
