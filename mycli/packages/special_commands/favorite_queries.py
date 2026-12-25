@@ -301,6 +301,10 @@ Examples:
             raise OSError(f"Unable to read config file '{os.path.expanduser(self.config_file)}'.")
         return config
 
+    def check_config_file(self) -> None:
+        """Raise ``OSError`` if queries can't be saved to the config file."""
+        self._config_for_write()
+
     def _set_query(self, config: Any, name: str, query: str) -> None:
         if self.section_name not in config:
             config[self.section_name] = {}

@@ -47,6 +47,9 @@ class FakeFavoriteQueries:
     def get(self, name: str) -> str | None:
         return self.queries.get(name)
 
+    def check_config_file(self) -> None:
+        pass
+
     def save(self, name: str, query: str) -> None:
         self.saved.append((name, query))
         self.queries[name] = query
@@ -1317,6 +1320,21 @@ def test_favorite_edit_command_reports_save_error(monkeypatch) -> None:
     monkeypatch.setattr(favorite_queries, 'save', save)
 
     assert io_commands.favorite(arg='edit report') == [SQLResult(status='Unable to edit favorite "report": write failed')]
+
+
+def test_favorite_edit_command_checks_config_file_before_editing(monkeypatch, tmp_path: Path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\nreport = select id\n  from orders\n', encoding='utf-8')
+    favorite_queries = io_commands.FavoriteQueries({'favorite_queries': {'report': 'select id'}}, str(config_file))
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries)
+    edit_calls: list[str] = []
+    monkeypatch.setattr(io_commands.click, 'edit', lambda query, extension: edit_calls.append(query))
+
+    [result] = io_commands.favorite(arg='edit report')
+
+    assert result.status is not None
+    assert 'Unable to parse line 3' in str(result.status)
+    assert edit_calls == []
 
 
 def test_favorite_edit_command_creates_local_override_for_shared_query(monkeypatch, tmp_path: Path) -> None:

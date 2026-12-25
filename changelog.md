@@ -20,6 +20,7 @@ Bug Fixes
 * End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
 * Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
+* Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
 
 
 Internal
