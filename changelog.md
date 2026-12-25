@@ -41,6 +41,7 @@ Bug Fixes
 * Show the output of `/system` and other special commands run from a favorite query.
 * Open quoted file names with spaces in `\e`, and quote such names when completing them.
 * Reject a negative or non-finite `/watch` interval before running the query.
+* Avoid quadratic redirect scanning on queries with `$|` or `$>` inside strings.
 
 
 Internal
