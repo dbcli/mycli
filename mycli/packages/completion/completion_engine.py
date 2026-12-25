@@ -1031,6 +1031,17 @@ def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]
     return suggest_based_on_last_token(last_token, text_before_cursor, word_before_cursor, full_text, identifier or Identifier(''))
 
 
+def suggest_favorite_save(text: str, save_arg: str) -> list[dict[str, Any]]:
+    """Suggest a favorite name, then completions for the query to save."""
+    save_arguments = save_arg.split(maxsplit=1)
+    if not save_arguments or (len(save_arguments) == 1 and not text[-1].isspace()):
+        return [{'type': 'favoritequery'}]
+    query = save_arguments[1] if len(save_arguments) == 2 else ''
+    if query and text[-1].isspace():
+        query += ' '
+    return suggest_type(query, query)
+
+
 def suggest_special(text: str) -> list[dict[str, Any]]:
     text = text.lstrip()
     cmd, _separator, _arg = parse_special_command(text)
@@ -1054,7 +1065,10 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
     if cmd in ["\\f", "/f"]:
         return suggest_favorite_query_with_template(text, _arg)
 
-    if cmd in ["\\fs", "/fs", "\\fd", "/fd"]:
+    if cmd in ["\\fs", "/fs"]:
+        return suggest_favorite_save(text, _arg)
+
+    if cmd in ["\\fd", "/fd"]:
         return [{"type": "favoritequery"}]
 
     if cmd in ["\\dt", "/dt", "\\dt+", "/dt+"]:
@@ -1179,15 +1193,7 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
         if favorite_arguments and favorite_arguments[0].lower() == 'save':
             if len(favorite_arguments) == 1 and not text[-1].isspace():
                 return []
-            if len(favorite_arguments) == 1:
-                return [{'type': 'favoritequery'}]
-            save_arguments = favorite_arguments[1].split(maxsplit=1)
-            if len(save_arguments) == 1 and not text[-1].isspace():
-                return [{'type': 'favoritequery'}]
-            query = save_arguments[1] if len(save_arguments) == 2 else ''
-            if query and text[-1].isspace():
-                query += ' '
-            return suggest_type(query, query)
+            return suggest_favorite_save(text, favorite_arguments[1] if len(favorite_arguments) == 2 else '')
         if favorite_arguments and favorite_arguments[0].lower() in ('edit', 'delete'):
             if len(favorite_arguments) == 1:
                 return [] if not text[-1].isspace() else [{'type': 'favoritequery'}]

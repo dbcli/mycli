@@ -6,6 +6,9 @@ Features
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 * Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
 * Check long statements such as a multi-row `INSERT` for destructive commands much faster.
+* Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
+* Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
+* Check much faster whether a long query drops the current database.
 
 
 Bug Fixes
@@ -21,11 +24,17 @@ Bug Fixes
 * End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
 * Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
 * Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
+* Complete keywords, tables and columns in the query of `/fs <name> <query>`.
 
 
 Internal
 --------
 * Tell agents to prefer using `sqlglot` over `sqlparse`.
+
+
+Bug Fixes
+--------
+* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 
 
 v2.34.0 (2026/12/23)

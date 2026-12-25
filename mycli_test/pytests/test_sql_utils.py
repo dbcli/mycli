@@ -844,6 +844,45 @@ def test_is_dropping_database_skips_statements_without_enough_keywords():
 
 
 @pytest.mark.parametrize(
+    ('delimiter', 'sql', 'is_dropping'),
+    [
+        (';', 'select 1; drop database foo; select 2', True),
+        (';', 'select 1; /*!40000 Drop Database If Exists `foo`*/;', True),
+        (';', 'drop database if exists "foo"; select \'unclosed', True),
+        (';', "insert into t values ('; drop database foo')", False),
+        (';', 'select 1 -- ; drop database foo', False),
+        ('$$', 'drop database foo$$', True),
+        ('$$', 'select 1$$ drop schema foo$$', True),
+        ('$$', 'select 1; drop database foo$$', True),
+        ('$$', 'drop database foo$$ create database foo$$', False),
+        ('//', '/* a *//*! drop database foo */', True),
+    ],
+)
+def test_is_dropping_database_splits_statements(monkeypatch, delimiter: str, sql: str, is_dropping: bool) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', delimiter)
+
+    assert is_dropping_database(sql, 'foo') is is_dropping
+
+
+@pytest.mark.parametrize(
+    'sql',
+    [
+        "insert into t values (1, 'a'), (2, 'database')",
+        'select * from information_schema.tables',
+        'drop table foo',
+    ],
+)
+def test_is_dropping_database_does_not_tokenize_other_queries(monkeypatch, sql: str) -> None:
+    def fail(*_args: object, **_kwargs: object) -> None:
+        pytest.fail('tokenizing is slow for long queries')
+
+    monkeypatch.setattr(sql_utils.sqlparse.lexer, 'tokenize', fail)
+    monkeypatch.setattr(sql_utils.sqlglot, 'tokenize', fail)
+
+    assert is_dropping_database(sql, 'foo') is False
+
+
+@pytest.mark.parametrize(
     ('queries', 'expected'),
     [
         ('select 1;', False),
