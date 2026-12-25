@@ -594,6 +594,9 @@ def test_is_favorite_save_command(statement: str, expected: bool) -> None:
         (r'\favorite run sample', 'SELECT 1'),
         ('/FAVORITE Run\tsample', 'SELECT 1'),
         ('/f args 2 --name=x', "SELECT 2, 'x'"),
+        ('/favorite run args 2 --name=x', "SELECT 2, 'x'"),
+        # This isn't at the end, so it's an argument.
+        ('/f args --name=x \\g ', "SELECT g, 'x'"),
         ('/f args', None),
         ('/f unknown', None),
         ('/f', None),
@@ -1480,6 +1483,39 @@ def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest
     assert results[0].status == 'ran use foo'
     assert results[0].preamble == '> /* c */ USE foo'
     assert cursor.executed == ['/* c */ select 1']
+
+
+@pytest.mark.parametrize(
+    'query',
+    [
+        '/f other',
+        r'select 1; \f other $1;',
+        'select 1; /f+ other; select 2',
+        '/favorite run other',
+        r'\Favorite  RUN other',
+        '/f unknown',
+        '/f outer x',
+    ],
+)
+def test_execute_favorite_query_does_not_run_another_favorite_query(monkeypatch, query: str) -> None:
+    favorite_queries = FakeFavoriteQueries({'outer': query, 'other': 'delete from t'})
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+    cursor = FakeCursor()
+    arg = 'outer x' if '$1' in query else 'outer'
+
+    with pytest.raises(ValueError, match='A favorite query cannot run another favorite query.'):
+        list(io_commands.execute_favorite_query(cursor, arg))
+
+    assert cursor.executed == []
+
+
+def test_execute_favorite_query_can_list_favorite_queries(monkeypatch) -> None:
+    favorite_queries = FakeFavoriteQueries({'names': '/favorite list; /f'})
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+
+    results = list(io_commands.execute_favorite_query(FakeCursor(), 'names'))
+
+    assert [result.header for result in results] == [['Name', 'Query']] * 2
 
 
 @pytest.mark.parametrize(
@@ -2521,21 +2557,6 @@ def test_watch_query_usage_and_destructive_cancel(monkeypatch) -> None:
 
     assert list(io_commands.watch_query('drop table t', cur=SequenceCursor([None]))) == []
     assert secho_calls == ['Wise choice!']
-
-
-def test_watch_query_does_not_confirm_favorite_query(monkeypatch) -> None:
-    # /watch sends the text to the server, which gives a syntax error.
-    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'cleanup': 'delete from t'}), raising=False)
-    confirm_destructive_query = Mock(return_value=None)
-    monkeypatch.setattr(io_commands, 'confirm_destructive_query', confirm_destructive_query)
-    cursor = Mock()
-    cursor.execute.side_effect = ProgrammingError(1064, 'syntax error')
-
-    with pytest.raises(ProgrammingError):
-        list(io_commands.watch_query('1 /f cleanup', cur=cursor))
-
-    cursor.execute.assert_called_once_with('/f cleanup')
-    confirm_destructive_query.assert_not_called()
 
 
 def test_watch_query_confirmed_without_description_and_keyboard_interrupt(monkeypatch) -> None:

@@ -599,20 +599,16 @@ def _split_at_delimiters(queries: str) -> list[str]:
 
 
 def _split_queries(text: str) -> list[str]:
-    """Split the text into queries, followed by those of the favorites which they run."""
+    """Split the text into queries, with the queries of a favorite in place of the command which runs it."""
     # Imported here since special_commands imports this module.
     from mycli.packages.special_commands.io_commands import expand_favorite_run_command, is_favorite_save_command
 
     if is_favorite_save_command(text):
         return []  # The whole text is saved, and nothing runs.
-    queries = _split_at_delimiters(text)
-    # The list grows in the loop, since a favorite can run another one.
-    # The limit stops the loop when a favorite runs itself.
-    remaining_favorites = len(queries) + 1000
-    for query in queries:
-        if remaining_favorites and (favorite_query := expand_favorite_run_command(query)):
-            remaining_favorites -= 1
-            queries += _split_at_delimiters(favorite_query)
+    queries = []
+    for query in _split_at_delimiters(text):
+        favorite_query = expand_favorite_run_command(query)
+        queries += [query] if favorite_query is None else _split_at_delimiters(favorite_query)
     return queries
 
 

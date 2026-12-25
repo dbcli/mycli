@@ -518,8 +518,11 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
-    for sql in split_statements(query):
-        sql = sql.rstrip(";")
+    statements = [sql.rstrip(';') for sql in split_statements(query)]
+    if any(_favorite_run_argument(sql) for sql in statements):
+        raise ValueError('A favorite query cannot run another favorite query.')
+
+    for sql in statements:
         preamble = f"> {sql}" if is_show_favorite_query() else None
         sql = normalize_use(sql)
         is_special = False
@@ -740,19 +743,25 @@ def is_favorite_save_command(statement: str) -> bool:
     return len(parts) >= 2 and parts[0].lower() in (r'\favorite', '/favorite') and parts[1].lower() == 'save'
 
 
-def expand_favorite_run_command(statement: str) -> str | None:
-    """Return the SQL of the favorite query which the statement runs, or None."""
+def _favorite_run_argument(statement: str) -> str:
+    """Return the name and arguments of the favorite query which the statement runs, or an empty string."""
     command, _verbosity, arg = parse_special_command(statement)
     if command.lower() in (r'\favorite', '/favorite'):
         args = arg.split(maxsplit=1)
-        if len(args) != 2 or args[0].lower() != 'run':
-            return None
-        arg = args[1]
-    elif command not in (r'\f', '/f'):
-        return None
+        return args[1] if len(args) == 2 and args[0].lower() == 'run' else ''
+    return arg if command in (r'\f', '/f') else ''
+
+
+def expand_favorite_run_command(statement: str) -> str | None:
+    """Return the SQL of the favorite query which the statement runs, or None."""
     # SQLExecute.run() also removes \x, and then \G or \g, from the end.
-    arg = arg.removesuffix(r'\x').rstrip()
-    arg = arg.removesuffix(r'\G').removesuffix(r'\g').rstrip()
+    if statement.endswith(r'\x'):
+        statement = statement[:-2].strip()
+    if statement.endswith((r'\G', r'\g')):
+        statement = statement[:-2].strip()
+    arg = _favorite_run_argument(statement)
+    if not arg:
+        return None
     try:
         query, _error = expand_favorite_query(arg)
     except Exception:
@@ -1221,8 +1230,7 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
             clear_screen = True
             continue
         statement = f"{left_arg} {arg}"
-    # A favorite query can't run here, so there is nothing to confirm.
-    destructive_prompt = None if expand_favorite_run_command(statement) else confirm_destructive_query(DESTRUCTIVE_KEYWORDS, statement)
+    destructive_prompt = confirm_destructive_query(DESTRUCTIVE_KEYWORDS, statement)
     if destructive_prompt is False:
         click.secho("Wise choice!")
         return

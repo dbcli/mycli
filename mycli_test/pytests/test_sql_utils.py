@@ -867,11 +867,9 @@ def favorite_queries(monkeypatch) -> None:
         'by_id': 'update t set a = 1{% if kv.id %} where id = {{ kv.id }}{% endif %}',
         'note': 'select 1 -- note',
         'column': 'select begin from t',
-        'outer': 'select 1; /f by_table delete',
-        'long': 'select 1; ' * 1001 + '/f cleanup',
         'list': ['delete from t', 'select 1'],
-        'loop': '/f loop; /f loop',
-        'longer': '/f longer "$1 x"',
+        'outer': 'select 1; /f cleanup',
+        'loop': '/f loop',
     }
     monkeypatch.setattr(FavoriteQueries, 'instance', FavoriteQueries({'favorite_queries': queries}), raising=False)
 
@@ -891,11 +889,9 @@ def favorite_queries(monkeypatch) -> None:
         # One favorite doesn't hide the next one.
         ('/f note; /f cleanup', True),
         ('/f column; /f cleanup', True),
-        ('/f outer', True),
-        # These favorites run themselves.
-        ('/f loop', False),
-        ('/f longer x', False),
         # These give an error.
+        ('/f outer', False),
+        ('/f loop', False),
         ('/f missing', False),
         ('/f list', False),
         ('/f cleanup unexpected_argument', False),
@@ -913,16 +909,10 @@ def test_is_destructive_checks_favorite_queries(favorite_queries, sql: str, expe
     assert is_destructive(['delete', 'update'], sql) is expected
 
 
-@pytest.mark.parametrize('sql', ['/f report; ' * 1001 + '/f cleanup', '/f long'], ids=['many favorites', 'long favorite'])
-def test_is_destructive_checks_favorite_query_after_many_queries(favorite_queries, sql: str) -> None:
-    assert is_destructive(['delete'], sql) is True
-
-
 def test_is_destructive_splits_favorite_query_at_semicolon(favorite_queries, monkeypatch) -> None:
     monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', '$$')
 
     assert is_destructive(['delete'], 'select 1$$ /f cleanup$$') is True
-    assert is_destructive(['delete'], 'select 1$$ /f outer$$') is True
 
 
 @pytest.mark.parametrize(
