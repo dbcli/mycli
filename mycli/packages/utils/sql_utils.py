@@ -12,7 +12,8 @@ import sqlparse
 from sqlparse.sql import Function, Identifier, IdentifierList, Token, TokenList
 from sqlparse.tokens import DML, Assignment, Comment, Keyword, Name, Operator, Punctuation, Whitespace
 
-from mycli.packages.utils.sqlparse_utils import split_statements, use_mysql_lexer_patterns
+from mycli.packages.utils.split_utils import split_statements
+from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
@@ -568,7 +569,7 @@ def _split_queries(queries: str) -> list[str]:
     # can also occur by chance, such as "//" between two comments.
     split = [query.removesuffix(';') for query in split_statements(queries)]
     if delimiter != ';':
-        by_delimiter = sqlparse.split(queries.replace(delimiter, ';'))
+        by_delimiter = split_statements(queries.replace(delimiter, ';'), blocks=False)
         split += [query.removesuffix(';').replace(';', delimiter) for query in by_delimiter]
     return split
 

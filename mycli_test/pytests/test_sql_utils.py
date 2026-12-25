@@ -1184,3 +1184,8 @@ def test_extract_physical_tables_preserves_non_cte_statement_order() -> None:
         ('app', 'second_table', None),
         (None, 'third_table', None),
     ]
+
+
+def test_destructive_statement_after_a_name_begin() -> None:
+    assert is_destructive(['drop'], 'select begin from t; drop table t;') is True
+    assert is_destructive(['drop'], 'create procedure p() begin select 1; drop table t; end;') is False
