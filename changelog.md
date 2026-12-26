@@ -20,6 +20,7 @@ Bug Fixes
 * Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 * Keep smart completion on or off as set with F2 when completions are refreshed.
+* Show the right version of MariaDB Enterprise Server at startup.
 * Keep `ssl_mode=off` in `/dsn show --more` and `/dsn save --more`.
 
 
