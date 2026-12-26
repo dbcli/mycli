@@ -59,6 +59,14 @@ def test_list_path_lists_sql_files_and_directories(tmp_path: Path) -> None:
     assert path_utils.list_path(str(tmp_path / 'missing')) == []
 
 
+def test_list_path_sorts_directory_names_before_adding_slashes(tmp_path: Path) -> None:
+    for name in ('db-2', 'db', 'archive.sql'):
+        (tmp_path / name).mkdir()
+    (tmp_path / 'z.sql').touch()
+
+    assert path_utils.list_path(str(tmp_path)) == ['z.sql', 'archive.sql/', 'db/', 'db-2/']
+
+
 def test_complete_path_and_parse_path() -> None:
     assert path_utils.complete_path('abc', '') == 'abc'
     assert path_utils.complete_path('abcdef', 'abc') == 'abcdef'
@@ -215,14 +223,15 @@ def test_suggest_path_by_prefix_skips_unreadable_directory(monkeypatch: pytest.M
     (tmp_path / 'my_dumps').mkdir()
     (tmp_path / 'my_dumps' / 'a.sql').touch()
     (tmp_path / 'my_private').mkdir()
-    real_listdir = os.listdir
+    (tmp_path / 'my_private' / 'a.sql').touch()
+    real_scandir = os.scandir
 
-    def listdir(path: str) -> list[str]:
+    def scandir(path: str) -> Any:
         if os.path.basename(path) == 'my_private':
             raise PermissionError(13, 'Permission denied', path)
-        return real_listdir(path)
+        return real_scandir(path)
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(path_utils.os, 'listdir', listdir)
+    monkeypatch.setattr(path_utils.os, 'scandir', scandir)
 
     assert path_utils.suggest_path_by_prefix('./my/a') == ['./my_dumps/a.sql']

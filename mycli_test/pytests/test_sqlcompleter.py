@@ -49,6 +49,19 @@ def test_invalid_completion_tiebreaker_falls_back_to_frecency() -> None:
     assert completer.completion_config_errors == ['Invalid completion_tiebreaker; using frecency.']
 
 
+def test_builtin_functions_are_local_to_each_completer() -> None:
+    tidb = SQLCompleter()
+    original = tidb.functions.copy()
+    tidb.extend_functions(tidb.tidb_functions, builtin=True)
+
+    assert tidb.functions == original + tidb.tidb_functions
+    assert tidb.escape_name('tidb_version') == '`tidb_version`'
+    mysql = SQLCompleter()
+    assert mysql.functions == original
+    assert mysql.escape_name('tidb_version') == 'tidb_version'
+    assert mysql.escape_name('coalesce') == '`coalesce`'
+
+
 def test_extend_builtin_functions_ignores_generator() -> None:
     completer = make_completer()
     original_functions = completer.functions.copy()

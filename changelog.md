@@ -8,12 +8,14 @@ Breaking Changes
 
 Features
 --------
-Support `--warn-batch` confirmation on Windows.
+* Support `--warn-batch` confirmation on Windows.
 * Show completions faster after long unbroken strings of text.
 * Process comments and multiline strings faster in batch input and `/source`.
 * Ask before running a favorite query with a destructive statement, as for typed SQL.
 * Give an error when a favorite query runs another favorite query.
 * Don't ask about destructive statements when only saving a favorite query.
+* Complete file names faster in directories with many entries.
+* Load table and column completions faster on databases with large schemas.
 
 
 Bug Fixes
@@ -22,6 +24,7 @@ Bug Fixes
 * Accept only one of `\G`, `\g` and `\x` after a statement, not `\G\x`.
 * Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
+* Keep smart completion on or off as set with F2 when completions are refreshed.
 * Complete quoted file names in `tee` and `\o`, and any file name after `tee -o`.
 
 
