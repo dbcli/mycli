@@ -58,6 +58,10 @@ def test_nested_spaced_favorite_section_keeps_list_parsing() -> None:
         '''SELECT '#tag', "value"''',
         "SELECT 1,\n'#tag'",
         'SELECT \'"""\' AS quoted',
+        # Four single quotes are a string with one single quote in it.
+        "SELECT CONCAT(\n  '''',\n  name,\n  ''''\n) FROM users",
+        "SELECT CONCAT(\n  '''',\n  name,\n  ''''\n) AS \"quoted name\"",
+        "SELECT '''a''' # quoted",
     ],
 )
 def test_save_and_reload_quoted_query(tmp_path: Path, query: str) -> None:
@@ -771,6 +775,32 @@ def test_delete_restores_runtime_query_after_write_failure() -> None:
     with pytest.raises(OSError, match='write failed'):
         favorites.delete('existing')
 
+    assert config['favorite_queries'] == {'existing': 'select 1'}
+
+
+@pytest.mark.parametrize(
+    'broken',
+    (
+        'report = select id\n  from orders\n  where total > 5\n',
+        'report = \'\'\'select id\nfrom orders\n',
+        '[favorite_queries]\nreport = select 1\n',
+        'existing = select 2\n',
+    ),
+    ids=('unquoted lines', 'unclosed quotes', 'repeated section', 'repeated name'),
+)
+def test_save_and_delete_keep_user_config_file_with_parsing_errors(tmp_path: Path, broken: str) -> None:
+    config_file = tmp_path / 'myclirc'
+    original = f'[favorite_queries]\nexisting = select 1\n{broken}'
+    config_file.write_text(original, encoding='utf-8')
+    config = DummyConfig({'favorite_queries': {'existing': 'select 1'}})
+    favorites = FavoriteQueries(config, str(config_file))
+
+    with pytest.raises(OSError, match='Unable to parse line'):
+        favorites.save('new', 'select 3')
+    with pytest.raises(OSError, match='Unable to parse line'):
+        favorites.delete('existing')
+
+    assert config_file.read_text(encoding='utf-8') == original
     assert config['favorite_queries'] == {'existing': 'select 1'}
 
 

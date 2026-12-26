@@ -618,12 +618,14 @@ def _first_word(query: str) -> str:
 
 
 def normalize_use(sql: str) -> str:
-    """Rewrite a USE statement which isn't recognized as a special command.
+    """Rewrite a USE statement which the special command can't handle as it is.
 
-    "/* c */ USE db" and "USE\\ndb" give "use db", for example.
+    "/* c */ USE db", "USE\\ndb" and "USE db -- c" give "use db", for example.
     Other statements, and any with an executable comment, are returned unchanged.
     """
-    if not re.match(r'/\*|--|#|use(?:[^\S ]|`|/\*)', sql, re.IGNORECASE) or re.search(r'/\*M?!', sql):
+    # Without a comment, the special command also takes an unquoted name such as foo#bar.
+    needs_rewrite = re.match(r'/\*|--|#|use(?:[^\S ]|`|.*?(?:/\*|[\s;`](?:--|#)))', sql, re.IGNORECASE | re.DOTALL)
+    if not needs_rewrite or re.search(r'/\*M?!', sql):
         return sql
     tt = sqlglot.tokens.TokenType
     try:

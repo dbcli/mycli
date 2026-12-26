@@ -379,6 +379,41 @@ def test_handle_llm_wraps_context_errors(mock_llm, executor, monkeypatch) -> Non
         handle_llm(r"/llm 'Top 10?'", executor, "mysql", 0, 0)
 
 
+@pytest.mark.parametrize(
+    'text',
+    [
+        "/llm what's the biggest table?",
+        '/llm Most visited urls?\\',
+    ],
+)
+@patch('mycli.packages.special_commands.llm.ensure_mycli_template')
+@patch('mycli.packages.special_commands.llm.sql_using_llm')
+def test_handle_llm_sends_unparsable_text_as_question(mock_sql_using_llm, mock_ensure_template, text: str, monkeypatch) -> None:
+    monkeypatch.setattr(llm_module, 'LLM_IMPORTED', True)
+    mock_sql_using_llm.return_value = ('CTX', 'SELECT 1;')
+
+    context, sql, _ = handle_llm(text, None, 'mysql', 0, 0)
+
+    assert (context, sql) == ('CTX', 'SELECT 1;')
+    assert mock_sql_using_llm.call_args.kwargs['question'] == text.split(' ', 1)[1]
+
+
+@pytest.mark.parametrize(
+    ('text', 'reason'),
+    [
+        ("/ai -c and last month's?", 'No closing quotation'),
+        ("/llm prompt what's up", 'No closing quotation'),
+        ("/llm -m gpt what's up", 'No closing quotation'),
+    ],
+)
+def test_handle_llm_reports_unparsable_arguments(text: str, reason: str, monkeypatch) -> None:
+    monkeypatch.setattr(llm_module, 'LLM_IMPORTED', True)
+
+    # The REPL prints a RuntimeError, but any other exception ends the session.
+    with pytest.raises(RuntimeError, match=f'Cannot parse /llm arguments: {reason}'):
+        handle_llm(text, None, 'mysql', 0, 0)
+
+
 def test_is_llm_command():
     # Valid llm command variants
     for cmd in ["/llm", "/ai"]:
