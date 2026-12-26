@@ -742,6 +742,8 @@ def _edit_favorite_query(name: str) -> list[SQLResult]:
         return [SQLResult(status=f'No favorite query: {name}')]
 
     try:
+        # Check this first, as the edited text would be lost.
+        FavoriteQueries.instance.check_config_file()
         edited_query = click.edit(query, extension='.sql')
         if edited_query is None:
             return [SQLResult(status=f'{name}: Not Changed.')]
