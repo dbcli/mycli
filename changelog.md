@@ -12,6 +12,7 @@ Features
 * Accept batch statements of up to 100,000 lines, and add `max_statement_lines` in `[batch]`.
 * Check long `UPDATE` and `WITH` statements for destructive commands much faster.
 * Run a multi-row `INSERT` at the prompt, in batch input and in `/source` without a long delay.
+* Ability to apply `\G`, `\g` or `\x` after a statement inside a favorite query.
 
 
 Bug Fixes
@@ -41,6 +42,7 @@ Bug Fixes
 * Show the output of `/system` and other special commands run from a favorite query.
 * Open quoted file names with spaces in `\e`, and quote such names when completing them.
 * Reject a negative or non-finite `/watch` interval before running the query.
+* Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
 * Accept a comment in `USE`, such as `USE db -- comment`.
 
 
