@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Save, edit and delete favorites and DSN aliases with quoted names, or names such as `a=b`.
+* Ask for `--warn-batch` confirmation on Windows, instead of failing to open `/dev/tty`.
 
 
 Internal

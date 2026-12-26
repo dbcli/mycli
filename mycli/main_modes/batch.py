@@ -12,6 +12,7 @@ from prompt_toolkit.shortcuts.progress_bar import formatters as progress_bar_for
 import pymysql
 from yaspin import yaspin
 
+from mycli.compat import tty_path
 from mycli.packages.utils.batch_utils import statements_from_filehandle
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
 from mycli.packages.utils.sql_utils import is_destructive
@@ -138,7 +139,7 @@ def dispatch_batch_statements(
     if cli_args.warn_batch and is_destructive(mycli.destructive_keywords, statements):
         try:
             # this seems to work, even though we are reading from stdin above
-            sys.stdin = open('/dev/tty')
+            sys.stdin = open(tty_path())
             execution_confirmed = confirm_destructive_query(mycli.destructive_keywords, statements)
         except (IOError, OSError) as e:
             mycli.logger.warning('Unable to open TTY as stdin.')
