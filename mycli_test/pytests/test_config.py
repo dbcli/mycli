@@ -266,6 +266,16 @@ def test_quote_preserving_config_retains_triple_quoted_values(quote: str, value:
     assert output.getvalue().decode('utf-8') == text
 
 
+@pytest.mark.parametrize('value', ['"a", b', '"a", b # comment', '"a" b', '"a'])
+def test_quote_preserving_config_retains_values_which_need_list_parsing(value: str) -> None:
+    text = f'[main]\nitems = {value}\nlast = yes\n'
+    config = read_config_file(StringIO(text), preserve_quotes=True)
+    assert config is not None
+    output = BytesIO()
+    config.write(output)
+    assert output.getvalue().decode('utf-8') == text
+
+
 def test_quote_preserving_config_quotes_new_marked_value() -> None:
     config = read_config_file(StringIO('[favorite_queries]\n'), preserve_quotes=True)
     assert config is not None
@@ -403,6 +413,14 @@ def test_read_config_file_recovers_from_invalid_multiline_value(caplog: pytest.L
     assert config['favorite_queries'] == {'valid': 'SELECT 1'}
     assert 'Unable to parse line 3' in caplog.text
     assert 'Using successfully parsed config values.' in caplog.text
+
+
+def test_read_config_file_never_returns_a_partial_config_for_writing(tmp_path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[main]\nfirst\nsecond\nthird = yes\n', encoding='utf-8')
+
+    with pytest.raises(OSError, match=r"Unable to parse line 2 of config file '.*myclirc', so it was not changed\."):
+        read_config_file(str(config_file), preserve_quotes=True)
 
 
 def test_read_config_file_can_raise_io_errors(monkeypatch) -> None:

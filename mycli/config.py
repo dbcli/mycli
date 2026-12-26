@@ -107,6 +107,13 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
         parsed, comment, end_index = super()._multiline(value, infile, cur_index, maxline)
         return TripleQuotedConfigValue(parsed, value[:3]), comment, end_index
 
+    def _handle_value(self, value: str) -> tuple[str, str | None]:
+        try:
+            return super()._handle_value(value)
+        except SyntaxError:
+            # Keep the text of values which need list parsing, such as `"a", b`.
+            return value, None
+
     def _quote(self, value: str, multiline: bool = True) -> str:
         if isinstance(value, TripleQuotedConfigValue):
             if value.quote is not None:
@@ -155,6 +162,10 @@ def read_config_file(
     not unquoted. We are disabling list_values when reading MySQL config files
     so we can correctly interpret commas in passwords.
 
+    Set *preserve_quotes* to read a config which will be written back. As a
+    partial config would delete lines from the file, parsing errors are raised
+    as ``OSError``.
+
     Set *raise_errors* to propagate parsing and I/O errors instead of logging
     them and returning a partial config or ``None``.
 
@@ -171,6 +182,8 @@ def read_config_file(
     except ConfigObjError as e:
         if raise_errors:
             raise
+        if preserve_quotes:
+            raise OSError(f"Unable to parse line {e.errors[0].line_number} of config file '{f}', so it was not changed.") from e
         log(logger, logging.WARNING, "Unable to parse line {0} of config file '{1}'.".format(e.line_number, f))
         log(logger, logging.WARNING, "Using successfully parsed config values.")
         return e.config
