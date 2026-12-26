@@ -1081,6 +1081,26 @@ def test_editor_completion_quotes_paths_with_spaces(completer, complete_event, t
     assert result == [Completion(text='"spaced dir/file.sql"', start_position=-14)]
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX quoting expectations')
+def test_tee_and_once_completion_quotes_paths(completer, complete_event, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'spaced dir').mkdir()
+    (tmp_path / 'spaced dir' / 'file.csv').touch()
+    (tmp_path / '-old.csv').touch()
+
+    text = 'tee spaced'
+    result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
+    assert result == [Completion(text="'./spaced dir/", start_position=-6)]
+
+    text = r'\o -o "spaced dir/fi'
+    result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
+    assert result == [Completion(text='"spaced dir/file.csv"', start_position=-14)]
+
+    text = "tee '-o"
+    result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
+    assert result == [Completion(text="'./-old.csv'", start_position=-3)]
+
+
 def test_non_source_file_completion_uses_current_path_token(completer, complete_event, monkeypatch):
     from mycli.packages.completion import sql_completer
 

@@ -322,7 +322,7 @@ def test_tee_and_once_files_are_opened_as_utf8(tmp_path: Path) -> None:
 
 @pytest.mark.skipif('wsl2' in platform.uname().release.lower(), reason='todo: unknown')
 def test_tee_command_error():
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError):
         mycli.packages.special_commands.execute(None, "tee")
 
     with pytest.raises(OSError):
@@ -352,7 +352,7 @@ def test_special_favorite_query(favorite_queries_instance) -> None:
 
 
 def test_once_command():
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError):
         mycli.packages.special_commands.execute(None, "/once")
 
     with pytest.raises(OSError):
@@ -428,22 +428,33 @@ def test_parseargfile():
         ('"my logs/out.txt"', ('my logs/out.txt', 'a')),
         ("'my logs/out.txt'", ('my logs/out.txt', 'a')),
         ('-o "my logs/out.txt"', ('my logs/out.txt', 'w')),
-        ('  my logs/out.txt  ', ('my logs/out.txt', 'a')),
+        ('  logs/out.txt  ', ('logs/out.txt', 'a')),
+        ('logs/out.txt -o', ('logs/out.txt', 'w')),
+        ('-- -out.txt', ('-out.txt', 'a')),
     ],
 )
-def test_parseargfile_quoted_filename(arg: str, expected: tuple[str, str]) -> None:
+def test_parseargfile_arguments(arg: str, expected: tuple[str, str]) -> None:
     assert io_commands.parseargfile(arg) == expected
+
+
+def test_parseargfile_preserves_windows_backslashes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(io_commands, 'WIN', True)
+
+    assert io_commands.parseargfile(r'C:\logs\out.txt') == (r'C:\logs\out.txt', 'a')
+    assert io_commands.parseargfile(r'-o "C:\my logs\out.txt"') == (r'C:\my logs\out.txt', 'w')
 
 
 @pytest.mark.parametrize(
     ('arg', 'message'),
     [
-        ("'out.txt' extra", 'Only one filename is allowed. Quote a filename with spaces.'),
+        ('my logs/out.txt', 'Unrecognized arguments: logs/out.txt. Quote a filename with spaces.'),
+        ("'out.txt' extra", 'Unrecognized arguments: extra. Quote a filename with spaces.'),
+        ('-a out.txt', 'Unrecognized arguments: -a. Quote a filename with spaces.'),
         ("'out.txt", 'Invalid filename: No closing quotation.'),
     ],
 )
-def test_parseargfile_bad_quoted_filename(arg: str, message: str) -> None:
-    with pytest.raises(OSError, match=message):
+def test_parseargfile_bad_arguments(arg: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
         io_commands.parseargfile(arg)
 
 
@@ -465,12 +476,10 @@ def test_tee_and_once_open_quoted_filename_with_spaces(monkeypatch, tmp_path: Pa
 
 
 def test_parseargfile_no_file():
-    """Test that parseargfile raises a TypeError if there is no filename."""
-    with pytest.raises(TypeError):
-        mycli.packages.special_commands.io_commands.parseargfile("")
-
-    with pytest.raises(TypeError):
-        mycli.packages.special_commands.io_commands.parseargfile("-o ")
+    """Test that parseargfile raises a ValueError if there is no filename."""
+    for arg in ('', '-o', '""'):
+        with pytest.raises(ValueError, match='You must provide a filename.'):
+            mycli.packages.special_commands.io_commands.parseargfile(arg)
 
 
 @dbtest

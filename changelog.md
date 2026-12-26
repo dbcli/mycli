@@ -1,6 +1,11 @@
 Upcoming (TBD)
 ==============
 
+Breaking Changes
+--------
+* Require file names with spaces to be quoted in `tee` and `\o`, as in `/source`.
+
+
 Features
 --------
 Support `--warn-batch` confirmation on Windows.
@@ -17,6 +22,7 @@ Bug Fixes
 * Accept only one of `\G`, `\g` and `\x` after a statement, not `\G\x`.
 * Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
+* Complete quoted file names in `tee` and `\o`, and any file name after `tee -o`.
 
 
 Internal

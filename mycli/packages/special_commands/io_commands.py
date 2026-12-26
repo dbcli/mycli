@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 from collections.abc import Callable
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 import locale
@@ -11,7 +12,7 @@ import shlex
 import signal
 import subprocess
 from time import sleep
-from typing import IO, Any, Generator, Iterable, Iterator
+from typing import IO, Any, Generator, Iterable, Iterator, NoReturn
 from uuid import uuid4
 
 import click
@@ -963,28 +964,30 @@ def execute_system_command(arg: str, **_) -> list[SQLResult]:
         return [SQLResult(status=f"OSError: {e.strerror}")]
 
 
+class _FileArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        raise ValueError(f'{message[0].upper()}{message[1:]}. Quote a filename with spaces.')
+
+
+_FILE_ARGUMENT_PARSER = _FileArgumentParser(add_help=False, allow_abbrev=False)
+_FILE_ARGUMENT_PARSER.add_argument('-o', dest='mode', action='store_const', const='w', default='a')
+_FILE_ARGUMENT_PARSER.add_argument('filename', nargs='?')
+
+
 def parseargfile(arg: str) -> tuple[str, str]:
-    if arg.startswith("-o "):
-        mode = "w"
-        filename = arg[3:].strip()
-    else:
-        mode = "a"
-        filename = arg.strip()
+    try:
+        arguments = shlex.split(arg, posix=not WIN)
+    except ValueError as e:
+        raise ValueError(f'Invalid filename: {e}.') from None
 
-    # A quoted name is one word, as in /source. An unquoted name is kept whole.
-    if filename.startswith(('"', "'")):
-        try:
-            words = shlex.split(filename, posix=not WIN)
-        except ValueError as e:
-            raise OSError(f'Invalid filename: {e}.') from None
-        if len(words) != 1:
-            raise OSError('Only one filename is allowed. Quote a filename with spaces.')
-        filename = _strip_matching_quotes(words[0]) if WIN else words[0]
-
+    parsed = _FILE_ARGUMENT_PARSER.parse_args(arguments)
+    filename = parsed.filename or ''
+    if WIN:
+        filename = _strip_matching_quotes(filename)
     if not filename:
-        raise TypeError("You must provide a filename.")
+        raise ValueError('You must provide a filename.')
 
-    return (os.path.expanduser(filename), mode)
+    return (os.path.expanduser(filename), parsed.mode)
 
 
 @special_command(

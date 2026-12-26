@@ -62,6 +62,7 @@ from mycli.packages.completion.completion_engine import (
 )
 
 SOURCE_FILE_SUGGESTION = {'type': 'file_name', 'quote_spaces': True, 'source_filename': ''}
+OUTPUT_FILE_SUGGESTION = {'type': 'file_name', 'all_files': True, 'quote_spaces': True, 'source_filename': ''}
 
 
 def sorted_dicts(dicts):
@@ -1171,12 +1172,18 @@ def test_suggest_type_handles_parser_results_shorter_than_cursor(monkeypatch):
         ('source -- ', [SOURCE_FILE_SUGGESTION]),
         ('source -- query.sql', [{'type': 'file_name', 'quote_spaces': True, 'source_filename': 'query.sql'}]),
         ('source first.sql second.sql', []),
-        ('\\o ', [{'type': 'file_name', 'all_files': True}]),
-        ('/o ', [{'type': 'file_name', 'all_files': True}]),
-        ('\\once ', [{'type': 'file_name', 'all_files': True}]),
-        ('/once ', [{'type': 'file_name', 'all_files': True}]),
-        ('tee ', [{'type': 'file_name', 'all_files': True}]),
-        ('/tee ', [{'type': 'file_name', 'all_files': True}]),
+        ('\\o ', [OUTPUT_FILE_SUGGESTION]),
+        ('/o ', [OUTPUT_FILE_SUGGESTION]),
+        ('\\once ', [OUTPUT_FILE_SUGGESTION]),
+        ('/once ', [OUTPUT_FILE_SUGGESTION]),
+        ('tee ', [OUTPUT_FILE_SUGGESTION]),
+        ('/tee ', [OUTPUT_FILE_SUGGESTION]),
+        ('tee -o ', [OUTPUT_FILE_SUGGESTION]),
+        ('tee lo', [OUTPUT_FILE_SUGGESTION | {'source_filename': 'lo'}]),
+        ('\\o -o "my ', [OUTPUT_FILE_SUGGESTION | {'source_filename': '"my '}]),
+        ('tee -', []),
+        ('tee out.txt ', []),
+        ('tee my lo', []),
         ('/e ', [{'type': 'file_name', 'quote_spaces': True, 'source_filename': ''}]),
         ('/edit ', [{'type': 'file_name', 'quote_spaces': True, 'source_filename': ''}]),
         ('\\e "my queries/r', [{'type': 'file_name', 'quote_spaces': True, 'source_filename': '"my queries/r'}]),
@@ -2385,6 +2392,20 @@ def test_cross_join():
 def test_after_as(expression):
     suggestions = suggest_type(expression, expression)
     assert set(suggestions) == set()
+
+
+@pytest.mark.parametrize(
+    ('text', 'filename'),
+    [
+        ('tee -o ', ''),
+        ('tee -o lo', 'lo'),
+        ('tee -o "my lo', '"my lo'),
+        ('select 1; tee -o lo', 'lo'),
+        ('tee C:\\logs\\ou', 'C:\\logs\\ou'),
+    ],
+)
+def test_tee_is_file(text, filename):
+    assert suggest_type(text, text) == [OUTPUT_FILE_SUGGESTION | {'source_filename': filename}]
 
 
 @pytest.mark.parametrize(
