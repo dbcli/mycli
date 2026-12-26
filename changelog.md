@@ -43,6 +43,7 @@ Bug Fixes
 * Open quoted file names with spaces in `\e`, and quote such names when completing them.
 * Reject a negative or non-finite `/watch` interval before running the query.
 * Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
+* Accept a comment in `USE`, such as `USE db -- comment`.
 
 
 Internal

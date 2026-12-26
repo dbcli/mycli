@@ -456,6 +456,8 @@ def test_reconnect_with_same_database(executor):
         (f'/* c */ USE {DEFAULT_DATABASE}', DEFAULT_DATABASE),
         (f'USE\n{DEFAULT_DATABASE}', DEFAULT_DATABASE),
         (f'-- c\nUSE {DEFAULT_DATABASE}; USE {DATABASE}', DATABASE),
+        (f'USE {DATABASE} -- c\n', DATABASE),
+        (f'USE {DATABASE} /* c */', DATABASE),
         # The server has no database selected after the DROP (#756).
         (f'DROP DATABASE {DATABASE}; CREATE DATABASE {DATABASE}; USE {DATABASE}', DATABASE),
     ],
