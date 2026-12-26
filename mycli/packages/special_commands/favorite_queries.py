@@ -11,6 +11,7 @@ from jinja2 import meta, nodes
 from jinja2.sandbox import SandboxedEnvironment
 
 from mycli.config import TripleQuotedConfigValue, log, read_config_file, read_config_files
+from mycli.packages.utils.terminator import EXPANDED, EXPLORER
 
 logger = logging.getLogger(__name__)
 
@@ -287,8 +288,8 @@ Examples:
         query = query.lstrip(' \t\n\r')
         query = query.rstrip(' \t\n\r')
         query = query.removesuffix(';')
-        query = query.removesuffix(r'\G')
-        query = query.removesuffix(r'\x')
+        query = query.removesuffix(EXPANDED.text)
+        query = query.removesuffix(EXPLORER.text)
         query = query.rstrip(' \t\n\r')
         return query
 
@@ -300,6 +301,10 @@ Examples:
         if config is None:
             raise OSError(f"Unable to read config file '{os.path.expanduser(self.config_file)}'.")
         return config
+
+    def check_config_file(self) -> None:
+        """Raise ``OSError`` if queries can't be saved to the config file."""
+        self._config_for_write()
 
     def _set_query(self, config: Any, name: str, query: str) -> None:
         if self.section_name not in config:

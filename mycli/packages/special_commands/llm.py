@@ -239,7 +239,14 @@ def handle_llm(
         raise FinishIteration(results=[SQLResult(preamble=NEED_DEPENDENCIES)])
     if arg.strip().lower() in ['', 'help', '/help', '?', r'\?', '/?']:
         raise FinishIteration(results=[SQLResult(preamble=USAGE)])
-    parts = shlex.split(arg)
+    try:
+        parts = shlex.split(arg)
+    except ValueError as e:
+        # Such as an apostrophe in an unquoted question. The question itself is sent as typed.
+        words = arg.split()
+        if '-c' in words or words[0].startswith('-') or words[0] in cli_commands():
+            raise RuntimeError(f'Cannot parse /llm arguments: {e}. Try putting the question in quotes: /llm "<question>"') from e
+        parts = []
     restart = False
     if "-c" in parts:
         capture_output = True

@@ -118,6 +118,22 @@ def test_statements_from_filehandle_handles_delimiter_blocks() -> None:
 
 
 @pytest.mark.parametrize(
+    ('argument', 'delimiter'),
+    [
+        ("'//'", '//'),
+        ('";;"', ';;'),
+        ('"; ;"', '; ;'),
+        ('`//`', '`//`'),
+    ],
+)
+def test_custom_delimiter_argument_in_batch_input(argument: str, delimiter: str) -> None:
+    routine = f'CREATE PROCEDURE p()\nBEGIN\n  SELECT 1; -- {delimiter}\nEND'
+    sql = f'DELIMITER {argument}\n{routine}{delimiter}\nDELIMITER ;\nCALL p();\n'
+
+    assert collect_statements(sql) == [(routine, 0), ('CALL p();', 1)]
+
+
+@pytest.mark.parametrize(
     ('delimiter', 'query'),
     [
         ('//', "SELECT 'https://\nexample.test'"),
@@ -224,7 +240,7 @@ def test_statements_from_filehandle_ends_command_with_hidden_semicolon_at_newlin
     ]
 
 
-@pytest.mark.parametrize('command', ['DELIMITER //', 'use mysql'])
+@pytest.mark.parametrize('command', ['DELIMITER //', 'DELIMITER "; ;"', 'use mysql'])
 def test_statements_from_filehandle_preserves_commands_inside_multiline_string(command: str) -> None:
     query = f"select 'first\n{command}\nlast';"
 
@@ -333,3 +349,32 @@ def test_statements_from_filehandle_keeps_backslash_g_inside_string() -> None:
     query = "select 'a\\G\nb\\g'\n, 2;"
 
     assert collect_statements(f'{query}\nselect 2;\n') == [(query, 0), ('select 2;', 1)]
+
+
+@pytest.mark.parametrize(
+    'query',
+    [
+        ''.join(f'-- INSERT INTO t VALUES ({i});\n' for i in range(100)) + 'SELECT 1;',
+        '/*\n' + ''.join(f'INSERT INTO t VALUES ({i});\n' for i in range(100)) + '*/\nSELECT 1;',
+        "SELECT '\n" + ''.join(f'color: #{i:06x};\n' for i in range(100)) + "';",
+        'INSERT INTO t VALUES\n' + '\n'.join(f"({i}, 'v') /* row {i} */," for i in range(100)) + "\n(100, 'v');",
+    ],
+)
+def test_statements_from_filehandle_avoids_quadratic_retokenizing(monkeypatch, query: str) -> None:
+    total_chars = 0
+    original_tokenize = batch_utils.sqlglot.tokenize
+
+    def counting_tokenize(sql: str, read: str) -> list:
+        nonlocal total_chars
+        total_chars += len(sql)
+        return original_tokenize(sql, read=read)
+
+    monkeypatch.setattr(batch_utils.sqlglot, 'tokenize', counting_tokenize)
+
+    assert collect_statements(f'{query}\nSELECT 2;\n') == [(query, 0), ('SELECT 2;', 1)]
+    assert total_chars < len(query) * 5
+
+
+def test_statements_from_filehandle_clears_closer_when_quote_closes_without_semicolon() -> None:
+    query = "SELECT 'first;\nsecond'\n;"
+    assert collect_statements(f'{query}\nSELECT 2;\n') == [(query, 0), ('SELECT 2;', 1)]

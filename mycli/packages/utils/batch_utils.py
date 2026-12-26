@@ -5,17 +5,28 @@ import sqlglot
 from sqlglot.tokens import TokenType
 
 from mycli.packages.utils.split_utils import split_statements
+from mycli.packages.utils.terminator import EXPANDED, HORIZONTAL
 
 # Changed by max_statement_lines under [batch] in ~/.myclirc.
 MAX_MULTILINE_BATCH_STATEMENT = 100_000
 
-DELIMITER_RE = re.compile(r'^\s*delimiter\s+(\S+)\s*$', re.IGNORECASE)
+# As at the prompt, only single and double quotes can enclose a delimiter with spaces.
+DELIMITER_RE = re.compile(r"""^\s*delimiter\s+(?:'([^']+)'|"([^"]+)"|(\S+))\s*$""", re.IGNORECASE)
 # Client commands the vendor client ends at the newline, without a delimiter
 LINE_COMMAND_RE = re.compile(r'^\s*(/?use|/?source|[/\\]u|[/\\]\.)\s+\S', re.IGNORECASE)
 # A line can only end a statement if it has a ';' or G with nothing but whitespace or
 # a comment after it, or if it closes a block comment, which can follow an earlier ';'.
 # sqlglot also reads {# #} as a comment, and a quoted G after a backslash as \G.
 STATEMENT_END_RE = re.compile(r'''(;|g['"`]?)\s*(--|#|$)|\*/|#\}''', re.IGNORECASE)
+# Find an unclosed quote or block comment using the same rules as sqlglot's MySQL tokenizer.
+OPEN_DELIMITER_RE = re.compile(
+    r"""'(?:''|\\.|[^'\\]++)*+'|"(?:""|\\.|[^"\\]++)*+"|`(?:``|[^`]++)*+`|/\*(?:[^*]|\*(?!/))*+\*/|\{\#(?:[^#]|#(?!\}))*+\#\}|(?:\#|--)[^\r\n]*+|(?P<open>['"`]|/\*|\{\#)""",
+    re.DOTALL,
+)
+CLOSING_DELIMITERS = {
+    '/*': '*/',
+    '{#': '#}',
+}
 
 
 def set_max_statement_lines(lines: int) -> None:
@@ -55,6 +66,9 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
     line_counter = 0
     batch_counter = 0
     delimiter = ';'
+    scanned = 0
+    closer = ''
+    has_tokens = False
     for batch_text in file_h:
         line_counter += 1
         if MAX_MULTILINE_BATCH_STATEMENT and line_counter > MAX_MULTILINE_BATCH_STATEMENT:
@@ -64,12 +78,15 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             )
         # DELIMITER is a client command, as in the mysql client: switch delimiters, don't send it
         delimiter_match = DELIMITER_RE.match(batch_text)
-        if delimiter_match and not _has_tokens(statements):
-            delimiter = delimiter_match.group(1)
+        if delimiter_match and not has_tokens and not closer and not _has_tokens(statements[scanned:]):
+            delimiter = delimiter_match[1] or delimiter_match[2] or delimiter_match[3]
             statements = ''
             line_counter = 0
+            scanned = 0
+            closer = ''
+            has_tokens = False
             continue
-        if LINE_COMMAND_RE.match(batch_text) and not _has_tokens(statements):
+        if LINE_COMMAND_RE.match(batch_text) and not has_tokens and not closer and not _has_tokens(statements[scanned:]):
             command = batch_text.strip()
             terminated = command.endswith(delimiter)
             # `use` and `source` need no semicolon: they end where their line ends.
@@ -84,6 +101,9 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
                 batch_counter += 1
                 statements = ''
                 line_counter = 0
+                scanned = 0
+                closer = ''
+                has_tokens = False
                 continue
         statements += batch_text
         if delimiter != ';':
@@ -95,27 +115,48 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
                 batch_counter += 1
                 statements = ''
                 line_counter = 0
+                scanned = 0
+                closer = ''
+                has_tokens = False
             continue
+        # Wait for the matching quote or comment closer before re-tokenizing.
+        if closer:
+            if closer not in batch_text:
+                continue
+            closer = ''
         # Tokenizing everything again for every line is slow for long statements.
         if not STATEMENT_END_RE.search(batch_text):
             continue
         try:
-            tokens = sqlglot.tokenize(statements, read='mysql')
+            tokens = sqlglot.tokenize(statements[scanned:], read='mysql')
             if not tokens:
+                scanned = len(statements)
                 continue
             if tokens[-1].token_type == TokenType.SEMICOLON:
-                for statement in split_statements(statements, tokens):
+                for statement in split_statements(statements, tokens if scanned == 0 else None):
                     yield (statement, batch_counter)
                     batch_counter += 1
                 statements = ''
                 line_counter = 0
-            elif len(tokens) > 1 and tokens[-2].text == '\\' and tokens[-1].text in ('G', 'g'):
+                scanned = 0
+                closer = ''
+                has_tokens = False
+            elif len(tokens) > 1 and tokens[-2].text == '\\' and f'\\{tokens[-1].text}' in (EXPANDED.text, HORIZONTAL.text):
                 # \G and \g end a statement too, as in the vendor client
                 yield (statements.strip(), batch_counter)
                 batch_counter += 1
                 statements = ''
                 line_counter = 0
+                scanned = 0
+                closer = ''
+                has_tokens = False
+            elif tokens[-1].token_type == TokenType.COMMA:
+                # A trailing comma keeps the next line inside the current statement.
+                scanned += tokens[-1].start
+                has_tokens = True
         except sqlglot.errors.TokenError:
+            opened = next((match['open'] for match in OPEN_DELIMITER_RE.finditer(statements, scanned) if match['open']), '')
+            closer = CLOSING_DELIMITERS.get(opened, opened)
             continue
     if statements:
         for statement in split_statements(statements):

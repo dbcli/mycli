@@ -5,8 +5,10 @@ from typing import TYPE_CHECKING
 
 import click
 
+from mycli.compat import tty_path
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
 from mycli.packages.utils.sql_utils import is_destructive
+from mycli.packages.utils.terminator import find_terminator
 
 if TYPE_CHECKING:
     from mycli.client import MyCli
@@ -24,23 +26,19 @@ def main_execute_from_cli(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
         execute_sql = cli_args.execute
         if cli_args.format == 'csv':
             mycli.main_formatter.format_name = 'csv'
-            if execute_sql.endswith((r'\G', r'\g', r'\x')):
-                execute_sql = execute_sql[:-2]
         elif cli_args.format == 'tsv':
             mycli.main_formatter.format_name = 'tsv'
-            if execute_sql.endswith((r'\G', r'\g', r'\x')):
-                execute_sql = execute_sql[:-2]
         elif cli_args.format == 'table':
             mycli.main_formatter.format_name = 'ascii'
-            if execute_sql.endswith((r'\G', r'\g', r'\x')):
-                execute_sql = execute_sql[:-2]
         else:
             mycli.main_formatter.format_name = 'tsv'
+        if cli_args.format in ('csv', 'tsv', 'table') and (terminator := find_terminator(execute_sql)):
+            execute_sql = execute_sql.removesuffix(terminator.text)
 
         execution_confirmed: bool | None = True
         if cli_args.warn_batch and is_destructive(mycli.destructive_keywords, execute_sql):
             try:
-                sys.stdin = open('/dev/tty')
+                sys.stdin = open(tty_path())
                 execution_confirmed = confirm_destructive_query(mycli.destructive_keywords, execute_sql)
             except (IOError, OSError) as e:
                 mycli.logger.warning('Unable to open TTY as stdin.')

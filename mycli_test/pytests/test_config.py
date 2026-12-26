@@ -238,6 +238,25 @@ def test_init_commands_do_not_change_following_section_lists(section: str) -> No
     assert config['main']['items'] == ['a', 'b']
 
 
+@pytest.mark.parametrize(
+    'dsn',
+    [
+        'mysql://user:pass,word@localhost:3306/db',
+        'mysql://user@localhost/db?ssl_cipher=AES128-SHA,AES256-SHA',
+    ],
+)
+@pytest.mark.parametrize('line', ['prod = {}', 'prod = {} # A comment.', 'prod = "{}"'])
+def test_dsn_aliases_preserve_commas(dsn: str, line: str) -> None:
+    config = read_config_file(
+        StringIO(f'[alias_dsn]\n{line.format(dsn)}\n[main]\nitems = a, b\n'),
+        raise_errors=True,
+    )
+
+    assert config is not None
+    assert config['alias_dsn']['prod'] == dsn
+    assert config['main']['items'] == ['a', 'b']
+
+
 @pytest.mark.parametrize('section', ['init-commands', 'alias_dsn.init-commands'])
 def test_nested_init_command_section_keeps_list_parsing(section: str) -> None:
     config = read_config_file(StringIO(f'[main]\n[[{section}]]\nitems = a, b\n'), raise_errors=True)
@@ -264,6 +283,55 @@ def test_quote_preserving_config_retains_triple_quoted_values(quote: str, value:
     output = BytesIO()
     config.write(output)
     assert output.getvalue().decode('utf-8') == text
+
+
+@pytest.mark.parametrize('value', ['"a", b', '"a", b # comment', '"a" b', '"a'])
+def test_quote_preserving_config_retains_values_which_need_list_parsing(value: str) -> None:
+    text = f'[main]\nitems = {value}\nlast = yes\n'
+    config = read_config_file(StringIO(text), preserve_quotes=True)
+    assert config is not None
+    output = BytesIO()
+    config.write(output)
+    assert output.getvalue().decode('utf-8') == text
+
+
+def test_quote_preserving_config_retains_quoted_names() -> None:
+    text = '["alias_dsn"]\n"prod" = mysql://prod/db\n\'a=b\' = mysql://a/db\n[x] = mysql://x/db\n'
+    config = read_config_file(StringIO(text), preserve_quotes=True)
+    assert config is not None
+    assert list(config['alias_dsn']) == ['prod', 'a=b', '[x]']
+
+    config['alias_dsn']['prod'] = 'mysql://new/db'
+    output = BytesIO()
+    config.write(output)
+    assert output.getvalue().decode('utf-8') == text.replace('mysql://prod/db', 'mysql://new/db')
+
+
+@pytest.mark.parametrize(
+    'name',
+    ['a=b', '=', '#1', '[x]', "'q'", '"q"', "'half", '"half', 'a"=b', "a'=b", 'top 10', ' padded ', '', 'a#b', "it's", 'é'],
+)
+def test_quote_preserving_config_quotes_new_names_if_needed(name: str) -> None:
+    config = read_config_file(StringIO('[alias_dsn]\n'), preserve_quotes=True)
+    assert config is not None
+    config['alias_dsn'][name] = 'mysql://[::1]'
+    output = BytesIO()
+
+    config.write(output)
+
+    reloaded = read_config_file(StringIO(output.getvalue().decode('utf-8')), raise_errors=True)
+    assert reloaded is not None
+    assert dict(reloaded['alias_dsn']) == {name: 'mysql://[::1]'}
+
+
+@pytest.mark.parametrize('name', ['two\nlines', '\'="='])
+def test_quote_preserving_config_refuses_names_which_cannot_be_read_back(name: str) -> None:
+    config = read_config_file(StringIO('[alias_dsn]\n'), preserve_quotes=True)
+    assert config is not None
+    config['alias_dsn'][name] = 'mysql://prod/db'
+
+    with pytest.raises(OSError, match='cannot be saved'):
+        config.write(BytesIO())
 
 
 def test_quote_preserving_config_quotes_new_marked_value() -> None:
@@ -403,6 +471,14 @@ def test_read_config_file_recovers_from_invalid_multiline_value(caplog: pytest.L
     assert config['favorite_queries'] == {'valid': 'SELECT 1'}
     assert 'Unable to parse line 3' in caplog.text
     assert 'Using successfully parsed config values.' in caplog.text
+
+
+def test_read_config_file_never_returns_a_partial_config_for_writing(tmp_path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[main]\nfirst\nsecond\nthird = yes\n', encoding='utf-8')
+
+    with pytest.raises(OSError, match=r"Unable to parse line 2 of config file '.*myclirc', so it was not changed\."):
+        read_config_file(str(config_file), preserve_quotes=True)
 
 
 def test_read_config_file_can_raise_io_errors(monkeypatch) -> None:

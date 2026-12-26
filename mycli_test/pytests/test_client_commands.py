@@ -8,6 +8,7 @@ import subprocess
 import sys
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 from configobj import ConfigObj
 import pytest
@@ -17,7 +18,9 @@ from mycli.client_commands import ClientCommandsMixin
 from mycli.packages import special_commands
 from mycli.packages.special_commands import main as special_commands_main
 from mycli.packages.special_commands import source as source_command
+from mycli.packages.special_commands.favorite_queries import FavoriteQueries
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.packages.utils import interactive_utils
 
 
 class DummyClient(ClientCommandsMixin):
@@ -932,6 +935,40 @@ def test_execute_from_file_stops_at_disallowed_special_command(capsys: pytest.Ca
     assert capsys.readouterr().out == '> select 1;\n'
     assert results[-1].is_error is True
     assert client.sql_execute.runs == ['select 1;']
+
+
+@pytest.mark.parametrize(
+    ('destructive_warning', 'answer', 'expected_questions', 'expected_runs'),
+    [
+        (True, True, 1, ['select 1;', '/f cleanup', 'select 2;']),
+        (True, False, 1, ['select 1;', 'select 2;']),
+        (False, False, 0, ['select 1;', '/f cleanup', 'select 2;']),
+    ],
+)
+def test_execute_from_file_confirms_destructive_favorite_query(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    destructive_warning: bool,
+    answer: bool,
+    expected_questions: int,
+    expected_runs: list[str],
+) -> None:
+    client = DummyClient()
+    sql_file = tmp_path / 'query.sql'
+    sql_file.write_text('select 1; /f cleanup; select 2;', encoding='utf-8')
+    client.destructive_warning = destructive_warning
+    client.destructive_keywords = ['delete']
+    client.sql_execute = FakeSQLExecute()
+    favorite_queries = FavoriteQueries({'favorite_queries': {'cleanup': 'delete from t'}})
+    monkeypatch.setattr(FavoriteQueries, 'instance', favorite_queries, raising=False)
+    monkeypatch.setattr(interactive_utils.sys, 'stdin', SimpleNamespace(isatty=lambda: True))
+    prompt = Mock(return_value=answer)
+    monkeypatch.setattr(interactive_utils, 'prompt', prompt)
+
+    list(client.execute_from_file(f'--special {sql_file}'))
+
+    assert prompt.call_count == expected_questions
+    assert client.sql_execute.runs == expected_runs
 
 
 def test_execute_from_file_requires_semicolon_for_special_commands(tmp_path: Path) -> None:

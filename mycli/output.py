@@ -343,7 +343,7 @@ class OutputMixin(MyCliState):
 
             formatted = iter(formatted)
 
-            if not is_expanded and max_width and result.header and result_rows:
+            if not is_expanded and not is_redirected and max_width and result.header and result_rows:
                 first_line = next(formatted, None)
                 if first_line is not None and display_width(strip_ansi(first_line)) > max_width:
                     formatted = use_formatter.format_output(

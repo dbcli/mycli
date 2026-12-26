@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import pytest
 
+from mycli import compat
 import mycli.main_modes.execute as execute_mode
 
 
@@ -160,6 +161,21 @@ def test_main_execute_from_cli_confirms_destructive_query(monkeypatch) -> None:
     assert execute_mode.sys.stdin is tty
     assert confirm_calls == [(['drop'], 'drop table t')]
     assert mycli.ran_queries == [('drop table t', None, True)]
+
+
+@pytest.mark.parametrize(('win32', 'path'), ((True, 'CON'), (False, '/dev/tty')))
+def test_main_execute_from_cli_opens_the_platform_terminal(monkeypatch, win32: bool, path: str) -> None:
+    opened: list[str] = []
+
+    monkeypatch.setattr(compat, '_is_win32', lambda: win32)
+    monkeypatch.setattr(execute_mode, 'sys', fake_sys(stdin_tty=True))
+    monkeypatch.setattr(execute_mode, 'is_destructive', lambda keywords, query: True)
+    monkeypatch.setattr(builtins, 'open', lambda path: opened.append(path))
+    monkeypatch.setattr(execute_mode, 'confirm_destructive_query', lambda keywords, query: True)
+
+    main_execute_from_cli(DummyMyCli(), DummyCliArgs(execute='drop table t', warn_batch=True))
+
+    assert opened == [path]
 
 
 def test_main_execute_from_cli_returns_error_when_destructive_query_is_rejected(monkeypatch) -> None:

@@ -7,6 +7,7 @@ import webbrowser
 
 from mycli.constants import DOCS_URL, ISSUES_URL
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.packages.utils.terminator import TERMINATORS
 
 try:
     if not os.environ.get('MYCLI_LLM_OFF'):
@@ -333,6 +334,23 @@ def quit_(*_args):
     raise EOFError
 
 
+def terminator_stub():
+    raise NotImplementedError
+
+
+# In reverse, to list \g before \G in the help.
+for terminator in reversed(TERMINATORS):
+    register_special_command(
+        terminator_stub,
+        terminator.text,
+        f'<query>{terminator.text}',
+        terminator.description,
+        arg_type=ArgType.NO_ARGUMENT,
+        case_sensitive=True,
+        backslash_only=True,
+    )
+
+
 @special_command(
     "\\edit",
     "/edit <file> | <query>\\edit",
@@ -349,30 +367,6 @@ def quit_(*_args):
     arg_type=ArgType.NO_ARGUMENT,
     case_sensitive=True,
     completion_snippet='copy query to clipboard',
-)
-@special_command(
-    "\\G",
-    "<query>\\G",
-    "Display results vertically.",
-    arg_type=ArgType.NO_ARGUMENT,
-    case_sensitive=True,
-    backslash_only=True,
-)
-@special_command(
-    "\\g",
-    "<query>\\g",
-    "Display results (mnemonic: go).",
-    arg_type=ArgType.NO_ARGUMENT,
-    case_sensitive=True,
-    backslash_only=True,
-)
-@special_command(
-    "\\x",
-    "<query>\\x",
-    "Display results in an interactive explorer.",
-    arg_type=ArgType.NO_ARGUMENT,
-    case_sensitive=True,
-    backslash_only=True,
 )
 def stub():
     raise NotImplementedError
