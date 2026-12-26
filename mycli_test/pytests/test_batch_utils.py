@@ -118,6 +118,22 @@ def test_statements_from_filehandle_handles_delimiter_blocks() -> None:
 
 
 @pytest.mark.parametrize(
+    ('argument', 'delimiter'),
+    [
+        ("'//'", '//'),
+        ('";;"', ';;'),
+        ('"; ;"', '; ;'),
+        ('`//`', '`//`'),
+    ],
+)
+def test_custom_delimiter_argument_in_batch_input(argument: str, delimiter: str) -> None:
+    routine = f'CREATE PROCEDURE p()\nBEGIN\n  SELECT 1; -- {delimiter}\nEND'
+    sql = f'DELIMITER {argument}\n{routine}{delimiter}\nDELIMITER ;\nCALL p();\n'
+
+    assert collect_statements(sql) == [(routine, 0), ('CALL p();', 1)]
+
+
+@pytest.mark.parametrize(
     ('delimiter', 'query'),
     [
         ('//', "SELECT 'https://\nexample.test'"),
@@ -224,7 +240,7 @@ def test_statements_from_filehandle_ends_command_with_hidden_semicolon_at_newlin
     ]
 
 
-@pytest.mark.parametrize('command', ['DELIMITER //', 'use mysql'])
+@pytest.mark.parametrize('command', ['DELIMITER //', 'DELIMITER "; ;"', 'use mysql'])
 def test_statements_from_filehandle_preserves_commands_inside_multiline_string(command: str) -> None:
     query = f"select 'first\n{command}\nlast';"
 

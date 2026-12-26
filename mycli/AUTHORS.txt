@@ -159,6 +159,7 @@ Contributors:
   * tm-droid
   * Kanu Madhok
   * Himavanth Karpurapu
+  * Ricky Zhang
 
 
 Created by:
