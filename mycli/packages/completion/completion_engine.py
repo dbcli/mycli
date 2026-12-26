@@ -5,7 +5,7 @@ import shlex
 from typing import Any, Callable, Literal
 
 import sqlparse
-from sqlparse.sql import Comparison, Identifier, Token, Where
+from sqlparse.sql import Comparison, Identifier, IdentifierList, Token, Where
 
 from mycli.constants import MYSQL_ESCAPES
 from mycli.packages.special_commands.dsn_aliases import DSN_SUBCOMMANDS
@@ -13,7 +13,7 @@ from mycli.packages.special_commands.favorite_queries import FAVORITE_SUBCOMMAND
 from mycli.packages.special_commands.main import COMMANDS as SPECIAL_COMMANDS
 from mycli.packages.special_commands.main import parse_special_command
 from mycli.packages.special_commands.source import SOURCE_BOOLEAN_OPTIONS, SOURCE_OPTIONS
-from mycli.packages.utils.sql_utils import extract_tables, find_prev_keyword, last_word
+from mycli.packages.utils.sql_utils import extract_tables_at_position, find_prev_keyword, last_word
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
 sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
@@ -23,8 +23,30 @@ _ENUM_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 _QUOTED_ENUM_TOKENS = re.compile(r"""--(?=\s|$)[^\n]*|\#[^\n]*|/\*[\s\S]*?(?:\*/|$)|`(?:``|[^`])*`|['"]""")
+# The body of an executable comment such as /*!80000 ... */ is SQL, so it is not skipped.
+_COMMENT_RE = re.compile(r'--(?=\s|$)[^\n]*|#[^\n]*|/\*(?!!)[\s\S]*?(?:\*/|$)')
 _ON_DUPLICATE_KEY_UPDATE_RE = re.compile(r"\bon\s+duplicate\s+key\s+update\s*$", re.IGNORECASE)
 _WINDOW_PARTITION_BY_RE = re.compile(r"\(\s*partition\s+by\s*$", re.IGNORECASE)
+_ALTER_TABLE_COLUMN_RE = re.compile(
+    r"^\s*alter\s+table\s.*\s(?:(?:drop|modify|change|alter|rename)\s+column(?:\s+if\s+exists)?|after)\s+$",
+    re.IGNORECASE | re.DOTALL,
+)
+# COLUMN is optional after these, and other keywords such as INDEX can follow too.
+_ALTER_TABLE_CLAUSE_RE = re.compile(r"^\s*alter\s+table\s.*\s(?:drop|modify|change|alter)\s+$", re.IGNORECASE | re.DOTALL)
+# FROM is not the one of a SELECT here: a database or a user follows it.
+_SHOW_FROM_DATABASE_RE = re.compile(
+    r"^\s*show\s+(?:(?:extended|full|open)\s+)*(?:"
+    r"(?:tables|table\s+status|triggers|events)"
+    r"|(?:columns|fields|index|indexes|keys)\s+(?:from|in)\s+(?:`[^`]+`|[\w$]+)"
+    r")\s+(?:from|in)\s+$",
+    re.IGNORECASE,
+)
+_REVOKE_FROM_RE = re.compile(r"^\s*revoke\s.*\sfrom\s+$", re.IGNORECASE | re.DOTALL)
+# SHOW also takes IN before a table, in place of FROM.
+_SHOW_IN_TABLE_RE = re.compile(
+    r"^\s*show\s+(?:(?:extended|full)\s+)*(?:columns|fields|index|indexes|keys)\s+in\s+$",
+    re.IGNORECASE,
+)
 _IF_EXISTS_RE = re.compile(
     r"\b(database|schema|table|view|function|procedure|user)\s+if\s+(?:not\s+)?exists\s*$",
     re.IGNORECASE,
@@ -153,7 +175,7 @@ def _parent_name(ctx: SuggestContext) -> str | list[Any]:
 
 
 def _tables(ctx: SuggestContext) -> list[tuple[str | None, str, str]]:
-    return extract_tables(ctx.full_text)
+    return extract_tables_at_position(ctx.full_text, len(ctx.text_before_cursor))
 
 
 def _aliases(tables: list[tuple[str | None, str, str]]) -> list[str]:
@@ -205,6 +227,9 @@ def _emit_lparen(ctx: SuggestContext) -> list[Suggestion]:
         # Check for a subquery expression (cases 3 & 4)
         where = ctx.parsed_cb().tokens[-1]
         _idx, prev_tok = where.token_prev(len(where.tokens) - 1)
+        if prev_tok is None:
+            # The word being typed is "where" itself.
+            return column_suggestions
 
         if isinstance(prev_tok, Comparison):
             # e.g. "SELECT foo FROM bar WHERE foo = ANY("
@@ -223,14 +248,18 @@ def _emit_lparen(ctx: SuggestContext) -> list[Suggestion]:
         return [{'type': 'column', 'tables': _tables(ctx), 'drop_unique': True}]
     if ctx.parsed_cb().tokens and ctx.parsed_cb().token_first() and ctx.parsed_cb().token_first().value.lower() == 'select':
         # If the lparen is preceeded by a space chances are we're about to
-        # do a sub-select.
-        if last_word(ctx.text_before_cursor, 'all_punctuations').startswith('('):
+        # do a sub-select, unless a qualified name such as "(t." follows it.
+        if last_word(ctx.text_before_cursor, 'all_punctuations').startswith('(') and not _parent_name(ctx):
             return _keyword_suggestions()
     elif ctx.parsed_cb().tokens and ctx.parsed_cb().token_first() and ctx.parsed_cb().token_first().value.lower() == 'show':
         return [{'type': 'show'}]
 
     # We're probably in a function argument list
-    return [{'type': 'column', 'tables': _tables(ctx)}]
+    return _emit_column_for_tables(ctx)
+
+
+def _emit_column_list(ctx: SuggestContext) -> list[Suggestion]:
+    return [{'type': 'column', 'tables': [_table_of_column_list(ctx)]}]
 
 
 def _emit_procedure(_ctx: SuggestContext) -> list[Suggestion]:
@@ -242,6 +271,9 @@ def _emit_character_set(_ctx: SuggestContext) -> list[Suggestion]:
 
 
 def _emit_column_for_tables(ctx: SuggestContext) -> list[Suggestion]:
+    if _parent_name(ctx):
+        # "ORDER BY t." needs the names that belong to t, as "SELECT t." does.
+        return _emit_select_like(ctx)
     return [{'type': 'column', 'tables': _tables(ctx)}]
 
 
@@ -311,6 +343,14 @@ def _emit_select_like(ctx: SuggestContext) -> list[Suggestion]:
     ]
 
 
+def _emit_case(ctx: SuggestContext) -> list[Suggestion]:
+    suggestions = _emit_select_like(ctx)
+    if _parent_name(ctx):
+        return suggestions
+    # WHEN can follow CASE, and in a stored routine statements follow THEN and ELSE.
+    return suggestions + _keyword_suggestions()
+
+
 def _emit_relation_like(ctx: SuggestContext) -> list[Suggestion]:
     schema = _parent_name(ctx)
     is_join = bool(ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
@@ -326,8 +366,8 @@ def _emit_relation_like(ctx: SuggestContext) -> list[Suggestion]:
         # Suggest schemas
         suggest.append({'type': 'database'})
 
-    # Only tables can be TRUNCATED, otherwise suggest views
-    if ctx.token_value != 'truncate':
+    # Only tables can be TRUNCATED or REFERENCED, otherwise suggest views
+    if ctx.token_value not in ('truncate', 'references'):
         suggest.append({'type': 'view', 'schema': schema})
 
     return suggest
@@ -351,6 +391,10 @@ def _emit_if_exists(ctx: SuggestContext) -> list[Suggestion]:
         ctx.full_text,
         ctx.identifier,
     )
+
+
+def _emit_alter_table_clause(ctx: SuggestContext) -> list[Suggestion]:
+    return _emit_column_for_tables(ctx) + _keyword_suggestions()
 
 
 def _emit_on(ctx: SuggestContext) -> list[Suggestion]:
@@ -532,14 +576,47 @@ def _token_is_window_partition_by(ctx: SuggestContext) -> bool:
     return bool(_WINDOW_PARTITION_BY_RE.search(text))
 
 
+def _text_before_word(ctx: SuggestContext) -> str:
+    if ctx.word_before_cursor:
+        return ctx.text_before_cursor[: -len(ctx.word_before_cursor)]
+    return ctx.text_before_cursor
+
+
+def _text_matches(ctx: SuggestContext, regex: re.Pattern[str]) -> bool:
+    return bool(regex.search(_text_before_word(ctx)))
+
+
 def _if_exists_object_type(ctx: SuggestContext) -> str | None:
     if not (ctx.token_value and ctx.token_value.endswith('exists')):
         return None
-    text = ctx.text_before_cursor
-    if ctx.word_before_cursor:
-        text = text[: -len(ctx.word_before_cursor)]
-    match = _IF_EXISTS_RE.search(text)
+    match = _IF_EXISTS_RE.search(_text_before_word(ctx))
     return match.group(1) if match else None
+
+
+def _table_of_column_list(ctx: SuggestContext) -> tuple[str | None, str, None] | None:
+    """Return the table in "REFERENCES t (" and "CREATE INDEX i ON t (" while that list is open."""
+    if ctx.word_before_cursor is None:
+        # The text is rewound to an earlier parenthesis, which can be closed already.
+        return None
+    tokens = [token for token in _parse_suggestion_statement(_text_before_word(ctx)).tokens if not token.is_whitespace]
+    first_words = [token.normalized for token in tokens[:3]]
+    # A word such as UNIQUE can precede INDEX. Other statements have the ON of a join.
+    is_create_index = first_words[:1] == ['CREATE'] and 'INDEX' in first_words
+    for keyword, table, lparen in zip(tokens, tokens[1:], tokens[2:], strict=False):
+        # sqlparse groups the parentheses that are closed.
+        if lparen.value != '(':
+            continue
+        if keyword.normalized == 'REFERENCES' or (keyword.normalized == 'ON' and is_create_index):
+            if isinstance(table, Identifier):
+                return (table.get_parent_name(), table.get_real_name(), None)
+            return (None, table.value, None)
+    return None
+
+
+def _token_is_case(ctx: SuggestContext) -> bool:
+    # sqlparse groups "a, CASE" into one token.
+    token = list(ctx.token.flatten())[-1] if isinstance(ctx.token, IdentifierList) else ctx.token
+    return _normalize_token_value(token) in ('case', 'when', 'then', 'else')
 
 
 def _token_is_relation_keyword(ctx: SuggestContext) -> bool:
@@ -547,6 +624,8 @@ def _token_is_relation_keyword(ctx: SuggestContext) -> bool:
         (ctx.token_value and ctx.token_value.endswith('join') and isinstance(ctx.token, Token) and ctx.token.is_keyword)
         or (ctx.token_value in ('copy', 'from', 'update', 'into', 'describe', 'truncate', 'desc', 'explain'))
         or (ctx.token_value == 'like' and re.match(r'^\s*create\s+table\s', ctx.full_text, re.IGNORECASE))
+        # REFERENCES is a privilege in GRANT and REVOKE.
+        or (ctx.token_value == 'references' and ctx.parsed_cb().get_type() in ('ALTER', 'CREATE'))
     )
 
 
@@ -594,6 +673,11 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         'star_token',
         lambda ctx: _token_value_is(ctx, '*'),
         _emit_star,
+    ),
+    SuggestRule(
+        'column_list',
+        lambda ctx: (_token_is_lparen(ctx) or _token_is_binary_or_comma(ctx)) and _table_of_column_list(ctx) is not None,
+        _emit_column_list,
     ),
     SuggestRule(
         'lparen_token',
@@ -674,13 +758,28 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         _emit_select_like,
     ),
     SuggestRule(
+        'case',
+        _token_is_case,
+        _emit_case,
+    ),
+    SuggestRule(
         'on_duplicate_key_update',
         _token_is_on_duplicate_key_update,
         _emit_column_for_tables,
     ),
     SuggestRule(
+        'show_from_database',
+        lambda ctx: _text_matches(ctx, _SHOW_FROM_DATABASE_RE),
+        _emit_database,
+    ),
+    SuggestRule(
+        'revoke_from',
+        lambda ctx: _text_matches(ctx, _REVOKE_FROM_RE),
+        _emit_user,
+    ),
+    SuggestRule(
         'relation_keyword',
-        _token_is_relation_keyword,
+        lambda ctx: _token_is_relation_keyword(ctx) or _text_matches(ctx, _SHOW_IN_TABLE_RE),
         _emit_relation_like,
     ),
     SuggestRule(
@@ -709,6 +808,16 @@ SUGGEST_BASED_ON_LAST_TOKEN_RULES = [
         _emit_nothing,
     ),
     SuggestRule(
+        'alter_table_column',
+        lambda ctx: _text_matches(ctx, _ALTER_TABLE_COLUMN_RE),
+        _emit_column_for_tables,
+    ),
+    SuggestRule(
+        'alter_table_clause',
+        lambda ctx: _text_matches(ctx, _ALTER_TABLE_CLAUSE_RE),
+        _emit_alter_table_clause,
+    ),
+    SuggestRule(
         'binary_or_comma',
         _token_is_binary_or_comma,
         _emit_binary_or_comma,
@@ -731,7 +840,7 @@ def _enum_value_suggestion(text_before_cursor: str, full_text: str) -> dict[str,
 
     return {
         "type": "enum_value",
-        "tables": extract_tables(full_text),
+        "tables": extract_tables_at_position(full_text, len(text_before_cursor)),
         "column": column,
         "parent": parent,
     }
@@ -809,8 +918,16 @@ def is_inside_quotes(text: str, pos: int) -> Literal[False, 'single', 'double', 
     if backtick not in up_to_pos and single_quote not in up_to_pos and double_quote not in up_to_pos:
         return False
 
+    comment_end = 0
     for index in range(0, pos):
+        if index < comment_end:
+            continue
         ch = text[index]
+        if ch in '-#/' and not (in_single or in_double or in_backticks):
+            # A quote character in a comment does not open a string.
+            if comment := _COMMENT_RE.match(text, index, pos):
+                comment_end = comment.end()
+                continue
         if index in doubled_backtick_positions:
             index += 1
             continue
@@ -924,6 +1041,17 @@ def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]
     return suggest_based_on_last_token(last_token, text_before_cursor, word_before_cursor, full_text, identifier or Identifier(''))
 
 
+def suggest_favorite_save(text: str, save_arg: str) -> list[dict[str, Any]]:
+    """Suggest a favorite name, then completions for the query to save."""
+    save_arguments = save_arg.split(maxsplit=1)
+    if not save_arguments or (len(save_arguments) == 1 and not text[-1].isspace()):
+        return [{'type': 'favoritequery'}]
+    query = save_arguments[1] if len(save_arguments) == 2 else ''
+    if query and text[-1].isspace():
+        query += ' '
+    return suggest_type(query, query)
+
+
 def suggest_special(text: str) -> list[dict[str, Any]]:
     text = text.lstrip()
     cmd, _separator, _arg = parse_special_command(text)
@@ -947,7 +1075,10 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
     if cmd in ["\\f", "/f"]:
         return suggest_favorite_query_with_template(text, _arg)
 
-    if cmd in ["\\fs", "/fs", "\\fd", "/fd"]:
+    if cmd in ["\\fs", "/fs"]:
+        return suggest_favorite_save(text, _arg)
+
+    if cmd in ["\\fd", "/fd"]:
         return [{"type": "favoritequery"}]
 
     if cmd in ["\\dt", "/dt", "\\dt+", "/dt+"]:
@@ -1057,7 +1188,7 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
         r'\edit',
         '/edit',
     ]:
-        return [{"type": "file_name"}]
+        return [{'type': 'file_name', 'quote_spaces': True, 'source_filename': _arg}]
 
     if cmd in ["\\llm", "/llm", "\\ai", "/ai"]:
         return [{"type": "llm"}]
@@ -1072,15 +1203,7 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
         if favorite_arguments and favorite_arguments[0].lower() == 'save':
             if len(favorite_arguments) == 1 and not text[-1].isspace():
                 return []
-            if len(favorite_arguments) == 1:
-                return [{'type': 'favoritequery'}]
-            save_arguments = favorite_arguments[1].split(maxsplit=1)
-            if len(save_arguments) == 1 and not text[-1].isspace():
-                return [{'type': 'favoritequery'}]
-            query = save_arguments[1] if len(save_arguments) == 2 else ''
-            if query and text[-1].isspace():
-                query += ' '
-            return suggest_type(query, query)
+            return suggest_favorite_save(text, favorite_arguments[1] if len(favorite_arguments) == 2 else '')
         if favorite_arguments and favorite_arguments[0].lower() in ('edit', 'delete'):
             if len(favorite_arguments) == 1:
                 return [] if not text[-1].isspace() else [{'type': 'favoritequery'}]

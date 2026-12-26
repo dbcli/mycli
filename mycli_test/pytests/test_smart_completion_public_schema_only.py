@@ -186,6 +186,18 @@ def test_empty_string_completion(completer, complete_event):
     assert expected_special + list(map(Completion, completer.keywords)) == result
 
 
+@pytest.mark.parametrize(
+    ('text', 'column'),
+    [
+        ('SELECT * FROM users WHERE first', 'first_name'),
+        ('SELECT * FROM users WHERE id = 1 AND (last', 'last_name'),
+    ],
+)
+def test_column_completion_while_word_is_a_keyword(completer, complete_event, text, column):
+    completions = completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event)
+    assert column in [completion.text for completion in completions]
+
+
 def test_select_keyword_completion(completer, complete_event):
     text = "SEL"
     position = len("SEL")
@@ -1052,6 +1064,21 @@ def test_source_completion_quotes_paths_with_spaces(completer, complete_event, t
     text = "source './spaced dir/fi"
     result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
     assert result == [Completion(text="'./spaced dir/file.sql'", start_position=-16)]
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX quoting expectations')
+def test_editor_completion_quotes_paths_with_spaces(completer, complete_event, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'spaced dir').mkdir()
+    (tmp_path / 'spaced dir' / 'file.sql').touch()
+
+    text = r'\e spaced'
+    result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
+    assert result == [Completion(text="'./spaced dir/", start_position=-6)]
+
+    text = '/edit "spaced dir/fi'
+    result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
+    assert result == [Completion(text='"spaced dir/file.sql"', start_position=-14)]
 
 
 def test_non_source_file_completion_uses_current_path_token(completer, complete_event, monkeypatch):

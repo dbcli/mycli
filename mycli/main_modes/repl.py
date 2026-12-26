@@ -50,7 +50,7 @@ from pymysql.constants.CR import (
     CR_SERVER_LOST,
 )
 from pymysql.constants.ER import MUST_CHANGE_PASSWORD
-from pymysql.constants.SERVER_STATUS import SERVER_STATUS_IN_TRANS
+from pymysql.constants.SERVER_STATUS import SERVER_STATUS_AUTOCOMMIT, SERVER_STATUS_IN_TRANS
 from pymysql.cursors import Cursor
 
 import mycli as mycli_package
@@ -117,6 +117,8 @@ class ReplState:
     iterations: int = 0
     mutating: bool = False
     buffer_text: str | None = None
+    # True when at least one statement of the current input has completed.
+    input_partly_ran: bool = False
 
 
 @Condition
@@ -875,10 +877,62 @@ def _build_prompt_session(
             mycli.prompt_session.app.ttimeoutlen = mycli.emacs_ttimeoutlen
 
 
+def _track_completed_statements(state: ReplState, results: Iterable[SQLResult]) -> Generator[SQLResult, None, None]:
+    """Pass on the results, and note in the state when part of the input has run."""
+    for result in results:
+        # /source yields these before it runs a statement.
+        if result.command is None or result.command['name'] not in ('source_page', 'source_show'):
+            state.input_partly_ran = True
+        yield result
+
+
+def _get_server_status(mycli: 'MyCli') -> int:
+    """Return the status flags from the last response of the server."""
+    return getattr(getattr(mycli.sql_execute, 'conn', None), 'server_status', 0) or 0
+
+
+def _reconnect_and_run_again(
+    mycli: 'MyCli',
+    state: ReplState,
+    text: str,
+    error: Exception,
+    is_second_run: bool,
+) -> None:
+    """Reconnect after a lost connection, and run the input again.
+
+    Don't run it again if a transaction was open, or if a statement of the input has
+    completed, or if this was already the second run.
+    """
+    lost_status = _get_server_status(mycli)
+    if not mycli.reconnect():
+        return
+
+    if lost_status & SERVER_STATUS_IN_TRANS:
+        reason = 'A transaction was open.'
+    # PyMySQL doesn't see a transaction which began with a SELECT when autocommit is off.
+    # Compare with the new connection, since some servers never set the autocommit flag.
+    elif _get_server_status(mycli) & ~lost_status & SERVER_STATUS_AUTOCOMMIT:
+        reason = 'Autocommit was off.'
+    elif state.input_partly_ran:
+        reason = 'Part of the input had already run.'
+    elif is_second_run:
+        reason = 'The connection was lost again.'
+    else:
+        _one_iteration(mycli, state, text, is_second_run=True)
+        return
+
+    abort_redirect()
+    mycli.logger.error('sql: %r, error: %r', text, error)
+    mycli.echo(str(error), err=True, fg='red')
+    mycli.echo(f'{reason} The input was not run again.', err=True, fg='red')
+    mycli.query_history.append(Query(text, False, state.mutating))
+
+
 def _one_iteration(
     mycli: 'MyCli',
     state: ReplState,
     text: str | None = None,
+    is_second_run: bool = False,
 ) -> None:
     sql_execute = mycli.sql_execute
     assert sql_execute is not None
@@ -1021,7 +1075,8 @@ def _one_iteration(
         start = time.time()
         if runner := runner_for(mycli):
             runner.reset_progress()
-        results = sql_execute.run(text)
+        state.input_partly_ran = False
+        results = _track_completed_statements(state, sql_execute.run(text))
         mycli.main_formatter.query = text
         mycli.redirect_formatter.query = text
         mycli.explorer_formatter.query = text
@@ -1064,7 +1119,7 @@ def _one_iteration(
             if polars_pipeline.output_path is not None:
                 special_commands.run_post_redirect_hook(
                     mycli.post_redirect_command,
-                    polars_pipeline.output_path,
+                    os.path.expanduser(polars_pipeline.output_path),
                 )
         else:
             with _redirect_output(mycli, redirect):
@@ -1075,10 +1130,8 @@ def _one_iteration(
         if exc.disconnected:
             mycli.echo('Connection closed. Session state was lost.', err=True, fg='yellow')
             mycli.reconnect()
-    except pymysql.err.InterfaceError:
-        if not mycli.reconnect():
-            return
-        _one_iteration(mycli, state, original_text)
+    except pymysql.err.InterfaceError as e:
+        _reconnect_and_run_again(mycli, state, original_text, e, is_second_run)
         return
     except EOFError as e:
         raise e
@@ -1120,9 +1173,7 @@ def _one_iteration(
                 fg='red',
             )
         elif _is_reconnectable_error(e1):
-            if not mycli.reconnect():
-                return
-            _one_iteration(mycli, state, original_text)
+            _reconnect_and_run_again(mycli, state, original_text, e1, is_second_run)
             return
         else:
             mycli.logger.error('sql: %r, error: %r', text, e1)

@@ -13,6 +13,7 @@ __lazy_modules__ = [
 
 from dataclasses import dataclass
 from io import TextIOWrapper
+import math
 import os
 import sys
 from textwrap import dedent
@@ -425,6 +426,10 @@ def preprocess_cli_args(
         cli_args.positional_database = cli_args.password
         cli_args.password = EMPTY_PASSWORD_FLAG_SENTINEL
 
+    if not math.isfinite(cli_args.throttle):
+        click.secho('Error: --throttle must be finite.', err=True, fg='red')
+        sys.exit(1)
+
     if cli_args.resume and not cli_args.checkpoint:
         click.secho('Error: --resume requires a --checkpoint file.', err=True, fg='red')
         sys.exit(1)
@@ -454,6 +459,16 @@ def preprocess_cli_args(
         if os.path.samefile(cli_args.batch, cli_args.logfile.name):
             click.secho('Error: --batch and --logfile must be different files.', err=True, fg='red')
             sys.exit(1)
+
+    if (
+        cli_args.checkpoint
+        and cli_args.logfile
+        and os.path.exists(cli_args.checkpoint)
+        and os.path.exists(cli_args.logfile.name)
+        and os.path.samefile(cli_args.checkpoint, cli_args.logfile.name)
+    ):
+        click.secho('Error: --checkpoint and --logfile must be different files.', err=True, fg='red')
+        sys.exit(1)
 
     if cli_args.verbose and cli_args.quiet:
         click.secho('Error: --verbose and --quiet are incompatible.', err=True, fg='red')

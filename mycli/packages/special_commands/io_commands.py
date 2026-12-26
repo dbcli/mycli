@@ -4,6 +4,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 import locale
 import logging
+import math
 import os
 import re
 import shlex
@@ -19,7 +20,6 @@ from jinja2 import TemplateError
 from prompt_toolkit.formatted_text import ANSI, FormattedText, to_plain_text
 from pymysql.cursors import Cursor
 import pyperclip
-import sqlparse
 
 from mycli.compat import WIN
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
@@ -38,9 +38,8 @@ from mycli.packages.special_commands.main import execute as special_execute
 from mycli.packages.special_commands.special_command_utils import compute_current_dsn, handle_cd_command
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
-
-sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
-sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
+from mycli.packages.utils.split_utils import split_statements
+from mycli.packages.utils.sql_utils import normalize_use
 
 TIMING_ENABLED = False
 use_expanded_output = False
@@ -275,14 +274,27 @@ def get_editor_query(sql: str) -> str:
     return sql
 
 
+def _parse_editor_filename(arg: str) -> str:
+    """Return the first word of the editor argument, honoring quotes like /source."""
+    arguments = shlex.split(arg, posix=not WIN)
+    if not arguments:
+        return ''
+    return _strip_matching_quotes(arguments[0]) if WIN else arguments[0]
+
+
 def open_external_editor(filename: str | None = None, sql: str | None = None) -> tuple[str, str | None]:
     """Open external editor, wait for the user to type in their query, return
     the query.
     """
 
-    filename = os.path.expanduser(filename.strip().split(" ", 1)[0]) if filename else None
     sql = sql or ""
     MARKER = "# Type your query above this line.\n"
+
+    if filename:
+        try:
+            filename = os.path.expanduser(_parse_editor_filename(filename))
+        except ValueError as error:
+            return ('', f'Invalid filename: {error}.')
 
     if filename:
         query = ''
@@ -356,7 +368,7 @@ def set_redirect(
 ) -> list[SQLResult]:
     if command_part:
         if file_part:
-            PIPE_ONCE['stdout_file'] = file_part
+            PIPE_ONCE['stdout_file'] = os.path.expanduser(file_part)
             PIPE_ONCE['stdout_mode'] = 'w' if file_operator_part == '>' else 'a'
         return set_pipe_once(command_part, start_new_session=start_new_session)
     if not file_part:
@@ -477,6 +489,18 @@ def favorite(arg: str, cur: Cursor | None = None, **_) -> Iterable[SQLResult]:
     return [SQLResult(preamble=FAVORITE_COMMAND_HELP)]
 
 
+def _execute_result_sets(cur: Cursor, sql: str) -> Generator[list[str] | None, None, None]:
+    """Execute *sql*, and yield the header of each result set while the cursor is on it.
+
+    A stored procedure can return several result sets, and ends with an empty one.
+    """
+    cur.execute(sql)
+    while True:
+        yield [x[0] for x in cur.description] if cur.description else None
+        if not cur.nextset() or cur.description is None:
+            return
+
+
 @special_command(
     "\\f",
     "/f [name [args] [--key=val]]",
@@ -495,9 +519,12 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
-    for sql in sqlparse.split(query):
+    outer_output = (is_expanded_output(), forced_horizontal(), is_explorer_output())
+    for sql in split_statements(query):
         sql = sql.rstrip(";")
         preamble = f"> {sql}" if is_show_favorite_query() else None
+        sql = _apply_statement_terminator(sql, outer_output)
+        sql = normalize_use(sql)
         is_special = False
         for special in SPECIAL_COMMANDS:
             if sql.lower().startswith(special.lower()):
@@ -505,16 +532,42 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
                 break
         if is_special:
             for result in special_execute(cur, sql):
-                result.preamble = preamble
+                # The preamble can be the output of the command, as for /system.
+                # For /watch it is the query, which our preamble shows already.
+                if result.preamble and result.command is None:
+                    result.preamble = f'{preamble}\n{result.preamble}' if preamble else result.preamble
+                else:
+                    result.preamble = preamble
                 # special_execute() already returns a SQLResult
                 yield result
         else:
-            cur.execute(sql)
-            if cur.description:
-                header = [x[0] for x in cur.description]
-                yield SQLResult(preamble=preamble, header=header, rows=cur)
-            else:
-                yield SQLResult(preamble=preamble)
+            for header in _execute_result_sets(cur, sql):
+                if header:
+                    yield SQLResult(preamble=preamble, header=header, rows=cur, query=sql)
+                else:
+                    yield SQLResult(preamble=preamble)
+                preamble = None
+
+
+# Output settings for a trailing \G, \g or \x: expanded, forced horizontal, explorer.
+STATEMENT_TERMINATOR_OUTPUT = {
+    '\\G': (True, False, False),
+    '\\g': (False, True, False),
+    '\\x': (False, False, True),
+}
+
+
+def _apply_statement_terminator(sql: str, outer_output: tuple[bool, bool, bool]) -> str:
+    """Strip a trailing terminator and apply it to this statement only, as at the prompt."""
+    sql = sql.rstrip()
+    expanded, horizontal, explorer = outer_output
+    if sql[-2:] in STATEMENT_TERMINATOR_OUTPUT:
+        expanded, horizontal, explorer = STATEMENT_TERMINATOR_OUTPUT[sql[-2:]]
+        sql = sql[:-2].rstrip()
+    set_expanded_output(expanded)
+    set_forced_horizontal_output(horizontal)
+    set_explorer_output(explorer)
+    return sql
 
 
 def parse_favorite_query_args(arg_str: str) -> tuple[list[str], dict[str, str]]:
@@ -689,6 +742,8 @@ def _edit_favorite_query(name: str) -> list[SQLResult]:
         return [SQLResult(status=f'No favorite query: {name}')]
 
     try:
+        # Check this first, as the edited text would be lost.
+        FavoriteQueries.instance.check_config_file()
         edited_query = click.edit(query, extension='.sql')
         if edited_query is None:
             return [SQLResult(status=f'{name}: Not Changed.')]
@@ -1117,7 +1172,8 @@ def flush_pipe_once_if_written(
         if not timed_out and not returncode and (stdout_data or force):
             with open(PIPE_ONCE['stdout_file'], PIPE_ONCE['stdout_mode'], encoding='utf-8') as f:
                 if stdout_data:
-                    print(stdout_data, file=f)
+                    # Most commands end their output with a newline already.
+                    f.write(stdout_data if stdout_data.endswith('\n') else f'{stdout_data}\n')
             _run_post_redirect_hook(post_redirect_command, PIPE_ONCE['stdout_file'])
     elif stdout_data:
         if before_output is not None:
@@ -1163,9 +1219,13 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
         arg = right_arg
         try:
             seconds = float(left_arg)
-            continue
         except ValueError:
             pass
+        else:
+            if not math.isfinite(seconds) or seconds < 0:
+                yield SQLResult(status=f'Invalid watch interval: {left_arg}. Use a number of seconds, 0 or more.')
+                return
+            continue
         if left_arg == "-c":
             clear_screen = True
             continue
@@ -1177,7 +1237,7 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
     elif destructive_prompt is True:
         click.secho("Your call!")
     cur = kwargs["cur"]
-    sql_list = [(sql.rstrip(";"), f"> {sql}") for sql in sqlparse.split(statement)]
+    sql_list = [(sql.rstrip(";"), f"> {sql}") for sql in split_statements(statement)]
     old_pager_enabled = is_pager_enabled()
     while True:
         if clear_screen:
@@ -1186,17 +1246,21 @@ def watch_query(arg: str, **kwargs) -> Generator[SQLResult, None, None]:
             # Somewhere in the code the pager its activated after every yield,
             # so we disable it in every iteration
             set_pager_enabled(False)
-            for sql, preamble in sql_list:
-                cur.execute(sql)
-                command: dict[str, str | float] = {
-                    "name": "watch",
-                    "seconds": seconds,
-                }
-                if cur.description:
-                    header = [x[0] for x in cur.description]
-                    yield SQLResult(preamble=preamble, header=header, rows=cur, command=command)
-                else:
-                    yield SQLResult(preamble=preamble, command=command)
+            # For each result with a "watch" command, the REPL subtracts one sleep
+            # from the printed time. There is one sleep per iteration, so only the
+            # first result of an iteration gets the command.
+            command: dict[str, str | float] | None = {
+                "name": "watch",
+                "seconds": seconds,
+            }
+            for sql, sql_preamble in sql_list:
+                preamble: str | None = sql_preamble
+                for header in _execute_result_sets(cur, sql):
+                    if header:
+                        yield SQLResult(preamble=preamble, header=header, rows=cur, command=command, query=sql)
+                    else:
+                        yield SQLResult(preamble=preamble, command=command)
+                    preamble = command = None
             sleep(seconds)
         except KeyboardInterrupt:
             # This prints the Ctrl-C character in its own line, which prevents

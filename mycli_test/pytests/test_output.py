@@ -22,6 +22,7 @@ from mycli.output import OutputMixin
 from mycli.packages.execution.background_runner import BackgroundRunner
 from mycli.packages.execution.sql_execute import SQLExecute
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.packages.tabular_output import sql_format
 from mycli.types import ImageProtocol
 from mycli_test.utils import DummyFormatter, FakeCursorBase, make_bare_mycli, make_streaming_cursor  # type: ignore[attr-defined]
 
@@ -828,3 +829,24 @@ def test_get_reserved_space_caps_ratio(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, 'get_terminal_size', lambda *args, **kwargs: (120, 40))
 
     assert OutputMixin.get_reserved_space(cli) == 8
+
+
+def test_format_sqlresult_sql_insert_names_the_table_of_each_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli = make_bare_mycli()
+    formatters = [TabularOutputFormatter() for _ in range(3)]
+    cli.main_formatter, cli.redirect_formatter, cli.explorer_formatter = formatters
+    monkeypatch.setattr(sql_format, 'formatter', None, raising=False)
+    for formatter in formatters:
+        sql_format.register_new_formatter(formatter)
+        formatter.format_name = 'sql-insert'
+        formatter.mycli = cli
+    cli.sql_execute = SimpleNamespace(conn=SimpleNamespace(escape=repr))
+    results = [SQLResult(header=['id'], rows=[(1,)], query=f'select * from {table}') for table in ('a', 'b')]
+
+    lines = [line for result in results for line in OutputMixin.format_sqlresult(cli, result)]
+
+    assert [line for line in lines if line.startswith('INSERT')] == [
+        'INSERT INTO `a` (`id`) VALUES',
+        'INSERT INTO `b` (`id`) VALUES',
+    ]
+    assert [formatter.query for formatter in formatters] == ['select * from b'] * 3

@@ -11,12 +11,14 @@ from sqlparse.tokens import DML, Keyword, Punctuation
 
 from mycli.packages.completion.completion_engine import suggest_type
 from mycli.packages.completion.sql_completer import SQLCompleter
+from mycli.packages.special_commands import io_commands
 from mycli.packages.utils import sql_utils, sqlparse_utils
 from mycli.packages.utils.sql_utils import (
     extract_columns_from_select,
     extract_from_part,
     extract_table_identifiers,
     extract_tables,
+    extract_tables_at_position,
     extract_tables_from_complete_statements,
     find_prev_keyword,
     get_last_select,
@@ -28,11 +30,10 @@ from mycli.packages.utils.sql_utils import (
     last_word,
     need_completion_refresh,
     need_completion_reset,
+    normalize_use,
     queries_start_with,
-    query_has_where_clause,
     query_is_single_table_update,
     query_starts_with,
-    skip_with_clause,
 )
 
 
@@ -219,6 +220,10 @@ def test_extract_tables_preserves_keyword_and_subquery_scope(query: str, expecte
     assert extract_tables(query) == expected
 
 
+def test_extract_tables_load_data() -> None:
+    assert extract_tables("LOAD DATA INFILE 'f' INTO TABLE test.alpha") == [('test', 'alpha', None)]
+
+
 def test_extract_tables_from_complete_statements():
     tables = extract_tables_from_complete_statements('SELECT * FROM my_table AS m WHERE m.a > 5')
     assert tables == [(None, 'my_table', 'm')]
@@ -283,6 +288,45 @@ def test_queries_start_with():
 )
 def test_last_word(text, include, expected):
     assert last_word(text, include=include) == expected
+
+
+@pytest.mark.parametrize(
+    ('marked_sql', 'expected'),
+    [
+        # Each query of a UNION has its own tables.
+        ('SELECT | FROM a UNION SELECT id FROM b', ['a']),
+        ('SELECT id FROM a UNION SELECT | FROM b', ['b']),
+        ('SELECT id FROM a UNION ALL SELECT id FROM b WHERE | UNION SELECT id FROM c', ['b']),
+        ('SELECT id FROM a EXCEPT SELECT id FROM b WHERE |', ['b']),
+        ('(SELECT id FROM a) UNION (SELECT | FROM b)', ['b']),
+        ('INSERT INTO a SELECT id FROM b UNION SELECT | FROM c', ['c']),
+        # These clauses belong to the whole UNION.
+        ('SELECT id FROM a UNION SELECT id FROM b ORDER BY |', ['a']),
+        ('INSERT INTO a SELECT 1 FROM b UNION SELECT 1 FROM c ON DUPLICATE KEY UPDATE |', ['a', 'b']),
+        # A sub-select can use the tables of the queries around it.
+        ('SELECT id FROM a WHERE id IN (SELECT | FROM b)', ['b', 'a']),
+        ('SELECT id FROM a WHERE id IN (SELECT id FROM b WHERE id = (SELECT MAX(|) FROM c))', ['c', 'b', 'a']),
+        ('SELECT id FROM a JOIN b ON b.id = (SELECT | FROM c)', ['c', 'a', 'b']),
+        ('SELECT id FROM a, LATERAL (SELECT id FROM b WHERE |', ['b', 'a']),
+        ('SELECT (SELECT COUNT(*) FROM b WHERE |) FROM a', ['b', 'a']),
+        ('UPDATE a SET id = (SELECT id FROM b WHERE |', ['b', 'a']),
+        # A derived table and a CTE can not.
+        ('SELECT id FROM a JOIN (SELECT | FROM b) d ON d.id = a.id', ['b']),
+        ('WITH c AS (SELECT | FROM b) SELECT id FROM a', ['b']),
+        # The tables of a sub-select are not used outside of it.
+        ('SELECT id FROM a WHERE id IN (SELECT id FROM b) AND |', ['a']),
+        ('SELECT id FROM (SELECT id FROM b) d WHERE |', ['d']),
+        # Other parentheses, and words that only look like the start of a query.
+        ('SELECT id FROM a WHERE (id = 1 OR |) ORDER BY id', ['a']),
+        ("SELECT 'UNION', `union` FROM a /* UNION SELECT */ WHERE |", ['a']),
+        # Statements in a routine.
+        ('CREATE PROCEDURE p() BEGIN SELECT id FROM a; SELECT | FROM b; SELECT id FROM c; END', ['b']),
+    ],
+)
+def test_extract_tables_at_position(marked_sql: str, expected: list[str]) -> None:
+    position = marked_sql.index('|')
+    tables = extract_tables_at_position(marked_sql.replace('|', ''), position)
+    assert [table for _schema, table, _alias in tables] == expected
 
 
 def test_is_subselect_returns_false_for_non_group_token():
@@ -447,7 +491,17 @@ def test_extract_table_identifiers_uses_name_when_identifier_has_no_real_name():
             'update',
             'insert into foo values (1) on duplicate key update',
         ),
-        # Keywords right before the cursor are not.
+        # So is a keyword at the very end, which can be the start of a name.
+        ('select id, type', 'select', 'select'),
+        ('select id, update', 'select', 'select'),
+        ('select * from foo where type', 'where', 'select * from foo where'),
+        ('select * from foo where not foo.type', 'where', 'select * from foo where'),
+        ('select * from foo where a = 1 and update', 'where', 'select * from foo where'),
+        ('select * from foo where a in (type', '(', 'select * from foo where a in ('),
+        ('select * from foo where a in (select type', 'select', 'select * from foo where a in (select'),
+        ('select * from foo where a in (select b from user', 'from', 'select * from foo where a in (select b from'),
+        # Keywords right before the cursor are not, and neither are those after an operand.
+        ('select * from foo where a = 1 order', 'order', 'select * from foo where a = 1 order'),
         ('select * from foo where a is ', 'is', 'select * from foo where a is'),
         ('select * from foo where a is not ', 'is', 'select * from foo where a is'),
         ('select * from foo where type ', 'type', 'select * from foo where type'),
@@ -596,6 +650,23 @@ def test_is_destructive_hash_comment(sql, expected):
     assert is_destructive(['drop', 'truncate', 'delete'], sql) is expected
 
 
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        (r"select 'C:\\'; drop table foo; select 'x';", True),
+        (r'select "C:\\"; drop table foo; select "x";', True),
+        (r"select 'it\'s; drop table foo;';", False),
+        (r"select 'it\\\'s; drop table foo;';", False),
+        ("select 'it''s; drop table foo;';", False),
+        # a backslash right before a line break
+        ("select 'a\\\n; drop table foo;';", False),
+        ('select "a\\\n; drop table foo;";', False),
+    ],
+)
+def test_is_destructive_after_string_with_backslash(sql, expected):
+    assert is_destructive(['drop'], sql) is expected
+
+
 def test_mysql_hash_comment_replacements_are_in_the_sqlparse_lexer():
     sqlparse_patterns = [pattern for pattern, _token_type in sqlparse.keywords.SQL_REGEX]
 
@@ -622,15 +693,76 @@ def test_is_destructive_with_clause(sql, expected):
 @pytest.mark.parametrize(
     ('sql', 'expected'),
     [
-        ('WITH x AS (SELECT 1) DELETE FROM t', 'DELETE FROM t'),
-        ('/* note */ with x as (select 1) update t set a = 1', 'update t set a = 1'),
-        ('DELETE FROM t', 'DELETE FROM t'),
-        ('WITH x AS (SELECT 1)', 'WITH x AS (SELECT 1)'),
-        ('', ''),
+        # updates of one table with a WHERE clause
+        ("UPDATE db.t AS x SET x.a = 'where', b = now() WHERE id IN (SELECT id FROM u)", False),
+        ('update t set a = case when b then 1 else 2 end where id = 1', False),
+        ("update t set a = replace(b, 'x', 'y'), `where` = @x where id = 1 limit 1", False),
+        ('update t set a = a - -1 -- note\n where id = 1', False),
+        # no WHERE clause of the UPDATE itself
+        ('update t set a = (select 1 from u where id = 1)', True),
+        ("update t set a = 'where'", True),
+        ('update t set a = `where`', True),
+        ('update t set a = t.where', True),
+        ('update t set a = t. where', True),
+        ('update t set a = @where', True),
+        ('update t set a = :where', True),
+        ('update t set a = 1 -- where id = 1', True),
+        ('update t set a = 1 # where id = 1', True),
+        ('update t set a = 1 /* where id = 1 */', True),
+        ('update t set a = 1 /*!99999 where id = 1 */', True),
+        ('update t set a = 1 --where id = 1', True),
+        # several tables
+        ('update t join u on t.id = u.id set a = 1 where t.id = 1', True),
+        ('update t straight_join u set a = 1 where t.id = 1', True),
+        # malformed queries
+        ('update t', True),
+        ('update t set', True),
+        ('update t set where id = 1', True),
+        ('update t set a = 1 where', True),
+        ('update t set a = 1) where id = 1', True),
+        ('update t set a = (1 where id = 1', True),
+        ("update t set a = '1 where id = 1", True),
+        ('update t set a = 1 update u set a = 1 where id = 1', True),
     ],
 )
-def test_skip_with_clause(sql, expected):
-    assert skip_with_clause(sql) == expected
+def test_is_destructive_update(sql: str, expected: bool) -> None:
+    assert is_destructive(['delete', 'update'], sql) is expected
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('WITH x AS (SELECT 1) SELECT * FROM t FOR UPDATE', False),
+        ('WITH x AS (SELECT 1) SELECT x.`delete`, replace(a, 1, 2) FROM x', False),
+        ("WITH x AS (SELECT 1) SELECT 'a' -- delete\n", False),
+        ('WITH x AS (SELECT 1) INSERT INTO t SELECT * FROM x ON DUPLICATE KEY UPDATE a = 1', False),
+        ('WITH x AS (SELECT 1)', False),
+        ('WITH x(a) AS (SELECT 1), y AS (SELECT 2) /* note */ DELETE FROM t WHERE id = 1', True),
+        ('WITH x AS (SELECT 1) /*!80000 DELETE FROM t */', True),
+        ('WITH x AS (SELECT 1) for update', True),
+        ('WITH x AS (SELECT 1) SELECT 1 DELETE FROM t', True),
+        ('WITH x AS (SELECT 1 DELETE FROM t', True),
+        ("WITH x AS (SELECT 'a) DELETE FROM t", True),
+    ],
+)
+def test_is_destructive_with_clause_verbs(sql: str, expected: bool) -> None:
+    assert is_destructive(['delete', 'update'], sql) is expected
+
+
+@pytest.mark.parametrize('sql', ['UPDATE t SET a = 1 WHERE id IN ({})', 'WITH x AS (SELECT 1) SELECT * FROM x WHERE id IN ({})'])
+def test_is_destructive_does_not_parse_all_with_sqlparse(monkeypatch, sql: str) -> None:
+    lexed = []
+    tokenize = sqlparse.lexer.tokenize
+
+    def count_tokens(sql, encoding=None):
+        for token in tokenize(sql, encoding):
+            lexed.append(token)
+            yield token
+
+    monkeypatch.setattr(sqlparse.lexer, 'tokenize', count_tokens)
+
+    assert is_destructive(['delete', 'update'], sql.format(', '.join(['1'] * 1000))) is False
+    assert len(lexed) < 100
 
 
 def test_is_destructive_checks_queries_after_safe_update():
@@ -663,15 +795,66 @@ def test_is_destructive_returns_false_when_no_query_matches_keywords() -> None:
     assert is_destructive(['drop'], 'select 1; show databases;') is False
 
 
+@pytest.mark.parametrize('comment', ['', '/* note */ ', '-- note\n'])
+def test_is_destructive_reads_only_the_start_of_a_long_query(monkeypatch, comment: str) -> None:
+    lexed = []
+    tokenize = sql_utils.sqlparse.lexer.tokenize
+
+    def counting_tokenize(*args):
+        for token in tokenize(*args):
+            lexed.append(token)
+            yield token
+
+    monkeypatch.setattr(sql_utils.sqlparse.lexer, 'tokenize', counting_tokenize)
+    sql = f'{comment}INSERT INTO t VALUES ' + ', '.join(f"({i}, 'name')" for i in range(500)) + ';'
+
+    assert is_destructive(['drop', 'update'], sql) is False
+    assert len(lexed) < 20
+
+
 @pytest.mark.parametrize(
-    ("sql", "has_where_clause"),
+    ('sql', 'expected'),
     [
-        ("update test set dummy = 1;", False),
-        ("update test set dummy = 1 where id = 1);", True),
+        ('delete/**/from t', True),
+        ('delete-- note\nfrom t', True),
+        ('/* a */ -- b\n delete from t', True),
+        ('/*! it\'s */ delete from t', False),
+        ('/*+ hint */ delete from t', False),
+        ('delete.t', False),
+        ('deleted from t', False),
+        ('select 1; delete from t', True),
+        ('With x as (select 1) Delete from t', True),
+        (' \n', False),
     ],
 )
-def test_query_has_where_clause(sql, has_where_clause):
-    assert query_has_where_clause(sql) is has_where_clause
+def test_is_destructive_finds_first_word(sql: str, expected: bool) -> None:
+    assert is_destructive(['delete'], sql) is expected
+
+
+@pytest.mark.parametrize(
+    ('delimiter', 'sql', 'expected'),
+    [
+        ('$$', 'select 1$$ Delete from t$$', True),
+        ('$$', 'select 1; delete from t$$', True),
+        ('$$', 'select 1$$ select 2; delete from t', True),
+        ('$$', 'select 1$$ with x as (select 1) delete from t$$', True),
+        ('$$', 'update t set a = 1$$ update t set a = 1 where id = 1$$', True),
+        ('$$', 'update t set a = 1 where id = 1$$', False),
+        ('$$', "select '$$ delete from t'$$", False),
+        ('$$', 'select 1$$ select 2$$', False),
+        (';;', 'select 1;; delete from t;;', True),
+        ('//', 'begin// delete from t//', True),
+        ('//', '/* a *//*! delete from t */', True),
+        ('//', 'select 1// /*! delete from t *//* a */', True),
+        ('$$', 'delete$$', True),
+        (';', 'delete;', True),
+        (';', 'select 1$$ delete from t', False),
+    ],
+)
+def test_is_destructive_splits_at_current_delimiter(monkeypatch, delimiter: str, sql: str, expected: bool) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', delimiter)
+
+    assert is_destructive(['delete', 'update'], sql) is expected
 
 
 @pytest.mark.parametrize(
@@ -694,6 +877,11 @@ def test_query_has_where_clause(sql, has_where_clause):
         ("/*!40000 DROP DATABASE IF EXISTS `bar`*/;", "foo", False),
         ("/*!40101 SET NAMES utf8mb4 */;", "foo", False),
         ("select '/*!drop database foo*/';", "foo", False),
+        ("drop database admin", "admin", True),
+        ("drop schema if exists user;", "user", True),
+        ("drop database if /* note */ exists `data`;", "data", True),
+        ("drop database admin", "user", False),
+        ("drop database admin; create database admin character set utf8mb4", "admin", False),
     ],
 )
 def test_is_dropping_database(sql, dbname, is_dropping):
@@ -705,6 +893,45 @@ def test_is_dropping_database_skips_statements_without_enough_keywords():
 
 
 @pytest.mark.parametrize(
+    ('delimiter', 'sql', 'is_dropping'),
+    [
+        (';', 'select 1; drop database foo; select 2', True),
+        (';', 'select 1; /*!40000 Drop Database If Exists `foo`*/;', True),
+        (';', 'drop database if exists "foo"; select \'unclosed', True),
+        (';', "insert into t values ('; drop database foo')", False),
+        (';', 'select 1 -- ; drop database foo', False),
+        ('$$', 'drop database foo$$', True),
+        ('$$', 'select 1$$ drop schema foo$$', True),
+        ('$$', 'select 1; drop database foo$$', True),
+        ('$$', 'drop database foo$$ create database foo$$', False),
+        ('//', '/* a *//*! drop database foo */', True),
+    ],
+)
+def test_is_dropping_database_splits_statements(monkeypatch, delimiter: str, sql: str, is_dropping: bool) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', delimiter)
+
+    assert is_dropping_database(sql, 'foo') is is_dropping
+
+
+@pytest.mark.parametrize(
+    'sql',
+    [
+        "insert into t values (1, 'a'), (2, 'database')",
+        'select * from information_schema.tables',
+        'drop table foo',
+    ],
+)
+def test_is_dropping_database_does_not_tokenize_other_queries(monkeypatch, sql: str) -> None:
+    def fail(*_args: object, **_kwargs: object) -> None:
+        pytest.fail('tokenizing is slow for long queries')
+
+    monkeypatch.setattr(sql_utils.sqlparse.lexer, 'tokenize', fail)
+    monkeypatch.setattr(sql_utils.sqlglot, 'tokenize', fail)
+
+    assert is_dropping_database(sql, 'foo') is False
+
+
+@pytest.mark.parametrize(
     ('queries', 'expected'),
     [
         ('select 1;', False),
@@ -713,6 +940,7 @@ def test_is_dropping_database_skips_statements_without_enough_keywords():
         ('use foo;', True),
         ('/connect foo localhost root', True),
         ('/use foo', True),
+        ('use`foo`;', True),
         ('connect foo localhost root', True),
         ('drop table foo;', True),
         ('rename table foo to bar;', True),
@@ -750,6 +978,7 @@ def test_need_completion_refresh_ignores_queries_that_fail_to_split(monkeypatch)
         ('/connect foo localhost root', True),
         ('connect', False),
         ('connect foo localhost root', True),
+        ('use`foo`;', True),
         ('/* note */ use foo;', True),
         ('-- note\nuse foo;', True),
         ('# note\n\\u foo;', True),
@@ -761,6 +990,74 @@ def test_need_completion_refresh_ignores_queries_that_fail_to_split(monkeypatch)
 )
 def test_need_completion_reset(queries, expected):
     assert need_completion_reset(queries) is expected
+
+
+@pytest.mark.parametrize(
+    ('sql', 'expected'),
+    [
+        ('/* c */ USE foo', 'use foo'),
+        ('-- c\nUSE foo', 'use foo'),
+        ('#c\nuse foo', 'use foo'),
+        ('/* a */ -- b\nUSE /* c */ foo /* d */', 'use foo'),
+        ('/* c */ USE\nfoo', 'use foo'),
+        ('/* c */ USE foo; -- d', 'use foo'),
+        ('/* c */ USE foo /* d */;', 'use foo'),
+        ('/* c */ USE `a``b -- c`', 'use `a``b -- c`'),
+        ('USE\tfoo', 'use foo'),
+        ('use\nfoo', 'use foo'),
+        ('USE`foo`', 'use `foo`'),
+        ('USE/**/foo', 'use foo'),
+        ('USE foo -- c', 'use foo'),
+        ('USE foo --', 'use foo'),
+        ('USE foo # c', 'use foo'),
+        ('USE foo /* c */', 'use foo'),
+        ('USE foo/* c */', 'use foo'),
+        ('USE /* c */ foo', 'use foo'),
+        ('USE -- c\nfoo', 'use foo'),
+        ("USE foo -- it's; c", 'use foo'),
+        ('USE foo; -- c', 'use foo'),
+        ('USE foo;-- c', 'use foo'),
+        ('USE `a -- b` -- c', 'use `a -- b`'),
+        ('USE `foo`# c', 'use `foo`'),
+    ],
+)
+def test_normalize_use(sql: str, expected: str) -> None:
+    assert normalize_use(sql) == expected
+
+
+@pytest.mark.parametrize(
+    'sql',
+    [
+        'USE foo',
+        'USE foo#bar',
+        'USE foo--bar',
+        'USE foo --bar',
+        'USE foo-bar',
+        'USE foo-bar -- c',
+        'USE foo bar -- c',
+        'USE "foo" -- c',
+        'USE -- c',
+        'USE foo /*!40101 bar */',
+        'USE foo /* c',
+        'use',
+        'use+ foo',
+        'user foo',
+        '/* c */ USE',
+        '/* c */ USE "foo"',
+        '/* c */ USE foo bar',
+        '/* c */',
+        '--c\nUSE foo',
+        "/* c */ SELECT 'USE foo'",
+        '/* c */ INSERT INTO t VALUES (1) -- d',
+        "/* c */ USE 'foo",
+        '/*!40101 USE foo */',
+        '/*M!100000 SET @a = 1 */ USE foo',
+        '/*!40101 SET @a = 1 */ USE foo',
+        '/* c */ USE foo /*!40101 bar */',
+    ],
+)
+def test_normalize_use_keeps_other_statements(sql: str) -> None:
+    assert normalize_use(sql) == sql
 
 
 def test_need_completion_reset_ignores_queries_that_fail_to_split(monkeypatch):
@@ -956,3 +1253,8 @@ def test_extract_physical_tables_preserves_non_cte_statement_order() -> None:
         ('app', 'second_table', None),
         (None, 'third_table', None),
     ]
+
+
+def test_destructive_statement_after_a_name_begin() -> None:
+    assert is_destructive(['drop'], 'select begin from t; drop table t;') is True
+    assert is_destructive(['drop'], 'create procedure p() begin select 1; drop table t; end;') is False

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Iterator, Sequence
@@ -745,6 +746,32 @@ def test_run_polars_transform_preserves_cursor_temporal_values(
     assert result == SQLResult(header=['value', 'dtype'], rows=expected)
 
 
+@pytest.mark.parametrize(
+    ('header', 'expected'),
+    [
+        (['id', 'name', 'id'], ['id', 'name', 'id_1']),
+        (['id', 'id', 'id'], ['id', 'id_1', 'id_2']),
+        (['id', 'id', 'id_1'], ['id', 'id_2', 'id_1']),
+        (['id_1', 'id', 'id'], ['id_1', 'id', 'id_2']),
+        (['id', 'ID', 'name'], ['id', 'ID', 'name']),
+    ],
+)
+@pytest.mark.parametrize('from_cursor', [True, False])
+@pytest.mark.parametrize('rows', [[(1, 2, 3), (4, 5, 6)], []])
+def test_run_polars_transform_numbers_repeated_columns(
+    header: list[str], expected: list[str], from_cursor: bool, rows: list[tuple[int, int, int]]
+) -> None:
+    pl = pytest.importorskip('polars')
+    cursor = MagicMock(spec=Cursor)
+    cursor.description = [(name, FIELD_TYPE.LONG, None, None, None, None, True) for name in header]
+    cursor.__iter__.return_value = iter(rows)
+    transform = PolarsTransform('SELECT * FROM a JOIN b', 'df', compile('df', '<test>', 'eval'), pl, None)
+
+    result = run_polars_transform(transform, [SQLResult(header=header, rows=cursor if from_cursor else rows)])
+
+    assert result == SQLResult(header=expected, rows=rows)
+
+
 def test_run_polars_transform_infers_bigint_without_field_metadata() -> None:
     pl = pytest.importorskip('polars')
     cursor = MagicMock(spec=Cursor)
@@ -1470,3 +1497,13 @@ def test_run_polars_transform_rejects_non_single_tabular_result(results: Iterato
 def test_run_polars_transform_reports_expression_error() -> None:
     with pytest.raises(PolarsTransformError, match='ZeroDivisionError'):
         run_polars_transform(make_transform('1 / 0'), iter([SQLResult(header=['id'], rows=[(1,)])]))
+
+
+def test_run_polars_transform_expands_user_in_plot_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+
+    result = run_polars_transform(make_transform('alt.Plot(df)'), iter([SQLResult(header=['id'], rows=[(1,)])]), '~/plot.html')
+
+    assert FakePlot.saved_paths[-1] == os.path.expanduser('~/plot.html')
+    assert result.status == 'Wrote HTML document to ~/plot.html.'

@@ -220,6 +220,23 @@ def test_replay_checkpoint_file_returns_zero_when_checkpoint_is_missing(tmp_path
     assert batch_mode.replay_checkpoint_file(batch_path, checkpoint_path, resume=True) == 0
 
 
+@pytest.mark.parametrize(
+    'batch',
+    (
+        'delimiter //\nselect 1//\nselect 2//\n',
+        'delimiter $$\ncreate procedure p() begin select 1; select 2; end$$\ndelimiter ;\nselect 3;\n',
+    ),
+)
+def test_replay_checkpoint_file_replays_custom_delimiter_batch(tmp_path: Path, batch: str) -> None:
+    batch_path = write_batch_file(tmp_path, batch)
+    with open(batch_path, encoding='utf-8') as batch_h:
+        statements = [statement for statement, _counter in batch_mode.statements_from_filehandle(batch_h)]
+    # written the way run_query writes it
+    checkpoint = write_checkpoint_file(tmp_path, ''.join(statement.rstrip('\n') + '\n' for statement in statements))
+
+    assert batch_mode.replay_checkpoint_file(batch_path, checkpoint, resume=True) == len(statements)
+
+
 def test_replay_checkpoint_file_rejects_checkpoint_longer_than_batch(tmp_path: Path) -> None:
     batch_path = write_batch_file(tmp_path, 'select 1;\n')
 
@@ -317,19 +334,13 @@ def test_replay_checkpoint_file_marks_progress_failed_for_batch_iteration_error(
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='todo: unknown')
-def test_replay_checkpoint_file_rejects_checkpoint_read_error(monkeypatch, tmp_path: Path) -> None:
+def test_replay_checkpoint_file_rejects_checkpoint_read_error(tmp_path: Path) -> None:
     batch_path = write_batch_file(tmp_path, 'select 1;\n')
 
-    def fake_statements_from_filehandle(handle):
-        if handle.name == batch_path:
-            return iter([('select 1;', 0)])
-        return (_ for _ in ()).throw(ValueError('bad checkpoint'))
-
-    monkeypatch.setattr(batch_mode, 'statements_from_filehandle', fake_statements_from_filehandle)
-
     checkpoint = write_checkpoint_file(tmp_path, 'select 1;\n')
+    Path(checkpoint).write_bytes(b'\xff')  # not UTF-8
 
-    with pytest.raises(batch_mode.CheckpointReplayError, match=f'Error reading --checkpoint file: {checkpoint}: bad checkpoint'):
+    with pytest.raises(batch_mode.CheckpointReplayError, match=f'Error reading --checkpoint file: {checkpoint}: .*invalid start byte'):
         batch_mode.replay_checkpoint_file(batch_path, checkpoint, resume=True)
 
 
@@ -337,18 +348,13 @@ def test_replay_checkpoint_file_rejects_checkpoint_read_error(monkeypatch, tmp_p
 def test_replay_checkpoint_file_marks_progress_failed_for_checkpoint_read_error(monkeypatch, tmp_path: Path) -> None:
     batch_path = write_batch_file(tmp_path, 'select 1;\n')
 
-    def fake_statements_from_filehandle(handle):
-        if handle.name == batch_path:
-            return iter([('select 1;', 0)])
-        return (_ for _ in ()).throw(ValueError('bad checkpoint'))
-
     DummySpinner.instances.clear()
-    monkeypatch.setattr(batch_mode, 'statements_from_filehandle', fake_statements_from_filehandle)
     monkeypatch.setattr(batch_mode, 'yaspin', DummySpinner)
 
     checkpoint = write_checkpoint_file(tmp_path, 'select 1;\n')
+    Path(checkpoint).write_bytes(b'\xff')  # not UTF-8
 
-    with pytest.raises(batch_mode.CheckpointReplayError, match=f'Error reading --checkpoint file: {checkpoint}: bad checkpoint'):
+    with pytest.raises(batch_mode.CheckpointReplayError, match=f'Error reading --checkpoint file: {checkpoint}: .*invalid start byte'):
         batch_mode.replay_checkpoint_file(batch_path, checkpoint, resume=True, progress=True)
 
     assert DummySpinner.instances[0].fail_calls == ['✘']

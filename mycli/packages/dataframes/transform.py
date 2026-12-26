@@ -96,6 +96,22 @@ class PolarsTransform:
     altair: Any | None
 
 
+def _unique_column_names(names: list[str]) -> list[str]:
+    """Number repeated names, since Polars needs unique column names but MySQL does not."""
+    taken = set(names)
+    seen: set[str] = set()
+    unique_names = []
+    for name in names:
+        unique_name = name
+        suffix = 1
+        while unique_name in seen or (suffix > 1 and unique_name in taken):
+            unique_name = f'{name}_{suffix}'
+            suffix += 1
+        seen.add(unique_name)
+        unique_names.append(unique_name)
+    return unique_names
+
+
 def _is_coerceable_scalarish(value: Any) -> bool:
     # pretend str/bytes are scalars
     return isinstance(
@@ -333,6 +349,8 @@ def run_polars_transform(
     if not isinstance(result.header, list) or result.rows is None:
         raise PolarsTransformError('Polars transforms require a tabular SQL result.')
 
+    column_names = _unique_column_names(result.header)
+
     if isinstance(result.rows, Cursor):
         # should be faster than inferring
 
@@ -433,10 +451,10 @@ def run_polars_transform(
                 for row in rows
             ]
 
-        schema = list(zip(result.header, polars_types, strict=True))
+        schema = list(zip(column_names, polars_types, strict=True))
         dataframe = transform.polars.DataFrame(rows, schema=schema, orient='row', infer_schema_length=None)
     else:
-        dataframe = transform.polars.DataFrame(list(result.rows), schema=result.header, orient='row', infer_schema_length=None)
+        dataframe = transform.polars.DataFrame(list(result.rows), schema=column_names, orient='row', infer_schema_length=None)
 
     try:
         value = eval(
@@ -513,7 +531,7 @@ def run_polars_transform(
             if plot_format == 'png':
                 save_kwargs['ppi'] = plot_ppi
             try:
-                value.save(output_path, **save_kwargs)
+                value.save(os.path.expanduser(output_path), **save_kwargs)
             except Exception as exc:
                 raise PolarsTransformError(
                     f'Unable to write {plot_format.upper()} file "{output_path}": {type(exc).__name__}: {exc}'

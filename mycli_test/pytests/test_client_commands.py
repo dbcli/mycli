@@ -499,7 +499,8 @@ def test_change_db_reports_when_database_is_already_selected(monkeypatch: pytest
     monkeypatch.setattr(client_commands, 'set_all_external_titles', lambda value: title_calls.append(value))
 
     assert result_statuses(client.change_db('same_db')) == ['You are already connected to database "same_db" as user "alice"']
-    assert client.sql_execute.changed_to == []
+    # The server may not have it selected, as after DROP DATABASE and CREATE DATABASE.
+    assert client.sql_execute.changed_to == ['same_db']
     assert title_calls == [client]
 
 
@@ -969,6 +970,47 @@ def test_execute_from_file_rejects_special_commands(command: str, tmp_path: Path
     assert client.sql_execute.runs == []
 
 
+def test_execute_from_file_allows_use_statement(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(special_commands_main, 'COMMANDS', {})
+    monkeypatch.setattr(special_commands_main, 'CASE_SENSITIVE_COMMANDS', set())
+    monkeypatch.setattr(special_commands_main, 'CASE_INSENSITIVE_COMMANDS', set())
+    client = DummyClient()
+    client.register_special_commands()
+    # the statements around USE are as in the output of mysqldump --databases
+    sql_file = tmp_path / 'dump.sql'
+    sql_file.write_text('CREATE DATABASE `shop`;\n\nUSE `shop`;\nuse blog;\nINSERT INTO `t` VALUES (1);\n', encoding='utf-8')
+    client.destructive_warning = False
+    client.destructive_keywords = set()
+    client.sql_execute = FakeSQLExecute()
+
+    assert not any(result.is_error for result in client.execute_from_file(str(sql_file)))
+    assert client.sql_execute.runs == [
+        'CREATE DATABASE `shop`;',
+        'USE `shop`',
+        'use blog',
+        'INSERT INTO `t` VALUES (1);',
+    ]
+
+
+@pytest.mark.parametrize('command', ['/use shop;', '\\u shop;'])
+def test_execute_from_file_rejects_special_forms_of_use(command: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(special_commands_main, 'COMMANDS', {})
+    monkeypatch.setattr(special_commands_main, 'CASE_SENSITIVE_COMMANDS', set())
+    monkeypatch.setattr(special_commands_main, 'CASE_INSENSITIVE_COMMANDS', set())
+    client = DummyClient()
+    client.register_special_commands()
+    sql_file = tmp_path / 'query.sql'
+    sql_file.write_text(command, encoding='utf-8')
+    client.destructive_warning = False
+    client.destructive_keywords = set()
+    client.sql_execute = FakeSQLExecute()
+
+    assert list(client.execute_from_file(str(sql_file))) == [
+        SQLResult(status='Special commands are not supported without /source --special.', is_error=True)
+    ]
+    assert client.sql_execute.runs == []
+
+
 def test_execute_from_file_allows_sql_comments(tmp_path: Path) -> None:
     client = DummyClient()
     sql_file = tmp_path / 'query.sql'
@@ -1113,3 +1155,25 @@ def test_initialize_logging_reports_invalid_log_path() -> None:
     client.initialize_logging()
 
     assert client.echo_calls == [(('Error: Unable to open the log file "/does/not/exist/mycli.log".',), {'err': True, 'fg': 'red'})]
+
+
+def test_initialize_logging_reports_directory_as_log_file(tmp_path: Path) -> None:
+    client = DummyClient()
+    client.config = {'main': {'log_file': str(tmp_path), 'log_level': 'INFO'}}
+
+    client.initialize_logging()
+
+    assert client.echo_calls == [((f'Error: Unable to open the log file "{tmp_path}".',), {'err': True, 'fg': 'red'})]
+
+
+def test_initialize_logging_reports_permission_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny_open(*args: Any, **kwargs: Any) -> None:
+        raise PermissionError('permission denied')
+
+    monkeypatch.setattr(client_commands.logging, 'FileHandler', deny_open)
+    client = DummyClient()
+    client.config = {'main': {'log_file': 'mycli.log', 'log_level': 'INFO'}}
+
+    client.initialize_logging()
+
+    assert client.echo_calls == [(('Error: Unable to open the log file "mycli.log".',), {'err': True, 'fg': 'red'})]

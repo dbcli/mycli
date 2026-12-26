@@ -167,6 +167,7 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
         myclirc=cli_args.myclirc,
         show_warnings=cli_args.show_warnings,
         cli_verbosity=cli_verbosity,
+        checkpoint_path=cli_args.checkpoint,
     )
 
     if cli_args.checkup:
@@ -442,7 +443,9 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
     if cli_args.init_command:
         init_cmds.append(cli_args.init_command)
 
-    combined_init_cmd = "; ".join(cmd.strip() for cmd in init_cmds if cmd)
+    # Drop the final semicolon of each command: MySQL rejects an empty statement as in "SET a=1;; SET b=2".
+    init_cmds = [cmd.strip('; \t\r\n') for cmd in init_cmds]
+    combined_init_cmd = "; ".join(cmd for cmd in init_cmds if cmd)
 
     if cli_args.use_keyring is not None and cli_args.use_keyring.lower() == 'reset':
         use_keyring = True

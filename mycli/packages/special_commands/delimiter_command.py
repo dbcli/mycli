@@ -3,31 +3,25 @@ from __future__ import annotations
 import re
 from typing import Generator
 
-import sqlparse
-
 from mycli.packages.sql_result.sql_result import SQLResult
-from mycli.packages.utils.sqlparse_utils import use_mysql_lexer_patterns
-
-sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
-sqlparse.engine.grouping.MAX_GROUPING_TOKENS = None  # type: ignore[assignment]
-use_mysql_lexer_patterns()
-
-DELIMITER_COMMAND_RE = re.compile(r'''\s*/?delimiter\s+((['"]).*?\2|\S+)''', re.IGNORECASE)
+from mycli.packages.utils.split_utils import iter_statements
 
 
 class DelimiterCommand:
     def __init__(self) -> None:
         self._delimiter = ";"
 
-    def _split(self, sql: str) -> list[str]:
-        """Temporary workaround until sqlparse.split() learns about custom
-        delimiters."""
+    def _split(self, sql: str) -> Generator[str, None, None]:
+        """Split at the current delimiter, reading only as far as needed."""
 
+        # The consumer may change the delimiter between the statements.
+        delimiter = self._delimiter
         placeholder = "\ufffc"  # unicode object replacement character
         delimiter_placeholder = "\ufffb"  # interlinear annotation terminator
 
-        if self._delimiter == ";":
-            return sqlparse.split(sql)
+        if delimiter == ";":
+            yield from iter_statements(sql)
+            return
 
         # We must find strings that original sql does not contain.
         # Most likely, our placeholders are enough, but if not, keep looking
@@ -36,53 +30,53 @@ class DelimiterCommand:
         while delimiter_placeholder in sql:
             delimiter_placeholder += delimiter_placeholder[0]
         # Replace the delimiter first, since it may contain a semicolon, e.g. ";;".
-        sql = sql.replace(self._delimiter, delimiter_placeholder)
+        sql = sql.replace(delimiter, delimiter_placeholder)
         sql = sql.replace(";", placeholder)
         sql = sql.replace(delimiter_placeholder, ";")
 
-        split = sqlparse.split(sql)
+        # Only the delimiter ends a statement, also in a BEGIN block.
+        for stmt in iter_statements(sql, blocks=False):
+            yield stmt.replace(";", delimiter).replace(placeholder, ";")
 
-        return [stmt.replace(";", self._delimiter).replace(placeholder, ";") for stmt in split]
+    def _match_command(self, input_str: str, position: int) -> re.Match[str] | None:
+        """Match a DELIMITER command, and the current delimiter if it follows."""
+
+        delimiter = re.escape(self._delimiter)
+        # The current delimiter ends the command in "DELIMITER ;//", but it is
+        # a part of the new one in "DELIMITER ;;".
+        argument = rf'''(['"]).*?\2|(?!{delimiter})\S+?|\S+'''
+        command = rf'\s*(/?delimiter\s+(?:{argument}))(?:\s*{delimiter})?(?!\S)'
+        return re.compile(command, re.IGNORECASE).match(input_str, position)
 
     def queries_iter(self, input_str: str) -> Generator[str, None, None]:
         """Iterate over queries in the input string."""
 
-        # Splitting would cut short a new delimiter containing the current
-        # one, such as ";;", so yield a leading DELIMITER command whole.
-        command = DELIMITER_COMMAND_RE.match(input_str)
-        if command and self._delimiter in command.group(1):
-            yield command.group(0).strip()
-            input_str = input_str[command.end() :]
-            if not input_str.strip():
-                return
-
+        position = 0
         queries = self._split(input_str)
-        while queries:
-            for sql in queries:
-                delimiter = self._delimiter
-                sql = queries.pop(0)
-                if sql.endswith(delimiter):
-                    trailing_delimiter = True
-                    sql = sql[: -len(delimiter)]
-                else:
-                    trailing_delimiter = False
+        while True:
+            delimiter = self._delimiter
+            # Splitting may cut a DELIMITER command short, so match it whole.
+            command = self._match_command(input_str, position)
+            if command:
+                position = command.end()
+                yield command.group(1)
+            else:
+                sql = next(queries, None)
+                if sql is None:
+                    return
+                position = input_str.index(sql, position) + len(sql)
+                yield sql.removesuffix(delimiter)
 
-                yield sql
-
-                # if the delimiter was changed by the last command,
-                # re-split everything, and if we previously stripped
-                # the delimiter, append it to the end
-                if self._delimiter != delimiter:
-                    combined_statement = " ".join([sql] + queries)
-                    if trailing_delimiter:
-                        combined_statement += delimiter
-                    queries = self._split(combined_statement)[1:]
+            # What follows was split by the old delimiter.  Split the original
+            # input again, as joining the queries would lose its line breaks.
+            if command or self._delimiter != delimiter:
+                queries = self._split(input_str[position:])
 
     def set(self, arg: str, **_) -> list[SQLResult]:
         """Change delimiter.
 
         Since `arg` is everything that follows the DELIMITER token
-        after sqlparse (it may include other statements separated by
+        after splitting (it may include other statements separated by
         the new delimiter), we want to set the delimiter to the first
         word of it.
 

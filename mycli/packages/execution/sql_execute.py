@@ -20,6 +20,7 @@ from mycli.packages.execution.background_runner import BackgroundRunner
 from mycli.packages.special_commands import io_commands
 from mycli.packages.special_commands.main import CommandNotFound, execute
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.packages.utils.sql_utils import normalize_use
 
 _logger = logging.getLogger(__name__)
 
@@ -432,12 +433,17 @@ class SQLExecute:
             cur = self.conn.cursor()
             try:  # Special command
                 _logger.debug("Trying a dbspecial command. sql: %r", sql)
-                yield from execute(cur, sql)
+                for result in execute(cur, normalize_use(sql)):
+                    if result.query is None:
+                        result.query = sql
+                    yield result
             except CommandNotFound:  # Regular SQL
                 _logger.debug("Regular sql statement. sql: %r", sql)
                 cur.execute(sql)
                 while True:
-                    yield self.get_result(cur)
+                    result = self.get_result(cur)
+                    result.query = sql
+                    yield result
 
                     # PyMySQL returns an extra, empty result set with stored
                     # procedures. We skip it (rowcount is zero and no

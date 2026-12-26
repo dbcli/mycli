@@ -1,20 +1,96 @@
 Upcoming (TBD)
 ==============
 
+Features
+--------
+* Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
+* Check long statements such as a multi-row `INSERT` for destructive commands much faster.
+* Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
+* Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
+* Check much faster whether a long query drops the current database.
+* Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
+* Accept batch statements of up to 100,000 lines, and add `max_statement_lines` in `[batch]`.
+* Check long `UPDATE` and `WITH` statements for destructive commands much faster.
+* Run a multi-row `INSERT` at the prompt, in batch input and in `/source` without a long delay.
+* Ability to apply `\G`, `\g` or `\x` after a statement inside a favorite query.
+
+
 Bug Fixes
 --------
-* Keep completing quoted enum values after a space in WHERE and HAVING clauses.
-* Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
+* Continue startup with an error message when the log file cannot be opened.
+* Don't add a blank line to the file in `$| command $> file`.
+* Name the table of each statement in `sql-insert` and `sql-update` output.
+* Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
+* Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
+* Stop with an error when the socket given with `--socket` fails, like the vendor client.
+* After a lost connection, don't repeat input which partly ran or was in a transaction.
+* Accept several init-commands which end in a semicolon, instead of failing to connect.
+* End a string at its closing quote after an escaped backslash, such as `'C:\\'`.
+* Fix slow batch input and `/source` for long statements, such as dumps with one row per line.
+* Allow repeated column names in `.|` transforms and `.>` saves, numbering the later ones.
+* Complete keywords, tables and columns in the query of `/fs <name> <query>`.
+* Complete DataFrame methods after `df[[...]]`, `df[0:2]` and `df[0]` in Polars transforms.
+* Don't report shared favorites and DSNs as missing from `~/.myclirc` in `--checkup`.
+* Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
+* Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
+* Notice `USE db` after a comment or without a space, and send it even for the current database.
+* Keep backslash-only commands from matching their unregistered slash names.
+* Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
+* Show all result sets when a favorite query or `/watch` calls a stored procedure.
+* Complete after a comment with a quote character in it, such as `-- don't`.
+* Split statements like MySQL after a column named `begin`, a `GO` or an unclosed parenthesis.
+* Show the output of `/system` and other special commands run from a favorite query.
+* Open quoted file names with spaces in `\e`, and quote such names when completing them.
+* Reject a negative or non-finite `/watch` interval before running the query.
+* Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
+* Accept a comment in `USE`, such as `USE db -- comment`.
+
+
+Internal
+--------
+* Tell agents to prefer using `sqlglot` over `sqlparse`.
+* Update `cli_helpers` dependency to v3.1.0.
+
+
+v2.34.0 (2026/12/23)
+==============
+
+Features
+--------
 * Exit non-zero when `/source` cannot open or read its file under `--execute`.
+* Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
+* Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
+* Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
+* Suggest columns in `ALTER TABLE` after `DROP`, `MODIFY`, `CHANGE`, `RENAME COLUMN` and `AFTER`.
+* Suggest columns after `CASE`, `WHEN`, `THEN` and `ELSE`.
+* Expand `~` in `system cd`, in `$| command $> file` and in plot file names.
+* Accept case-insensitive `mysql` and `mysqlx` schemes in DSN URIs.
+* Complete only the columns of `t` after `t.` in `ORDER BY`, `SET`, function calls and more.
+* Complete databases after `SHOW TABLES FROM` or `IN`, and users after `REVOKE ... FROM`.
+
+
+Bug Fixes
+--------
+* Keep completing quoted enum values after a space in `WHERE` and `HAVING` clauses.
+* Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
 * Find shell redirects and offer Polars completions after MySQL escapes, backticks and `#` comments.
 * Print an error instead of a traceback for a DSN URI with an invalid port or unclosed IPv6 bracket.
 * Avoid crashes when trimming a footer or checking the width of empty formatter output.
 * Don't split stored routines after a `REPEAT` loop in batch input, `/source` and `--execute`.
 * Print an error instead of a traceback for a non-integer DSN `keepalive_ticks`, and ignore a blank one.
-* Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
-* Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
-* Suggest tables instead of users after `RENAME TABLE a TO` and `ALTER TABLE a RENAME TO`.
-* Send `/llm` text with an unmatched quote or apostrophe as the question; print an error instead of exiting for `/llm` options and commands.
+* Complete columns while the typed word is also a keyword, such as `type` after `WHERE`.
+* Notice a drop of the current database when its name is also a keyword, such as `admin`.
+* Fix `IndexError` in `DelimiterCommand.queries_iter()` after a `DELIMITER` change followed by a multi-statement block.
+* Skip unreadable directories in path completion instead of raising `PermissionError`.
+* Don't fail `--resume` with a statement mismatch on batch files that use `DELIMITER`.
+* Keep a batch statement whole when it starts on a `USE db;` line and ends on a later line.
+* Preserve quoted filenames and literal backslashes in `/source` completions.
+* More leniently accept `/llm` text with an unmatched quote or apostrophe in the question.
+
+
+Internal
+--------
+* Update `cli_helpers` dependency to v3.0.1.
 
 
 v2.33.3 (2026/12/19)

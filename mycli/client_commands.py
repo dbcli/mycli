@@ -17,13 +17,13 @@ from mycli.packages.prompt_toolkit.history import FileHistoryWithTimestamp
 from mycli.packages.special_commands.main import ArgType, SpecialCommandAlias
 from mycli.packages.special_commands.source import (
     SOURCE_HELP_ROWS,
+    is_sql_use_statement,
     parse_source_arguments,
     source_special_command_is_safe,
 )
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.batch_utils import statements_from_filehandle
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
-from mycli.packages.utils.path_utils import dir_path_exists
 
 CONFIG_COMMAND_USAGE = '''Syntax:
   /config get <key>
@@ -276,11 +276,10 @@ class ClientCommandsMixin:
 
         assert isinstance(self.sql_execute, SQLExecute)
 
-        if self.sql_execute.dbname == arg:
-            msg = f'You are already connected to database "{self.sql_execute.dbname}" as user "{self.sql_execute.user}"'
-        else:
-            self.sql_execute.change_db(arg)
-            msg = f'You are now connected to database "{self.sql_execute.dbname}" as user "{self.sql_execute.user}"'
+        adverb = 'already' if self.sql_execute.dbname == arg else 'now'
+        # Always select the database. DROP DATABASE deselects it on the server, for example.
+        self.sql_execute.change_db(arg)
+        msg = f'You are {adverb} connected to database "{self.sql_execute.dbname}" as user "{self.sql_execute.user}"'
 
         # todo: this jump back to repl.py is a sign that separation is incomplete.
         # also: it should not be needed.  Don't titles update on every new prompt?
@@ -325,7 +324,7 @@ class ClientCommandsMixin:
 
                 special_query = query.rstrip(';')
                 if special_commands.is_special_command(special_query):
-                    if not source_arguments.allow_special:
+                    if not source_arguments.allow_special and not is_sql_use_statement(special_query):
                         yield SQLResult(
                             status='Special commands are not supported without /source --special.',
                             is_error=True,
@@ -391,11 +390,12 @@ class ClientCommandsMixin:
         if log_level.upper() == "NONE":
             handler: logging.Handler = logging.NullHandler()
             log_level = "CRITICAL"
-        elif dir_path_exists(log_file):
-            handler = logging.FileHandler(log_file, encoding='utf-8')
         else:
-            self.echo(f'Error: Unable to open the log file "{log_file}".', err=True, fg="red")
-            return
+            try:
+                handler = logging.FileHandler(log_file, encoding='utf-8')
+            except OSError:
+                self.echo(f'Error: Unable to open the log file "{log_file}".', err=True, fg="red")
+                return
 
         formatter = logging.Formatter("%(asctime)s (%(process)d/%(threadName)s) %(name)s %(levelname)s - %(message)s")
 

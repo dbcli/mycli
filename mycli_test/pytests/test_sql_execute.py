@@ -1257,6 +1257,35 @@ def test_run_uses_special_command_results_without_regular_execution(monkeypatch)
     assert cursor.executed == []
 
 
+@pytest.mark.parametrize(
+    ('sql', 'special_sql'),
+    [
+        ('/* c */ USE foo', 'use foo'),
+        ('USE foo -- c', 'use foo'),
+        ('/* c */ SELECT 1', '/* c */ SELECT 1'),
+    ],
+)
+def test_run_recognizes_use_after_comment(monkeypatch: pytest.MonkeyPatch, sql: str, special_sql: str) -> None:
+    cursor = FakeQueryCursor()
+    execute_calls: list[str] = []
+
+    def fake_execute(_cur: FakeQueryCursor, sql: str) -> list[SQLResult]:
+        execute_calls.append(sql)
+        if sql.startswith('use '):
+            return [SQLResult(status='changed')]
+        raise sql_execute.CommandNotFound('not a special command')
+
+    monkeypatch.setattr(sql_execute, 'Connection', FakeQueryConnection)
+    monkeypatch.setattr(sql_execute, 'execute', fake_execute)
+    executor = make_executor_for_run_tests(FakeQueryConnection([cursor]))
+
+    results = list(executor.run(sql))
+
+    assert execute_calls == [special_sql]
+    assert results[0].query == sql
+    assert cursor.executed == ([] if special_sql.startswith('use ') else [sql])
+
+
 def test_run_falls_back_to_regular_sql_and_handles_output_flags(monkeypatch) -> None:
     cursors = [FakeQueryCursor(), FakeQueryCursor(), FakeQueryCursor()]
     expanded_values: list[bool] = []
@@ -2081,3 +2110,33 @@ def test_close_does_nothing_when_connection_is_none() -> None:
     executor = make_executor_for_run_tests()
 
     executor.close()
+
+
+def test_run_records_the_statement_of_each_result(monkeypatch) -> None:
+    def fake_execute(_cur: FakeQueryCursor, _sql: str) -> list[SQLResult]:
+        raise sql_execute.CommandNotFound('not a special command')
+
+    monkeypatch.setattr(sql_execute, 'Connection', FakeQueryConnection)
+    monkeypatch.setattr(sql_execute, 'execute', fake_execute)
+    monkeypatch.setattr(sql_execute.io_commands, 'set_forced_horizontal_output', lambda value: None)
+    monkeypatch.setattr(SQLExecute, 'get_result', lambda _self, _cursor: SQLResult())
+
+    executor = make_executor_for_run_tests(FakeQueryConnection([FakeQueryCursor(), FakeQueryCursor()]))
+
+    assert [result.query for result in executor.run('select 1; select 2\\g')] == ['select 1', 'select 2']
+
+
+def test_run_records_the_command_of_a_special_command_result(monkeypatch) -> None:
+    def fake_execute(_cur: FakeQueryCursor, sql: str) -> list[SQLResult]:
+        if sql == '\\dt':
+            return [SQLResult(header=['Tables_in_db'])]
+        raise sql_execute.CommandNotFound('not a special command')
+
+    monkeypatch.setattr(sql_execute, 'Connection', FakeQueryConnection)
+    monkeypatch.setattr(sql_execute, 'execute', fake_execute)
+    monkeypatch.setattr(sql_execute.io_commands, 'set_forced_horizontal_output', lambda value: None)
+    monkeypatch.setattr(SQLExecute, 'get_result', lambda _self, _cursor: SQLResult())
+
+    executor = make_executor_for_run_tests(FakeQueryConnection([FakeQueryCursor(), FakeQueryCursor()]))
+
+    assert [result.query for result in executor.run('select * from a; \\dt')] == ['select * from a', '\\dt']

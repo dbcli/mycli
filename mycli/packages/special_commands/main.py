@@ -152,10 +152,12 @@ def register_special_command(
         )
     if case_sensitive:
         CASE_SENSITIVE_COMMANDS.add(command)
-        CASE_SENSITIVE_COMMANDS.add(forwardslash_command)
+        if not backslash_only:
+            CASE_SENSITIVE_COMMANDS.add(forwardslash_command)
     else:
         CASE_INSENSITIVE_COMMANDS.add(command.lower())
-        CASE_INSENSITIVE_COMMANDS.add(forwardslash_command.lower())
+        if not backslash_only:
+            CASE_INSENSITIVE_COMMANDS.add(forwardslash_command.lower())
     aliases = [] if aliases is None else aliases
     for alias in aliases:
         if alias.command.startswith('\\'):
@@ -166,10 +168,12 @@ def register_special_command(
         fcmd = forwardslash_alias_command.lower() if not alias.case_sensitive else forwardslash_alias_command
         if alias.case_sensitive:
             CASE_SENSITIVE_COMMANDS.add(alias.command)
-            CASE_SENSITIVE_COMMANDS.add(forwardslash_alias_command)
+            if not backslash_only:
+                CASE_SENSITIVE_COMMANDS.add(forwardslash_alias_command)
         else:
             CASE_INSENSITIVE_COMMANDS.add(alias.command.lower())
-            CASE_INSENSITIVE_COMMANDS.add(forwardslash_alias_command.lower())
+            if not backslash_only:
+                CASE_INSENSITIVE_COMMANDS.add(forwardslash_alias_command.lower())
         COMMANDS[cmd] = SpecialCommand(
             handler,
             command,
