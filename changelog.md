@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 Support `--warn-batch` confirmation on Windows.
+* Show completions faster after long unbroken strings of text.
 * Ask before running a favorite query with a destructive statement, as for typed SQL.
 * Give an error when a favorite query runs another favorite query.
 * Don't ask about destructive statements when only saving a favorite query.

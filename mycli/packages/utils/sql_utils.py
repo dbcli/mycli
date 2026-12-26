@@ -23,13 +23,13 @@ use_mysql_lexer_patterns()
 
 cleanup_regex: dict[str, re.Pattern] = {
     # This matches only alphanumerics and underscores.
-    "alphanum_underscore": re.compile(r"(\w+)$"),
+    "alphanum_underscore": re.compile(r"(?<!\w)(\w+)$"),
     # This matches everything except spaces, parens, colon, and comma
-    "many_punctuations": re.compile(r"([^():,\s]+)$"),
+    "many_punctuations": re.compile(r"(?<![^():,\s])([^():,\s]+)$"),
     # This matches everything except spaces, parens, colon, comma, and period
-    "most_punctuations": re.compile(r"([^\.():,\s]+)$"),
+    "most_punctuations": re.compile(r"(?<![^\.():,\s])([^\.():,\s]+)$"),
     # This matches everything except a space.
-    "all_punctuations": re.compile(r"([^\s]+)$"),
+    "all_punctuations": re.compile(r"(?<!\S)(\S+)$"),
 }
 
 
