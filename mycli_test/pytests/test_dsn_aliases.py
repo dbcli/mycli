@@ -467,6 +467,22 @@ def test_save_does_not_update_runtime_config_when_user_config_cannot_be_read(
     assert merged_config['alias_dsn'] == {'existing': 'mysql://existing/db'}
 
 
+def test_save_and_delete_keep_user_config_file_with_parsing_errors(tmp_path: Path) -> None:
+    config_file = tmp_path / 'myclirc'
+    original = '[alias_dsn]\nprod = mysql://prod/db\n[main]\nprompt \\d>\n[alias_dsn]\nstaging = mysql://staging/db\n'
+    config_file.write_text(original, encoding='utf-8')
+    config = DummyConfig({'alias_dsn': {'prod': 'mysql://prod/db'}})
+    aliases = DsnAliases(config, config_file=str(config_file))
+
+    with pytest.raises(OSError, match='Unable to parse line 4'):
+        aliases.save('new', 'mysql://new/db')
+    with pytest.raises(OSError, match='Unable to parse line 4'):
+        aliases.delete('prod')
+
+    assert config_file.read_text(encoding='utf-8') == original
+    assert config['alias_dsn'] == {'prod': 'mysql://prod/db'}
+
+
 @pytest.mark.parametrize('initial', ({}, {'alias_dsn': {'existing': 'mysql://existing/db'}}))
 def test_save_restores_runtime_config_after_write_failure(initial: dict[str, object]) -> None:
     config = FailingConfig(initial)

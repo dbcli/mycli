@@ -47,6 +47,9 @@ class FakeFavoriteQueries:
     def get(self, name: str) -> str | None:
         return self.queries.get(name)
 
+    def check_config_file(self) -> None:
+        pass
+
     def save(self, name: str, query: str) -> None:
         self.saved.append((name, query))
         self.queries[name] = query
@@ -416,6 +419,48 @@ def test_parseargfile():
         assert expected == mycli.packages.special_commands.io_commands.parseargfile("-o ~\\filename")
     else:
         assert expected == mycli.packages.special_commands.io_commands.parseargfile("-o ~/filename")
+
+
+@pytest.mark.parametrize(
+    ('arg', 'expected'),
+    [
+        ('"my logs/out.txt"', ('my logs/out.txt', 'a')),
+        ("'my logs/out.txt'", ('my logs/out.txt', 'a')),
+        ('-o "my logs/out.txt"', ('my logs/out.txt', 'w')),
+        ('  my logs/out.txt  ', ('my logs/out.txt', 'a')),
+    ],
+)
+def test_parseargfile_quoted_filename(arg: str, expected: tuple[str, str]) -> None:
+    assert io_commands.parseargfile(arg) == expected
+
+
+@pytest.mark.parametrize(
+    ('arg', 'message'),
+    [
+        ("'out.txt' extra", 'Only one filename is allowed. Quote a filename with spaces.'),
+        ("'out.txt", 'Invalid filename: No closing quotation.'),
+    ],
+)
+def test_parseargfile_bad_quoted_filename(arg: str, message: str) -> None:
+    with pytest.raises(OSError, match=message):
+        io_commands.parseargfile(arg)
+
+
+def test_tee_and_once_open_quoted_filename_with_spaces(monkeypatch, tmp_path: Path) -> None:
+    (tmp_path / 'my logs').mkdir()
+    monkeypatch.chdir(tmp_path)
+    try:
+        io_commands.set_tee(arg='"my logs/tee.txt"')
+        io_commands.write_tee('select 1')
+        io_commands.set_once(arg="-o 'my logs/once.txt'")
+        io_commands.write_once('select 2')
+    finally:
+        io_commands.close_tee()
+        io_commands.abort_redirect()
+
+    assert (tmp_path / 'my logs' / 'tee.txt').read_text(encoding='utf-8') == 'select 1\n'
+    assert (tmp_path / 'my logs' / 'once.txt').read_text(encoding='utf-8') == 'select 2\n'
+    assert sorted(path.name for path in tmp_path.iterdir()) == ['my logs']
 
 
 def test_parseargfile_no_file():
@@ -1382,6 +1427,21 @@ def test_favorite_edit_command_reports_save_error(monkeypatch) -> None:
     assert io_commands.favorite(arg='edit report') == [SQLResult(status='Unable to edit favorite "report": write failed')]
 
 
+def test_favorite_edit_command_checks_config_file_before_editing(monkeypatch, tmp_path: Path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\nreport = select id\n  from orders\n', encoding='utf-8')
+    favorite_queries = io_commands.FavoriteQueries({'favorite_queries': {'report': 'select id'}}, str(config_file))
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+    edit_calls: list[str] = []
+    monkeypatch.setattr(io_commands.click, 'edit', lambda query, extension: edit_calls.append(query))
+
+    [result] = io_commands.favorite(arg='edit report')
+
+    assert result.status is not None
+    assert 'Unable to parse line 3' in str(result.status)
+    assert edit_calls == []
+
+
 def test_favorite_edit_command_creates_local_override_for_shared_query(monkeypatch, tmp_path: Path) -> None:
     shared_file = tmp_path / 'shared-myclirc'
     shared_contents = '[favorite_queries]\nreport = select 1\n'
@@ -1443,6 +1503,33 @@ def test_execute_favorite_query_special_and_plain_sql(monkeypatch) -> None:
     assert results[1].preamble == '> select 1'
     assert results[1].header is None
     assert cursor.executed == ['select 1']
+
+
+@pytest.mark.parametrize('outer_expanded', [False, True])
+def test_execute_favorite_query_applies_terminators_per_statement(monkeypatch, outer_expanded: bool) -> None:
+    query = r'select 1\G; select 2 \g; select 3\x; select 4'
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'mixed': query}), raising=False)
+    io_commands.set_expanded_output(outer_expanded)
+    io_commands.set_forced_horizontal_output(False)
+    io_commands.set_explorer_output(False)
+
+    cursor = FakeCursor({'select 1': [('a',)], 'select 2': [('b',)], 'select 3': [('c',)], 'select 4': [('d',)]})
+    output_modes = []
+    try:
+        for _result in io_commands.execute_favorite_query(cursor, 'mixed'):
+            output_modes.append((io_commands.is_expanded_output(), io_commands.forced_horizontal(), io_commands.is_explorer_output()))
+    finally:
+        io_commands.set_expanded_output(False)
+        io_commands.set_forced_horizontal_output(False)
+        io_commands.set_explorer_output(False)
+
+    assert cursor.executed == ['select 1', 'select 2', 'select 3', 'select 4']
+    assert output_modes == [
+        (True, False, False),
+        (False, True, False),
+        (False, False, True),
+        (outer_expanded, False, False),
+    ]
 
 
 def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest.MonkeyPatch) -> None:

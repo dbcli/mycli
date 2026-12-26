@@ -519,9 +519,11 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
+    outer_output = (is_expanded_output(), forced_horizontal(), is_explorer_output())
     for sql in split_statements(query):
         sql = sql.rstrip(";")
         preamble = f"> {sql}" if is_show_favorite_query() else None
+        sql = _apply_statement_terminator(sql, outer_output)
         sql = normalize_use(sql)
         is_special = False
         for special in SPECIAL_COMMANDS:
@@ -545,6 +547,27 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
                 else:
                     yield SQLResult(preamble=preamble)
                 preamble = None
+
+
+# Output settings for a trailing \G, \g or \x: expanded, forced horizontal, explorer.
+STATEMENT_TERMINATOR_OUTPUT = {
+    '\\G': (True, False, False),
+    '\\g': (False, True, False),
+    '\\x': (False, False, True),
+}
+
+
+def _apply_statement_terminator(sql: str, outer_output: tuple[bool, bool, bool]) -> str:
+    """Strip a trailing terminator and apply it to this statement only, as at the prompt."""
+    sql = sql.rstrip()
+    expanded, horizontal, explorer = outer_output
+    if sql[-2:] in STATEMENT_TERMINATOR_OUTPUT:
+        expanded, horizontal, explorer = STATEMENT_TERMINATOR_OUTPUT[sql[-2:]]
+        sql = sql[:-2].rstrip()
+    set_expanded_output(expanded)
+    set_forced_horizontal_output(horizontal)
+    set_explorer_output(explorer)
+    return sql
 
 
 def parse_favorite_query_args(arg_str: str) -> tuple[list[str], dict[str, str]]:
@@ -719,6 +742,8 @@ def _edit_favorite_query(name: str) -> list[SQLResult]:
         return [SQLResult(status=f'No favorite query: {name}')]
 
     try:
+        # Check this first, as the edited text would be lost.
+        FavoriteQueries.instance.check_config_file()
         edited_query = click.edit(query, extension='.sql')
         if edited_query is None:
             return [SQLResult(status=f'{name}: Not Changed.')]
@@ -926,10 +951,20 @@ def execute_system_command(arg: str, **_) -> list[SQLResult]:
 def parseargfile(arg: str) -> tuple[str, str]:
     if arg.startswith("-o "):
         mode = "w"
-        filename = arg[3:]
+        filename = arg[3:].strip()
     else:
         mode = "a"
-        filename = arg
+        filename = arg.strip()
+
+    # A quoted name is one word, as in /source. An unquoted name is kept whole.
+    if filename.startswith(('"', "'")):
+        try:
+            words = shlex.split(filename, posix=not WIN)
+        except ValueError as e:
+            raise OSError(f'Invalid filename: {e}.') from None
+        if len(words) != 1:
+            raise OSError('Only one filename is allowed. Quote a filename with spaces.')
+        filename = _strip_matching_quotes(words[0]) if WIN else words[0]
 
     if not filename:
         raise TypeError("You must provide a filename.")
@@ -946,8 +981,9 @@ def parseargfile(arg: str) -> tuple[str, str]:
 def set_tee(arg: str, **_) -> list[SQLResult]:
     global tee_file
 
+    filename, mode = parseargfile(arg)
     try:
-        tee_file = open(*parseargfile(arg), encoding='utf-8')
+        tee_file = open(filename, mode, encoding='utf-8')
     except (IOError, OSError) as e:
         raise OSError(f"Cannot write to file '{e.filename}': {e.strerror}") from e
 
