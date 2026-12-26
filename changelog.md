@@ -49,6 +49,7 @@ Bug Fixes
 * Accept a comma in a DSN alias, such as in the password, without quoting the whole DSN.
 * Open quoted file names with spaces in `tee` and `\o`, as in `/source` and `\e`.
 * Keep the redirect format for `$>` and `$|` when `auto_vertical_output` is on.
+* Save a favorite query which starts on the line after its name, as in `/fs name<Return>`.
 
 
 Internal

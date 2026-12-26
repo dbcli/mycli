@@ -723,11 +723,14 @@ def _save_favorite_query(arg: str, usage: str) -> list[SQLResult]:
     if not arg:
         return [SQLResult(status=usage)]
 
-    name, _separator, query = arg.partition(" ")
+    # The query can start on the line after the name.
+    parts = arg.split(maxsplit=1)
 
     # If either name or query is missing then print the usage and complain.
-    if (not name) or (not query):
+    if len(parts) != 2:
         return [SQLResult(status=f"{usage} Err: Both name and query are required.")]
+
+    name, query = parts
 
     if ';' in name:
         return [SQLResult(status=f'{usage} Err: The favorite query name cannot contain a semicolon. Separate name and query with a space.')]
