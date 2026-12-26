@@ -64,7 +64,8 @@ class ServerInfo:
             return cls(ServerSpecies.MySQL, "")
 
         re_species = (
-            (r"(?P<version>[0-9\.]+)-MariaDB", ServerSpecies.MariaDB),
+            # Enterprise Server has a release number too, as in "10.6.19-15-MariaDB-enterprise".
+            (r"(?P<version>[0-9\.]+)(-[0-9]+)?-MariaDB", ServerSpecies.MariaDB),
             (r"[0-9\.]*-TiDB-v(?P<version>[0-9\.]+)-?(?P<comment>[a-z0-9\-]*)", ServerSpecies.TiDB),
             (r"(?P<version>[0-9\.]+)[a-z0-9]*-(?P<comment>[0-9]+$)", ServerSpecies.Percona),
             # Also matches plain "X.Y.Z" with no suffix (e.g. Homebrew MySQL).
