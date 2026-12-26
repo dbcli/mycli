@@ -3,7 +3,7 @@ Upcoming (TBD)
 
 Breaking Changes
 --------
-* Require file names with spaces to be quoted in `tee` and `\o`, as in `/source`.
+* Require quotes around file names with spaces in `tee` and `\o`, and add them in completion.
 
 
 Features
@@ -25,7 +25,6 @@ Bug Fixes
 * Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 * Keep smart completion on or off as set with F2 when completions are refreshed.
-* Complete quoted file names in `tee` and `\o`, and any file name after `tee -o`.
 
 
 Internal
