@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 Support `--warn-batch` confirmation on Windows.
+* Make typing and syntax highlighting faster in large multiline queries.
 
 
 Bug Fixes

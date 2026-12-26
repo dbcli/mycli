@@ -1,9 +1,12 @@
 from dataclasses import dataclass
 from types import SimpleNamespace
 
+from prompt_toolkit.document import Document
+from prompt_toolkit.lexers import PygmentsLexer
 import pytest
 
 from mycli.packages.prompt_toolkit import multiline
+from mycli.packages.pygments.mycli_lexer import IncrementalMyCliLexer, MyCliLexer
 
 
 @dataclass
@@ -119,3 +122,51 @@ def test_repl_is_multiline_uses_buffer_text_when_multiline_mode_is_enabled(
 
     assert multiline_filter() is expected
     assert layout.requested_names == [multiline.DEFAULT_BUFFER]
+
+
+def test_incremental_mycli_lexer_matches_pygments_lexer_across_edits() -> None:
+    reference = PygmentsLexer(MyCliLexer)
+    incremental = IncrementalMyCliLexer()
+
+    base_lines = [f"INSERT INTO t VALUES ({i}, 'row {i}');" for i in range(40)]
+    documents = [
+        '\n'.join(base_lines),
+        '\n'.join([*base_lines, 'SELECT * FROM t WHERE id = 1']),
+        '\n'.join([*base_lines[:15], "/* multi-line\ncomment */", *base_lines[15:]]),
+        '\n'.join([*base_lines[:15], "SELECT 'unclosed", *base_lines[15:]]),
+        '\n'.join([*base_lines[:10], '/status', '\\dt', 'CHARACTER', 'SET utf8mb4;', *base_lines[10:]]),
+        '',
+    ]
+
+    for text in documents:
+        doc = Document(text)
+        expected_get_line = reference.lex_document(doc)
+        actual_get_line = incremental.lex_document(doc)
+        for lineno in range(len(doc.lines)):
+            assert actual_get_line(lineno) == expected_get_line(lineno)
+        assert actual_get_line(-1) == []
+        assert actual_get_line(len(doc.lines)) == []
+
+
+def test_incremental_mycli_lexer_reuses_unchanged_prefix_on_edit(monkeypatch: pytest.MonkeyPatch) -> None:
+    incremental = IncrementalMyCliLexer()
+    lines = [f"INSERT INTO t VALUES ({i}, 'row {i}');" for i in range(50)]
+    doc1 = Document('\n'.join(lines))
+    get_line1 = incremental.lex_document(doc1)
+    for i in range(len(doc1.lines)):
+        get_line1(i)
+
+    lexed_texts: list[str] = []
+    original = incremental.pygments_lexer.get_tokens_unprocessed
+
+    def recording(text: str):
+        lexed_texts.append(text)
+        return original(text)
+
+    monkeypatch.setattr(incremental.pygments_lexer, 'get_tokens_unprocessed', recording)
+
+    doc2 = Document('\n'.join([*lines, 'SELECT 1']))
+    get_line2 = incremental.lex_document(doc2)
+    assert get_line2(len(doc2.lines) - 1) == PygmentsLexer(MyCliLexer).lex_document(doc2)(len(doc2.lines) - 1)
+    assert len(lexed_texts) == 1
+    assert len(lexed_texts[0].splitlines()) < 15

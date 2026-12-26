@@ -40,7 +40,6 @@ from prompt_toolkit.layout.processors import (
     HighlightMatchingBracketProcessor,
     TabsProcessor,
 )
-from prompt_toolkit.lexers import PygmentsLexer
 from prompt_toolkit.output import ColorDepth
 from prompt_toolkit.shortcuts import CompleteStyle, PromptSession
 import pymysql
@@ -77,7 +76,7 @@ from mycli.packages.prompt_toolkit.key_bindings import mycli_bindings
 from mycli.packages.prompt_toolkit.multiline import repl_is_multiline
 from mycli.packages.prompt_toolkit.style import style_factory_prompt_toolkit
 from mycli.packages.prompt_toolkit.toolbar import create_toolbar_tokens_func, get_vi_mode
-from mycli.packages.pygments.mycli_lexer import MyCliLexer
+from mycli.packages.pygments.mycli_lexer import IncrementalMyCliLexer
 from mycli.packages.redirection.hybrid_redirection import ShellRedirect, get_redirect_components, is_redirect_command
 from mycli.packages.special_commands.io_commands import abort_redirect, temporary_redirect
 from mycli.packages.special_commands.special_command_utils import format_uptime, get_ssl_version, get_uptime, get_warning_count
@@ -841,7 +840,7 @@ def _build_prompt_session(
 
         mycli.prompt_session = PromptSession(
             color_depth=ColorDepth.DEPTH_24_BIT if 'truecolor' in os.getenv('COLORTERM', '').lower() else None,
-            lexer=PygmentsLexer(MyCliLexer),
+            lexer=IncrementalMyCliLexer(),
             reserve_space_for_menu=mycli.get_reserved_space(),
             prompt_continuation=lambda width, two, three: _get_continuation(mycli, width, two, three),
             bottom_toolbar=get_toolbar_tokens,  # type: ignore[arg-type]
