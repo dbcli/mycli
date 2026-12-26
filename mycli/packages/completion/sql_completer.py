@@ -987,7 +987,9 @@ class SQLCompleter(Completer):
         self._match_priorities: dict[int, int] = {
             Fuzziness[name.upper()]: priority for priority, name in enumerate(self.completion_match_order)
         }
-        self.reserved_words = set()
+        # Keep suggestion order, but use one lookup when quoting each table and column.
+        self.functions = self.functions.copy()
+        self.reserved_words = set(self.functions)
         for x in self.keywords:
             self.reserved_words.update(x.split())
         self.name_pattern = re.compile(r"^[_a-zA-Z][_a-zA-Z0-9\$]*$")
@@ -1001,7 +1003,7 @@ class SQLCompleter(Completer):
         self.reset_completions()
 
     def escape_name(self, name: str) -> str:
-        if name and ((not self.name_pattern.match(name)) or (name.upper() in self.reserved_words) or (name.upper() in self.functions)):
+        if name and (not self.name_pattern.match(name) or name.upper() in self.reserved_words):
             name = name.replace('`', '``')
             name = f'`{name}`'
 
@@ -1162,6 +1164,7 @@ class SQLCompleter(Completer):
         if builtin:
             if isinstance(func_data, list):
                 self.functions.extend(func_data)
+                self.reserved_words.update(func_data)
             return
 
         # 'func_data' is a generator object. It can throw an exception while

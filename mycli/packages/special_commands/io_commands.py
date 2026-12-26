@@ -33,7 +33,7 @@ from mycli.packages.special_commands.favorite_queries import (
     favorite_query_variable_pattern,
 )
 from mycli.packages.special_commands.main import COMMANDS as SPECIAL_COMMANDS
-from mycli.packages.special_commands.main import ArgType, SpecialCommandAlias, special_command
+from mycli.packages.special_commands.main import ArgType, SpecialCommandAlias, parse_special_command, special_command
 from mycli.packages.special_commands.main import execute as special_execute
 from mycli.packages.special_commands.special_command_utils import compute_current_dsn, handle_cd_command
 from mycli.packages.sql_result.sql_result import SQLResult
@@ -520,11 +520,14 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
+    statements = [sql.rstrip(';') for sql in split_statements(query)]
+    if any(_favorite_run_argument(sql.rstrip()) for sql in statements):
+        raise ValueError('A favorite query cannot run another favorite query.')
+
     outer_expanded = is_expanded_output()
     outer_forced_horizontal = forced_horizontal()
     outer_explorer = is_explorer_output()
-    for sql in split_statements(query):
-        sql = sql.rstrip(";")
+    for sql in statements:
         preamble = f"> {sql}" if is_show_favorite_query() else None
         # A terminator applies to its own statement only, as at the prompt.
         sql, terminator = split_terminator(sql.rstrip(), before_comment=not is_favorite_save_command(sql))
@@ -753,6 +756,29 @@ def is_favorite_save_command(statement: str) -> bool:
     if parts[0].startswith((r'\fs', '/fs')):
         return True
     return len(parts) >= 2 and parts[0].lower() in (r'\favorite', '/favorite') and parts[1].lower() == 'save'
+
+
+def _favorite_run_argument(statement: str) -> str:
+    """Return the name and arguments of the favorite query which the statement runs, or an empty string."""
+    statement, _terminator = split_terminator(statement)
+    command, _verbosity, arg = parse_special_command(statement)
+    if command.lower() in (r'\favorite', '/favorite'):
+        args = arg.split(maxsplit=1)
+        return args[1] if len(args) == 2 and args[0].lower() == 'run' else ''
+    return arg if command in (r'\f', '/f') else ''
+
+
+def expand_favorite_run_command(statement: str) -> str | None:
+    """Return the SQL of the favorite query which the statement runs, or None."""
+    arg = _favorite_run_argument(statement)
+    if not arg:
+        return None
+    try:
+        query, _error = expand_favorite_query(arg)
+    except Exception:
+        # Running the favorite query gives the same error.
+        return None
+    return query
 
 
 @special_command(

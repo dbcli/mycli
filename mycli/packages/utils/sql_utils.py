@@ -576,7 +576,7 @@ def strip_comments(sql: str) -> str:
     return sqlparse.format(unwrap_executable_comments(sql), strip_comments=True)
 
 
-def _split_queries(queries: str) -> list[str]:
+def _split_at_delimiters(queries: str) -> list[str]:
     """Split at semicolons and at the current delimiter, and remove both from the ends.
 
     Text which is clearly a single query is not lexed.
@@ -596,6 +596,20 @@ def _split_queries(queries: str) -> list[str]:
         by_delimiter = split_statements(queries.replace(delimiter, ';'), blocks=False)
         split += [query.removesuffix(';').replace(';', delimiter) for query in by_delimiter]
     return split
+
+
+def _split_queries(text: str) -> list[str]:
+    """Split the text into queries, with the queries of a favorite in place of the command which runs it."""
+    # Imported here since special_commands imports this module.
+    from mycli.packages.special_commands.io_commands import expand_favorite_run_command, is_favorite_save_command
+
+    if is_favorite_save_command(text):
+        return []  # The whole text is saved, and nothing runs.
+    queries = []
+    for query in _split_at_delimiters(text):
+        favorite_query = expand_favorite_run_command(query)
+        queries += [query] if favorite_query is None else _split_at_delimiters(favorite_query)
+    return queries
 
 
 def _first_word(query: str) -> str:

@@ -2297,7 +2297,7 @@ def test_on_completions_refreshed_updates_completer_and_invalidates_prompt() -> 
     invalidated: list[bool] = []
     cli._completer_lock = cast(Any, ReusableLock(lambda: entered_lock.__setitem__('count', entered_lock['count'] + 1)))
     cli.prompt_session = cast(Any, SimpleNamespace(app=SimpleNamespace(invalidate=lambda: invalidated.append(True))))
-    cli.completer = cast(Any, SimpleNamespace(dbmetadata={}))
+    cli.completer = cast(Any, SimpleNamespace(dbmetadata={}, smart_completion=True))
     copy_calls: list[tuple[Any, str | None]] = []
     new_completer = cast(
         Any,
