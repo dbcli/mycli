@@ -156,6 +156,9 @@ Contributors:
   * Poboking
   * juno-kyojin
   * Sadiq Khan
+  * tm-droid
+  * Kanu Madhok
+  * Himavanth Karpurapu
 
 
 Created by:

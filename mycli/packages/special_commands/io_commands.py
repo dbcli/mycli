@@ -40,6 +40,7 @@ from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
 from mycli.packages.utils.split_utils import split_statements
 from mycli.packages.utils.sql_utils import normalize_use
+from mycli.packages.utils.terminator import find_terminator, split_terminator
 
 TIMING_ENABLED = False
 use_expanded_output = False
@@ -238,7 +239,7 @@ def editor_command(command: str) -> bool:
     :param command: string
     """
     # special case: allow help on the \edit command
-    if re.match(r'^/?([Hh][Ee][Ll][Pp])\s+(\\e|\\edit|/e|/edit)\s*(;|\\G|\\g|\\x)?\s*$', command):
+    if re.match(r'^/?([Hh][Ee][Ll][Pp])\s+(\\e|\\edit|/e|/edit)\s*$', command):
         return False
     # It is possible to have `\e filename` or `SELECT * FROM \e`. So we check
     # for both conditions.
@@ -519,9 +520,17 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
+    outer_expanded = is_expanded_output()
+    outer_forced_horizontal = forced_horizontal()
+    outer_explorer = is_explorer_output()
     for sql in split_statements(query):
         sql = sql.rstrip(";")
         preamble = f"> {sql}" if is_show_favorite_query() else None
+        # A terminator applies to its own statement only, as at the prompt.
+        sql, terminator = split_terminator(sql.rstrip())
+        set_expanded_output(terminator.expanded if terminator else outer_expanded)
+        set_forced_horizontal_output(terminator.forced_horizontal if terminator else outer_forced_horizontal)
+        set_explorer_output(terminator.explorer if terminator else outer_explorer)
         sql = normalize_use(sql)
         is_special = False
         for special in SPECIAL_COMMANDS:
@@ -621,7 +630,7 @@ def expand_favorite_query(arg: str) -> tuple[str | None, str | None]:
 def _terminate_favorite_eval_query(query: str) -> str:
     query = query.rstrip()
     delimiter = get_current_delimiter()
-    if query.endswith((delimiter, r'\G', r'\g', r'\x')):
+    if query.endswith(delimiter) or find_terminator(query):
         return query
     return query + delimiter
 
@@ -700,11 +709,14 @@ def _save_favorite_query(arg: str, usage: str) -> list[SQLResult]:
     if not arg:
         return [SQLResult(status=usage)]
 
-    name, _separator, query = arg.partition(" ")
+    # The query can start on the line after the name.
+    parts = arg.split(maxsplit=1)
 
     # If either name or query is missing then print the usage and complain.
-    if (not name) or (not query):
+    if len(parts) != 2:
         return [SQLResult(status=f"{usage} Err: Both name and query are required.")]
+
+    name, query = parts
 
     if ';' in name:
         return [SQLResult(status=f'{usage} Err: The favorite query name cannot contain a semicolon. Separate name and query with a space.')]
@@ -719,6 +731,8 @@ def _edit_favorite_query(name: str) -> list[SQLResult]:
         return [SQLResult(status=f'No favorite query: {name}')]
 
     try:
+        # Check this first, as the edited text would be lost.
+        FavoriteQueries.instance.check_config_file()
         edited_query = click.edit(query, extension='.sql')
         if edited_query is None:
             return [SQLResult(status=f'{name}: Not Changed.')]
@@ -926,10 +940,20 @@ def execute_system_command(arg: str, **_) -> list[SQLResult]:
 def parseargfile(arg: str) -> tuple[str, str]:
     if arg.startswith("-o "):
         mode = "w"
-        filename = arg[3:]
+        filename = arg[3:].strip()
     else:
         mode = "a"
-        filename = arg
+        filename = arg.strip()
+
+    # A quoted name is one word, as in /source. An unquoted name is kept whole.
+    if filename.startswith(('"', "'")):
+        try:
+            words = shlex.split(filename, posix=not WIN)
+        except ValueError as e:
+            raise OSError(f'Invalid filename: {e}.') from None
+        if len(words) != 1:
+            raise OSError('Only one filename is allowed. Quote a filename with spaces.')
+        filename = _strip_matching_quotes(words[0]) if WIN else words[0]
 
     if not filename:
         raise TypeError("You must provide a filename.")
@@ -946,8 +970,9 @@ def parseargfile(arg: str) -> tuple[str, str]:
 def set_tee(arg: str, **_) -> list[SQLResult]:
     global tee_file
 
+    filename, mode = parseargfile(arg)
     try:
-        tee_file = open(*parseargfile(arg), encoding='utf-8')
+        tee_file = open(filename, mode, encoding='utf-8')
     except (IOError, OSError) as e:
         raise OSError(f"Cannot write to file '{e.filename}': {e.strerror}") from e
 

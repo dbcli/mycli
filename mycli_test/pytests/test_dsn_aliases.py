@@ -7,6 +7,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
+from mycli.config import read_config_file
 from mycli.constants import DEFAULT_CHARSET, DEFAULT_PROMPT, KNOWN_DSN_QUERY_PARAMS
 from mycli.packages.special_commands import dsn_aliases as dsn_aliases_module
 from mycli.packages.special_commands.dsn_aliases import INVALID_DSN_ALIAS_ERROR, DsnAliases, is_valid_dsn_alias
@@ -467,6 +468,22 @@ def test_save_does_not_update_runtime_config_when_user_config_cannot_be_read(
     assert merged_config['alias_dsn'] == {'existing': 'mysql://existing/db'}
 
 
+def test_save_and_delete_keep_user_config_file_with_parsing_errors(tmp_path: Path) -> None:
+    config_file = tmp_path / 'myclirc'
+    original = '[alias_dsn]\nprod = mysql://prod/db\n[main]\nprompt \\d>\n[alias_dsn]\nstaging = mysql://staging/db\n'
+    config_file.write_text(original, encoding='utf-8')
+    config = DummyConfig({'alias_dsn': {'prod': 'mysql://prod/db'}})
+    aliases = DsnAliases(config, config_file=str(config_file))
+
+    with pytest.raises(OSError, match='Unable to parse line 4'):
+        aliases.save('new', 'mysql://new/db')
+    with pytest.raises(OSError, match='Unable to parse line 4'):
+        aliases.delete('prod')
+
+    assert config_file.read_text(encoding='utf-8') == original
+    assert config['alias_dsn'] == {'prod': 'mysql://prod/db'}
+
+
 @pytest.mark.parametrize('initial', ({}, {'alias_dsn': {'existing': 'mysql://existing/db'}}))
 def test_save_restores_runtime_config_after_write_failure(initial: dict[str, object]) -> None:
     config = FailingConfig(initial)
@@ -634,3 +651,16 @@ def test_dsn_more_without_sql_executor_returns_original_dsn() -> None:
     dsn = 'mysql://user@host/db?socket=%2Ftmp%2Fmysql.sock'
 
     assert aliases.dsn_more(dsn) == dsn
+
+
+def test_save_and_delete_change_a_quoted_alias_in_place(tmp_path: Path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[alias_dsn]\n"prod" = mysql://prod/db\n', encoding='utf-8')
+    config = read_config_file(str(config_file))
+    aliases = DsnAliases(config, config_file=str(config_file))
+
+    assert aliases.save('prod', 'mysql://new/db') == 'Saved: prod'
+    assert config_file.read_text(encoding='utf-8') == '[alias_dsn]\n"prod" = mysql://new/db\n'
+
+    assert aliases.delete('prod') == 'Deleted: prod'
+    assert config_file.read_text(encoding='utf-8') == '[alias_dsn]\n'

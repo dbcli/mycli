@@ -66,6 +66,7 @@ Rich MySQL terminal client with auto-completion, syntax highlighting, and datafr
     ├── mycli/packages/utils/path_utils.py                # utilities for files, including completion suggestions
     ├── mycli/packages/utils/sql_utils.py                 # utilities for parsing SQL statements
     ├── mycli/packages/utils/string_utils.py              # generic string utilities
+    ├── mycli/packages/utils/terminator.py                # the `\G`, `\g` and `\x` statement terminators
     ├── mycli/resources/completions/                      # shell completions for CLI interface
     ├── mycli/types.py                                    # shared types
     ├── mycli_test/features/                              # behave tests

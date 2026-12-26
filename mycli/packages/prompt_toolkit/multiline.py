@@ -7,6 +7,7 @@ from mycli.packages.special_commands.main import (
     CASE_INSENSITIVE_COMMANDS,
     CASE_SENSITIVE_COMMANDS,
 )
+from mycli.packages.utils.terminator import find_terminator
 
 
 def repl_is_multiline(mycli) -> Filter:
@@ -40,13 +41,11 @@ def _multiline_exception(text: str) -> bool:
             # Ended with the current delimiter (usually a semi-column)
             io_commands.get_current_delimiter(),
             # or ended with certain commands
-            "\\g",
-            "\\G",
-            "\\x",
             r"\e",
             r"\edit",
             r"\clip",
         ))
+        or find_terminator(text) is not None
         or
         # non-backslashed special commands such as "exit" or "help" don't need semicolon
         first_word in CASE_SENSITIVE_COMMANDS
