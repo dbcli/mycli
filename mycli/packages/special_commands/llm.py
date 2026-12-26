@@ -245,7 +245,7 @@ def handle_llm(
         # Such as an apostrophe in an unquoted question. The question itself is sent as typed.
         words = arg.split()
         if '-c' in words or words[0].startswith('-') or words[0] in cli_commands():
-            raise RuntimeError(f'Cannot parse /llm arguments: {e}. Put the question in quotes: /llm "<question>"') from e
+            raise RuntimeError(f'Cannot parse /llm arguments: {e}. Try putting the question in quotes: /llm "<question>"') from e
         parts = []
     restart = False
     if "-c" in parts:
