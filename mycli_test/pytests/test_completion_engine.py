@@ -2736,3 +2736,9 @@ def test_inside_quotes_backtick_03():
     """
     text = 'select ``'
     assert is_inside_quotes(text, -2) is False
+
+
+@pytest.mark.parametrize('name', ['`order d', '`from ', '`a (', '`a.b, c'])
+@pytest.mark.parametrize('text', ['select * from `my db`.', 'select * from foo f where f.', 'insert into foo ('])
+def test_backticked_name_with_spaces_keeps_context(text: str, name: str) -> None:
+    assert suggest_type(text + name, text + name) == suggest_type(text + '`other', text + '`other')

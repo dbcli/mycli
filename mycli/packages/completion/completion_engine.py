@@ -957,6 +957,32 @@ def is_inside_quotes(text: str, pos: int) -> Literal[False, 'single', 'double', 
         return False
 
 
+@functools.lru_cache(maxsize=128)
+def unfinished_backticked_name(text: str) -> str:
+    """Return the backticked name left open at the end of the text, with its opening backtick."""
+    if '`' not in text or is_inside_quotes(text, len(text)) != 'backtick':
+        return ''
+    # Backticks inside the name are doubled. Don't reach back into a comment on an earlier line.
+    match = re.search(r'(?<!`)`(?:``|[^`\n])*\Z', text)
+    return match.group() if match else ''
+
+
+def _qualified_name_start(text: str, name: str) -> int:
+    """Return where the backticked name at the end of the text starts, with its qualifiers."""
+    start = len(text) - len(name)
+    # Spaces can surround the dots. Don't skip newlines, since a comment can end with a dot.
+    while (before := text[:start].rstrip(' \t')).endswith('.'):
+        before = before[:-1].rstrip(' \t')
+        if before.endswith('`'):
+            # Closed qualifiers can contain spaces too.
+            before = before[:-1]
+            qualifier = unfinished_backticked_name(before)
+        else:
+            qualifier = last_word(before, include='many_punctuations')
+        start = len(before) - len(qualifier)
+    return start - len(last_word(text[:start], include='many_punctuations'))
+
+
 def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]]:
     """Takes the full_text that is typed so far and also the text before the
     cursor to suggest completion type and scope.
@@ -969,7 +995,14 @@ def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]
     if re.match(r'^(?:source|/source|\\\.|/\.)\s', stripped_text, re.IGNORECASE):
         return suggest_special(text_before_cursor)
 
-    word_before_cursor = last_word(text_before_cursor, include="many_punctuations")
+    backticked_name = unfinished_backticked_name(text_before_cursor)
+    if backticked_name:
+        word_start = _qualified_name_start(text_before_cursor, backticked_name)
+        # Hide spaces and SQL keywords within the name without changing cursor offsets.
+        placeholder = '`' + 'x' * (len(backticked_name) - 1)
+        word_before_cursor = text_before_cursor[word_start : -len(backticked_name)] + placeholder
+    else:
+        word_before_cursor = last_word(text_before_cursor, include="many_punctuations")
 
     identifier: Identifier | None = None
 
@@ -1034,6 +1067,12 @@ def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]
         elif tok1:
             if tok1.value.lower() in SPECIAL_COMMANDS:
                 return suggest_special(text_before_cursor)
+
+    if backticked_name:
+        # Close the name for table lookup. A backtick in the FROM clause might otherwise close it.
+        suffix = full_text[len(text_before_cursor) :]
+        text_before_cursor = text_before_cursor[: -len(backticked_name)] + placeholder
+        full_text = text_before_cursor + ('' if suffix.startswith('`') else '`') + suffix
 
     last_token = statement and statement.token_prev(len(statement.tokens))[1] or ""
 

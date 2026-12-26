@@ -15,7 +15,7 @@ from pygments.lexers._mysql_builtins import MYSQL_DATATYPES, MYSQL_FUNCTIONS, MY
 import rapidfuzz
 
 from mycli.compat import WIN
-from mycli.packages.completion.completion_engine import is_inside_quotes, suggest_type
+from mycli.packages.completion.completion_engine import is_inside_quotes, suggest_type, unfinished_backticked_name
 from mycli.packages.dataframes.completion import complete_polars_transform
 from mycli.packages.prompt_toolkit.history import frecency_score
 from mycli.packages.special_commands import llm
@@ -32,6 +32,17 @@ from mycli.packages.utils.sql_utils import extract_columns_from_select, extract_
 _logger = logging.getLogger(__name__)
 _CASE_CHANGE_PAT = re.compile('(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
 _INDEXED_COLUMN_STYLE = 'class:completion-menu.completion.indexed'
+# These complete arguments of special commands, where backticks don't quote a name.
+_PLAIN_WORD_SUGGESTIONS = frozenset({
+    'config_property',
+    'dsn_alias',
+    'favoritequery',
+    'favoritequery_template_key',
+    'file_name',
+    'llm',
+    'special_subcommand',
+    'table_format',
+})
 
 
 class Fuzziness(IntEnum):
@@ -1482,7 +1493,10 @@ class SQLCompleter(Completer):
         yields prompt_toolkit Completion instances for any matches found
         in the collection of available completions.
         """
-        last = last_word(orig_text, include='most_punctuations')
+        if orig_text.startswith('`') and unfinished_backticked_name(orig_text) == orig_text:
+            last = orig_text
+        else:
+            last = last_word(orig_text, include='most_punctuations')
         text = last.lower()
         quoted_collection = self.quote_collection_if_needed(text, collection, text_before_cursor)
 
@@ -1491,7 +1505,7 @@ class SQLCompleter(Completer):
         else:
             completions = self.find_perfect_matches(text, quoted_collection, start_only)
 
-        casing = self.resolve_casing(casing, last)
+        casing = self.resolve_casing(casing, last.rstrip())
         return self.apply_casing(completions, casing)
 
     def get_completions(
@@ -1512,11 +1526,22 @@ class SQLCompleter(Completer):
                 for candidate in polars_completions
             )
 
-        word_before_cursor = document.get_word_before_cursor(WORD=True)
-        last_for_len = last_word(word_before_cursor, include="most_punctuations")
-        text_for_len = last_for_len.lower()
+        if smart_completion is None:
+            smart_completion = self.smart_completion
+        suggestions = suggest_type(document.text, document.text_before_cursor) if smart_completion else []
+
+        backticked_name = unfinished_backticked_name(document.text_before_cursor)
+        if backticked_name and any(suggestion['type'] in _PLAIN_WORD_SUGGESTIONS for suggestion in suggestions):
+            backticked_name = ''
+        word_before_cursor = backticked_name or document.get_word_before_cursor(WORD=True)
+        last_for_len = backticked_name or last_word(word_before_cursor, include='most_punctuations')
         path_for_len = word_before_cursor
         frecency = self.frecency_provider() if self.completion_tiebreaker == 'frecency' and self.frecency_provider is not None else {}
+
+        def insertion_text(candidate: str) -> str:
+            if backticked_name and document.text_after_cursor.startswith('`'):
+                return candidate.removesuffix('`')
+            return candidate
 
         def tiebreaker_key(candidate: str) -> tuple[float, str]:
             if self.completion_tiebreaker == 'length':
@@ -1524,9 +1549,6 @@ class SQLCompleter(Completer):
             if self.completion_tiebreaker == 'lexicographic':
                 return (0, candidate.casefold())
             return (-frecency_score(candidate, frecency) if frecency else 0.0, '')
-
-        if smart_completion is None:
-            smart_completion = self.smart_completion
 
         # If smart_completion is off then match any word that starts with
         # 'word_before_cursor'.
@@ -1540,19 +1562,18 @@ class SQLCompleter(Completer):
             )
             if frecency or self.completion_tiebreaker != 'frecency':
                 matches = sorted(matches, key=lambda item: tiebreaker_key(item[0]))
-            return (Completion(x[0], -len(text_for_len)) for x in matches)
+            return (Completion(insertion_text(x[0]), -len(last_for_len)) for x in matches)
 
         completions: list[tuple[str, int, int]] = []
         indexed_column_candidates: set[str] = set()
         special_command_candidates: set[str] = set()
-        suggestions = suggest_type(document.text, document.text_before_cursor)
         rigid_sort = False
         length_based_on_path = False
         source_file_completion_length: int | None = None
         config_property_length: int | None = None
         enum_value_length: int | None = None
         enum_quote: str | None = None
-        completion_filter_text = text_for_len
+        completion_filter_text = last_for_len.lower()
 
         rank = 0
         for suggestion in suggestions:
@@ -1961,8 +1982,8 @@ class SQLCompleter(Completer):
         else:
             return (
                 Completion(
-                    x,
-                    -len(text_for_len),
+                    insertion_text(x),
+                    -len(last_for_len),
                     display=f'{x}{self.indexed_column_suffix}' if x in indexed_column_candidates else None,
                     display_meta=self.special_command_snippets.get(x) if x in special_command_candidates else None,
                     style=_INDEXED_COLUMN_STYLE if x in indexed_column_candidates else '',
