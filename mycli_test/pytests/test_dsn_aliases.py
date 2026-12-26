@@ -538,6 +538,7 @@ def test_dsn_more_adds_non_default_runtime_parameters_in_sorted_order() -> None:
         keepalive_ticks=45,
         prompt_format='runtime> ',
         ssl_mode='auto',
+        connection_ssl_mode='on',
         sql_execute=SimpleNamespace(
             character_set='utf8',
             ssl={
@@ -596,11 +597,41 @@ def test_dsn_more_keeps_zero_keepalive_ticks_when_default_is_nonzero() -> None:
         keepalive_ticks=0,
         prompt_format=DEFAULT_PROMPT,
         ssl_mode='auto',
+        connection_ssl_mode='auto',
         sql_execute=SimpleNamespace(character_set=DEFAULT_CHARSET, ssl=None),
     )
     aliases = DsnAliases(config, mycli)  # type: ignore[arg-type]
 
     assert parse_qsl(urlsplit(aliases.dsn_more('mysql://user@host/db')).query) == [('keepalive_ticks', '0')]
+
+
+@pytest.mark.parametrize(
+    ('default_mode', 'connection_mode', 'expected'),
+    [
+        ('auto', 'off', [('ssl_mode', 'off')]),
+        ('off', 'off', []),
+        # Over a socket, "auto" doesn't use SSL either.
+        ('auto', 'auto', []),
+        ('on', 'auto', [('ssl_mode', 'auto')]),
+    ],
+)
+def test_dsn_more_keeps_non_default_ssl_mode_without_ssl(
+    default_mode: str,
+    connection_mode: str,
+    expected: list[tuple[str, str]],
+) -> None:
+    config = DummyConfig({'main': {}, 'connection': {}, 'vault': {}})
+    mycli = SimpleNamespace(
+        default_keepalive_ticks=0,
+        keepalive_ticks=0,
+        prompt_format=DEFAULT_PROMPT,
+        ssl_mode=default_mode,
+        connection_ssl_mode=connection_mode,
+        sql_execute=SimpleNamespace(character_set=DEFAULT_CHARSET, ssl={}),
+    )
+    aliases = DsnAliases(config, mycli)  # type: ignore[arg-type]
+
+    assert parse_qsl(urlsplit(aliases.dsn_more('mysql://user@host/db')).query) == expected
 
 
 def test_dsn_more_omits_empty_false_and_active_default_parameters() -> None:
@@ -625,6 +656,7 @@ def test_dsn_more_omits_empty_false_and_active_default_parameters() -> None:
         keepalive_ticks=30,
         prompt_format='configured> ',
         ssl_mode='on',
+        connection_ssl_mode='on',
         sql_execute=SimpleNamespace(
             character_set='latin1',
             ssl={'mode': 'on', 'ca': '/default-ca.pem', 'check_hostname': True},

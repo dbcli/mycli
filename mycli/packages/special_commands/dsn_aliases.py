@@ -20,7 +20,6 @@ SSL_QUERY_PARAMS = {
     'ssl_cert': 'cert',
     'ssl_cipher': 'cipher',
     'ssl_key': 'key',
-    'ssl_mode': 'mode',
     'ssl_verify_server_cert': 'check_hostname',
     'tls_version': 'tls_version',
 }
@@ -161,6 +160,8 @@ Examples:
             'character_set': sql_execute.character_set,
             'keepalive_ticks': self.mycli.keepalive_ticks,
             'prompt': self.mycli.prompt_format,
+            # Not in sql_execute.ssl, which is empty when the mode is off.
+            'ssl_mode': self.mycli.connection_ssl_mode,
         })
         ssl = sql_execute.ssl or {}
         query_params.update({query_param: ssl.get(ssl_key) for query_param, ssl_key in SSL_QUERY_PARAMS.items()})
