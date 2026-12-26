@@ -435,6 +435,8 @@ def test_multiple_results(executor):
         ("5.7.32-0ubuntu0.18.04.1", "MySQL", "5.7.32", 50732),
         ("10.5.8-MariaDB-1:10.5.8+maria~focal", "MariaDB", "10.5.8", 100508),
         ("5.5.5-10.5.8-MariaDB-1:10.5.8+maria~focal", "MariaDB", "10.5.8", 100508),
+        ("10.6.19-15-MariaDB-enterprise-log", "MariaDB", "10.6.19", 100619),
+        ("5.5.5-10.2.30-5-MariaDB-enterprise-log", "MariaDB", "10.2.30", 100230),
         ("5.0.16-pro-nt-log", "MySQL", "5.0.16", 50016),
         ("5.1.5a-alpha", "MySQL", "5.1.5", 50105),
         # Plain X.Y.Z with no suffix (e.g. Homebrew MySQL)
