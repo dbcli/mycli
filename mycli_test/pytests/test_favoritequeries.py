@@ -58,6 +58,10 @@ def test_nested_spaced_favorite_section_keeps_list_parsing() -> None:
         '''SELECT '#tag', "value"''',
         "SELECT 1,\n'#tag'",
         'SELECT \'"""\' AS quoted',
+        # Four single quotes are a string with one single quote in it.
+        "SELECT CONCAT(\n  '''',\n  name,\n  ''''\n) FROM users",
+        "SELECT CONCAT(\n  '''',\n  name,\n  ''''\n) AS \"quoted name\"",
+        "SELECT '''a''' # quoted",
     ],
 )
 def test_save_and_reload_quoted_query(tmp_path: Path, query: str) -> None:

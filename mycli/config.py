@@ -114,6 +114,13 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
             # Keep the text of values which need list parsing, such as `"a", b`.
             return value, None
 
+    # ConfigObj uses ''' unless the value contains """, so a value could end
+    # early at a ''' of its own.  In SQL, '''' is a string with one quote.
+    def _get_triple_quote(self, value: str) -> str:
+        if "'''" in value and '"""' not in value:
+            return '"""%s"""'
+        return super()._get_triple_quote(value)
+
     def _quote(self, value: str, multiline: bool = True) -> str:
         if isinstance(value, TripleQuotedConfigValue):
             if value.quote is not None:
