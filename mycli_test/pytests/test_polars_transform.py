@@ -299,6 +299,9 @@ def test_transform_rejects_shell_plots_before_rendering(monkeypatch: pytest.Monk
         (r'SELECT * FROM orders \x .| df', 'explorer'),
         (r'SELECT * FROM orders .| df \x', 'explorer'),
         (r'SELECT * FROM orders .| df \G', 'expanded'),
+        (r'SELECT * FROM orders .| df \G;', 'expanded'),
+        (r'SELECT * FROM orders .| df \x;', 'explorer'),
+        (r'SELECT * FROM orders \G; .| df', 'expanded'),
     ],
 )
 def test_parse_polars_transform_returns_output_mode(command: str, output_mode: OutputMode) -> None:
@@ -366,6 +369,7 @@ def test_parse_polars_transform_ignores_non_suffix_markers(command: str) -> None
         ('SELECT 1 .> export.parquet .| df', 'must follow'),
         ('SELECT 1 .| df .> export.parquet \\x', 'cannot use special display terminators'),
         ('SELECT 1 .| df .> export.parquet \\G', 'cannot use special display terminators'),
+        ('SELECT 1 .| df \\G; .> export.parquet', 'cannot use special display terminators'),
         ('SELECT 1 .| df .| df', 'only one ".|"'),
         ('SELECT 1 .> first.parquet .> second.parquet', 'only one ".>"'),
         ('SELECT 1 .> ;', 'require a destination path'),
