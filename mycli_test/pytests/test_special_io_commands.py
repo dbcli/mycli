@@ -1330,6 +1330,19 @@ def test_favorite_save_command_is_registered(monkeypatch, command: str) -> None:
     assert favorite_queries.saved == [('report', 'select 1')]
 
 
+@pytest.mark.parametrize('command', ['/fs', r'\fs', '/favorite save'])
+@pytest.mark.parametrize('separator', ['\n', '\t', ' \n', '\n\n  '])
+def test_favorite_save_command_accepts_query_on_next_line(monkeypatch, command: str, separator: str) -> None:
+    favorite_queries = FakeFavoriteQueries()
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+    query = 'select *\nfrom t'
+
+    results = mycli.packages.special_commands.execute(None, f'{command} report{separator}{query}')
+
+    assert results == [SQLResult(status='Saved.')]
+    assert favorite_queries.saved == [('report', query)]
+
+
 @pytest.mark.parametrize('arg', ['save', 'save report'])
 def test_favorite_command_reports_save_usage(monkeypatch, arg: str) -> None:
     favorite_queries = FakeFavoriteQueries()
