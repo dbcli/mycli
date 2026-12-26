@@ -970,9 +970,16 @@ def unfinished_backticked_name(text: str) -> str:
 def _qualified_name_start(text: str, name: str) -> int:
     """Return where the backticked name at the end of the text starts, with its qualifiers."""
     start = len(text) - len(name)
-    # Closed qualifiers can contain spaces too.
-    while text[:start].endswith('`.') and (qualifier := unfinished_backticked_name(text[: start - 2])):
-        start -= len(qualifier) + 2
+    # Spaces can surround the dots. Don't skip newlines, since a comment can end with a dot.
+    while (before := text[:start].rstrip(' \t')).endswith('.'):
+        before = before[:-1].rstrip(' \t')
+        if before.endswith('`'):
+            # Closed qualifiers can contain spaces too.
+            before = before[:-1]
+            qualifier = unfinished_backticked_name(before)
+        else:
+            qualifier = last_word(before, include='many_punctuations')
+        start = len(before) - len(qualifier)
     return start - len(last_word(text[:start], include='many_punctuations'))
 
 
