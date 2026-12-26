@@ -76,6 +76,8 @@ class ClientQueryMixin:
         """Swap the completer object in cli with the newly created completer."""
         with self._completer_lock:
             new_completer.copy_other_schemas_from(self.completer, exclude=new_completer.dbname)
+            # The F2 key may have changed this since startup.
+            new_completer.smart_completion = self.completer.smart_completion
             self.completer = new_completer
 
         if self.prompt_session:
