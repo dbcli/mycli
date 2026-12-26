@@ -157,6 +157,7 @@ Contributors:
   * juno-kyojin
   * Sadiq Khan
   * tm-droid
+  * Kanu Madhok
 
 
 Created by:
