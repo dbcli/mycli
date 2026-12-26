@@ -9,13 +9,15 @@ Features
 * Add a `tcp_fallback` option to stop instead of trying TCP/IP when the default socket fails.
 * Check much faster whether a long query drops the current database.
 * Suggest tables after `REFERENCES`, and only columns of `t` in `REFERENCES t (` or an index on `t`.
+* Accept batch statements of up to 100,000 lines, and add `max_statement_lines` in `[batch]`.
+* Check long `UPDATE` and `WITH` statements for destructive commands much faster.
+* Run a multi-row `INSERT` at the prompt, in batch input and in `/source` without a long delay.
 
 
 Bug Fixes
 --------
 * Continue startup with an error message when the log file cannot be opened.
 * Don't add a blank line to the file in `$| command $> file`.
-* Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
 * Name the table of each statement in `sql-insert` and `sql-update` output.
 * Run the right statements when SQL at the prompt or `--execute` has several `DELIMITER` commands.
 * Connect over TCP/IP when the default socket fails, instead of trying the same socket again.
@@ -31,6 +33,15 @@ Bug Fixes
 * Run `USE db;` in `/source` files without `--special`, as in the output of `mysqldump --databases`.
 * Keep `--logfile` and configured `audit_log` output out of `--checkpoint` files.
 * Notice `USE db` after a comment or without a space, and send it even for the current database.
+* Keep backslash-only commands from matching their unregistered slash names.
+* Reject non-finite `--throttle` values before running statements in batch mode or `/source`.
+* Show all result sets when a favorite query or `/watch` calls a stored procedure.
+* Complete after a comment with a quote character in it, such as `-- don't`.
+* Split statements like MySQL after a column named `begin`, a `GO` or an unclosed parenthesis.
+* Show the output of `/system` and other special commands run from a favorite query.
+* Open quoted file names with spaces in `\e`, and quote such names when completing them.
+* Reject a negative or non-finite `/watch` interval before running the query.
+* Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
 
 
 Internal

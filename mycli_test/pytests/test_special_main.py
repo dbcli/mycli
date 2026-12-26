@@ -378,6 +378,51 @@ def test_register_backslash_only_alias_omits_slash_variant(restore_commands: Non
     assert alias.case_sensitive is True
 
 
+@pytest.mark.parametrize('case_sensitive', [True, False])
+def test_register_backslash_only_omits_slash_variants_from_command_sets(
+    restore_commands: None,
+    case_sensitive: bool,
+) -> None:
+    special_commands_main.COMMANDS.clear()
+    special_commands_main.CASE_SENSITIVE_COMMANDS.clear()
+    special_commands_main.CASE_INSENSITIVE_COMMANDS.clear()
+    special_commands_main.register_special_command(
+        lambda: None,
+        r'\Demo',
+        r'\Demo',
+        'Demo command',
+        case_sensitive=case_sensitive,
+        aliases=[special_commands_main.SpecialCommandAlias(r'\D', case_sensitive=case_sensitive)],
+        backslash_only=True,
+    )
+
+    for slash_name in ('/Demo', '/demo', '/D', '/d'):
+        assert slash_name not in special_commands_main.COMMANDS
+        assert slash_name not in special_commands_main.CASE_SENSITIVE_COMMANDS
+        assert slash_name not in special_commands_main.CASE_INSENSITIVE_COMMANDS
+        assert not special_commands_main.is_special_command(slash_name)
+        with pytest.raises(special_commands_main.CommandNotFound, match='Command not found'):
+            special_commands_main.execute(cast(Any, None), slash_name)
+
+
+@pytest.mark.parametrize('command', ['/G', '/g', '/x'])
+def test_backslash_only_builtins_do_not_match_slash_variants(restore_commands: None, command: str) -> None:
+    assert special_commands_main.is_special_command(command) is False
+    with pytest.raises(special_commands_main.CommandNotFound, match='Command not found'):
+        special_commands_main.execute(cast(Any, None), command)
+
+
+def test_keyword_help_for_backslash_only_slash_name_does_not_raise(restore_commands: None) -> None:
+    cur = FakeHelpCursor([
+        {'description': None, 'rowcount': 0},
+        {'description': None, 'rowcount': 0},
+    ])
+
+    result = special_commands_main.execute(cast(Any, cur), 'help /G')
+
+    assert result[0].status == 'No help found for "/G".'
+
+
 def test_show_help_without_alias(restore_commands: None) -> None:
     special_commands_main.COMMANDS.clear()
     special_commands_main.register_special_command(lambda: None, 'demo', '/demo', 'Demo command')

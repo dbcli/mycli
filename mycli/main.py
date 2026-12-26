@@ -13,6 +13,7 @@ __lazy_modules__ = [
 
 from dataclasses import dataclass
 from io import TextIOWrapper
+import math
 import os
 import sys
 from textwrap import dedent
@@ -424,6 +425,10 @@ def preprocess_cli_args(
             sys.exit(1)
         cli_args.positional_database = cli_args.password
         cli_args.password = EMPTY_PASSWORD_FLAG_SENTINEL
+
+    if not math.isfinite(cli_args.throttle):
+        click.secho('Error: --throttle must be finite.', err=True, fg='red')
+        sys.exit(1)
 
     if cli_args.resume and not cli_args.checkpoint:
         click.secho('Error: --resume requires a --checkpoint file.', err=True, fg='red')
