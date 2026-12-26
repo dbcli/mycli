@@ -7,6 +7,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
+from mycli.config import read_config_file
 from mycli.constants import DEFAULT_CHARSET, DEFAULT_PROMPT, KNOWN_DSN_QUERY_PARAMS
 from mycli.packages.special_commands import dsn_aliases as dsn_aliases_module
 from mycli.packages.special_commands.dsn_aliases import INVALID_DSN_ALIAS_ERROR, DsnAliases, is_valid_dsn_alias
@@ -650,3 +651,16 @@ def test_dsn_more_without_sql_executor_returns_original_dsn() -> None:
     dsn = 'mysql://user@host/db?socket=%2Ftmp%2Fmysql.sock'
 
     assert aliases.dsn_more(dsn) == dsn
+
+
+def test_save_and_delete_change_a_quoted_alias_in_place(tmp_path: Path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[alias_dsn]\n"prod" = mysql://prod/db\n', encoding='utf-8')
+    config = read_config_file(str(config_file))
+    aliases = DsnAliases(config, config_file=str(config_file))
+
+    assert aliases.save('prod', 'mysql://new/db') == 'Saved: prod'
+    assert config_file.read_text(encoding='utf-8') == '[alias_dsn]\n"prod" = mysql://new/db\n'
+
+    assert aliases.delete('prod') == 'Deleted: prod'
+    assert config_file.read_text(encoding='utf-8') == '[alias_dsn]\n'

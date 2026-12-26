@@ -847,3 +847,17 @@ def test_list_returns_names_unchanged() -> None:
     favorites = FavoriteQueries(config)
     assert favorites.list() == ['q;']
     assert favorites.get('q;') == 'SELECT 1'
+
+
+def test_save_and_delete_change_a_quoted_name_in_place(tmp_path: Path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\n"report" = select 1\n', encoding='utf-8')
+    config = read_config_file(str(config_file))
+    assert config is not None
+    favorites = FavoriteQueries(config, str(config_file))
+
+    favorites.save('report', 'select 2')
+    assert config_file.read_text(encoding='utf-8') == '[favorite_queries]\n"report" = \'\'\'select 2\'\'\'\n'
+
+    assert favorites.delete('report') == 'report: Deleted.'
+    assert config_file.read_text(encoding='utf-8') == '[favorite_queries]\n'
