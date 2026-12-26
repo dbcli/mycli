@@ -13,6 +13,7 @@ Bug Fixes
 * Accept only one of `\G`, `\g` and `\x` after a statement, not `\G\x`.
 * Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
+* Apply `\G`, `\g` or `\x` when a comment follows the semicolon, as in `select 1\G; -- comment`.
 
 
 Internal

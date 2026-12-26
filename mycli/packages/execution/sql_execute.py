@@ -412,7 +412,8 @@ class SQLExecute:
         # todo: split_queries should probably split on \G and friends.
         for sql in components:
             # output settings from a \G, \g or \x apply to one query only
-            sql, terminator = split_terminator(sql)
+            # a saved favorite keeps a terminator before a comment
+            sql, terminator = split_terminator(sql, before_comment=not io_commands.is_favorite_save_command(sql))
             io_commands.set_expanded_output(terminator is not None and terminator.expanded)
             io_commands.set_forced_horizontal_output(terminator is not None and terminator.forced_horizontal)
             io_commands.set_explorer_output(terminator is not None and terminator.explorer)

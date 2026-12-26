@@ -1208,6 +1208,7 @@ def test_run_returns_empty_result_for_blank_statement(monkeypatch) -> None:
         '/fs test-name select 1; select 2',
         '\\favorite save test-name select 1; select 2',
         '/favorite save test-name select 1; select 2',
+        r'/fs test-name select 1\G; -- one',
     ],
 )
 def test_run_does_not_split_favorite_query(monkeypatch, favorite_sql: str) -> None:
@@ -1335,6 +1336,19 @@ def test_run_falls_back_to_regular_sql_and_handles_output_flags(monkeypatch) -> 
     assert forced_horizontal_values == [False, True, False, False]
     assert [cursor.executed for cursor in cursors] == [['select 1'], ['select 2'], ['select 3'], ['select 4\\G']]
     assert get_result_calls == [['select 1'], ['select 2'], ['select 3'], ['select 4\\G']]
+
+
+def test_run_applies_terminator_before_comment(monkeypatch: pytest.MonkeyPatch) -> None:
+    cursors = [FakeQueryCursor(), FakeQueryCursor()]
+    expanded_values: list[bool] = []
+    monkeypatch.setattr(sql_execute, 'Connection', FakeQueryConnection)
+    monkeypatch.setattr(sql_execute.io_commands, 'set_expanded_output', expanded_values.append)
+
+    executor = make_executor_for_run_tests(FakeQueryConnection(cursors))
+    list(executor.run('select 1\\G; -- one\nselect 2'))
+
+    assert [cursor.executed for cursor in cursors] == [['select 1; -- one'], ['select 2']]
+    assert expanded_values == [True, False]
 
 
 def test_run_yields_each_non_empty_result_set_until_nextset_is_false(monkeypatch) -> None:

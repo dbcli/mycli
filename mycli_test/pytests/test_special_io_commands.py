@@ -1556,13 +1556,13 @@ def test_execute_favorite_query_special_and_plain_sql(monkeypatch) -> None:
 
 @pytest.mark.parametrize('outer_expanded', [False, True])
 def test_execute_favorite_query_applies_terminators_per_statement(monkeypatch, outer_expanded: bool) -> None:
-    query = r'select 1\G; select 2 \g; select 3\x; select 4'
+    query = 'select 1\\G; -- one\nselect 2 \\g; select 3\\x; select 4'
     monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'mixed': query}), raising=False)
     io_commands.set_expanded_output(outer_expanded)
     io_commands.set_forced_horizontal_output(False)
     io_commands.set_explorer_output(False)
 
-    cursor = FakeCursor({'select 1': [('a',)], 'select 2': [('b',)], 'select 3': [('c',)], 'select 4': [('d',)]})
+    cursor = FakeCursor({'select 1; -- one': [('a',)], 'select 2': [('b',)], 'select 3': [('c',)], 'select 4': [('d',)]})
     output_modes = []
     try:
         for _result in io_commands.execute_favorite_query(cursor, 'mixed'):
@@ -1572,13 +1572,24 @@ def test_execute_favorite_query_applies_terminators_per_statement(monkeypatch, o
         io_commands.set_forced_horizontal_output(False)
         io_commands.set_explorer_output(False)
 
-    assert cursor.executed == ['select 1', 'select 2', 'select 3', 'select 4']
+    assert cursor.executed == ['select 1; -- one', 'select 2', 'select 3', 'select 4']
     assert output_modes == [
         (True, False, False),
         (False, True, False),
         (False, False, True),
         (outer_expanded, False, False),
     ]
+
+
+def test_execute_favorite_query_keeps_terminator_of_saved_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    query = r'/fs one select 1\G; -- one'
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'save': query}), raising=False)
+    monkeypatch.setattr(io_commands, 'SPECIAL_COMMANDS', {'/fs': object()})
+    monkeypatch.setattr(io_commands, 'special_execute', lambda cur, sql: [SQLResult(status=f'ran {sql}')])
+
+    results = list(io_commands.execute_favorite_query(FakeCursor({}), 'save'))
+
+    assert results[0].status == f'ran {query}'
 
 
 def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest.MonkeyPatch) -> None:
