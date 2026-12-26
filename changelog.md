@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Internal
+--------
+* Define the `\G`, `\g` and `\x` terminators in one place.
+
+
 v2.35.0 (2026/12/26)
 ==============
 
@@ -56,7 +64,6 @@ Internal
 --------
 * Tell agents to prefer using `sqlglot` over `sqlparse`.
 * Update `cli_helpers` dependency to v3.1.0.
-* Define the `\G`, `\g` and `\x` terminators in one place.
 
 
 v2.34.0 (2026/12/23)
