@@ -1261,6 +1261,7 @@ def test_run_uses_special_command_results_without_regular_execution(monkeypatch)
     ('sql', 'special_sql'),
     [
         ('/* c */ USE foo', 'use foo'),
+        ('USE foo -- c', 'use foo'),
         ('/* c */ SELECT 1', '/* c */ SELECT 1'),
     ],
 )
