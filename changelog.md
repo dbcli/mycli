@@ -12,6 +12,7 @@ Features
 * Accept batch statements of up to 100,000 lines, and add `max_statement_lines` in `[batch]`.
 * Check long `UPDATE` and `WITH` statements for destructive commands much faster.
 * Run a multi-row `INSERT` at the prompt, in batch input and in `/source` without a long delay.
+* Ability to apply `\G`, `\g` or `\x` after a statement inside a favorite query.
 
 
 Bug Fixes
