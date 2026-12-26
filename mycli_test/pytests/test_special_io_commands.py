@@ -802,7 +802,7 @@ def test_temporary_pipe_writes_file_without_blank_line(
     with io_commands.temporary_redirect('cat', operator, str(destination), None):
         io_commands.write_pipe_once('row')
 
-    assert destination.read_text() == f'{before}"id"\n"1"\n'
+    assert destination.read_bytes() == before.encode() + stdout
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='Requires a POSIX shell.')
@@ -817,17 +817,8 @@ def test_temporary_pipe_writes_readable_gzip_file(tmp_path: Path, operator: str,
     assert gzip.decompress(destination.read_bytes()) == before + 'caf\u00e9\n'.encode()
 
 
-@pytest.mark.parametrize(
-    ('output', 'expected'),
-    [
-        (b'caf\xe9', b'caf\xe9'),
-        (b'a\x00b\x00', b'a\x00b\x00'),
-        (b'a\r\nb\r\n', b'a\r\nb\r\n'),
-        (b'a\nb\n', b'a\nb\n'),
-        (b'caf\xc3\xa9', b'caf\xc3\xa9' + os.linesep.encode()),
-    ],
-)
-def test_temporary_pipe_keeps_output_bytes(tmp_path: Path, output: bytes, expected: bytes) -> None:
+@pytest.mark.parametrize('output', [b'caf\xe9', b'a\x00b\x00', b'a\r\nb\r\n', b'a\nb\n', b'caf\xc3\xa9'])
+def test_temporary_pipe_keeps_output_bytes(tmp_path: Path, output: bytes) -> None:
     python = Path(sys.executable).as_posix()
     command = f'"{python}" -c "import sys; sys.stdout.buffer.write(bytes.fromhex(\'{output.hex()}\'))"'
     destination = tmp_path / 'output'
@@ -835,7 +826,7 @@ def test_temporary_pipe_keeps_output_bytes(tmp_path: Path, output: bytes, expect
     with io_commands.temporary_redirect(command, '>', str(destination), None):
         pass
 
-    assert destination.read_bytes() == expected
+    assert destination.read_bytes() == output
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='Requires a POSIX shell.')

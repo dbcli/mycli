@@ -1122,17 +1122,6 @@ def _cleanup_pipe_process(process: subprocess.Popen[Any], *, process_group: bool
         logging.getLogger(__name__).debug('Redirect cleanup failed', exc_info=True)
 
 
-def _end_text_with_newline(data: bytes) -> bytes:
-    """Add a missing final newline to text, but never to binary data."""
-    if data.endswith(b'\n'):
-        return data
-    try:
-        is_text = '\0' not in data.decode('utf-8')
-    except UnicodeDecodeError:
-        is_text = False
-    return data + os.linesep.encode() if is_text else data
-
-
 def flush_pipe_once_if_written(
     post_redirect_command: str | None,
     *,
@@ -1157,13 +1146,16 @@ def flush_pipe_once_if_written(
         _kill_pipe_process(PIPE_ONCE['process'], process_group=process_group)
         (stdout_data, stderr_data) = PIPE_ONCE['process'].communicate(timeout=2 if process_group else None)
     returncode = PIPE_ONCE['process'].returncode
+    # When piping to a file, Popen runs in binary mode so stdout bytes are written
+    # verbatim. Popen applies that mode to stderr too, but stderr is always shown
+    # on screen via click.secho, so decode it to text like screen-mode pipes do.
     if isinstance(stderr_data, bytes):
         stderr_data = stderr_data.decode('utf-8', errors='replace').replace('\r\n', '\n').replace('\r', '\n')
     if PIPE_ONCE['stdout_file']:
         if not timed_out and not returncode and (stdout_data or force):
             with open(PIPE_ONCE['stdout_file'], f"{PIPE_ONCE['stdout_mode']}b") as f:
                 if stdout_data:
-                    f.write(_end_text_with_newline(stdout_data))
+                    f.write(stdout_data)
             _run_post_redirect_hook(post_redirect_command, PIPE_ONCE['stdout_file'])
     elif stdout_data:
         if before_output is not None:
