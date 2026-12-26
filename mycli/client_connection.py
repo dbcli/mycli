@@ -283,11 +283,10 @@ class ClientConnectionMixin:
                     verify_server = False
                 if verify_server:
                     ssl_config['check_hostname'] = True
-
-        # Legacy key. default_ssl_capath above wins when both are set.
-        if 'default_ssl_ca_path' in connection and not ssl_config.get('capath'):
-            legacy_ca_path = connection['default_ssl_ca_path']
-            ssl_config['capath'] = os.path.expanduser(legacy_ca_path) if isinstance(legacy_ca_path, str) and legacy_ca_path else False
+            # Legacy key. default_ssl_capath above wins when both are set.
+            if 'default_ssl_ca_path' in connection and not ssl_config.get('capath'):
+                legacy_ca_path = connection['default_ssl_ca_path']
+                ssl_config['capath'] = os.path.expanduser(legacy_ca_path) if isinstance(legacy_ca_path, str) and legacy_ca_path else False
 
         # prune lone check_hostname=False
         if not any(v for v in ssl_config.values()):
