@@ -830,24 +830,24 @@ def test_temporary_redirect_finalizes_empty_output(monkeypatch: pytest.MonkeyPat
 
 
 @pytest.mark.parametrize('stdout', [b'"id"\n"1"\n', b'"id"\n"1"'])
-@pytest.mark.parametrize(('operator', 'before'), [('>', ''), ('>>', 'existing data\n')])
+@pytest.mark.parametrize(('operator', 'before'), [('>', b''), ('>>', b'existing data\n')])
 def test_temporary_pipe_writes_file_without_blank_line(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     stdout: bytes,
     operator: str,
-    before: str,
+    before: bytes,
 ) -> None:
     process = Mock(returncode=0)
     process.communicate.return_value = (stdout, b'')
     monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
     destination = tmp_path / 'output.csv'
-    destination.write_text('existing data\n')
+    destination.write_bytes(b'existing data\n')
 
     with io_commands.temporary_redirect('cat', operator, str(destination), None):
         io_commands.write_pipe_once('row')
 
-    assert destination.read_bytes() == before.encode() + stdout
+    assert destination.read_bytes() == before + stdout
 
 
 @pytest.mark.skipif(os.name == 'nt', reason='Requires a POSIX shell.')
