@@ -1,10 +1,16 @@
 Upcoming (TBD)
 ==============
 
+Features
+--------
+Support `--warn-batch` confirmation on Windows.
+
+
 Bug Fixes
 --------
 * Save, edit and delete favorites and DSN aliases with quoted names, or names such as `a=b`.
 * Accept only one of `\G`, `\g` and `\x` after a statement, not `\G\x`.
+* Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 
 

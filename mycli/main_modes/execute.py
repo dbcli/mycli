@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 import click
 
+from mycli.compat import tty_path
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
 from mycli.packages.utils.sql_utils import is_destructive
 from mycli.packages.utils.terminator import find_terminator
@@ -37,7 +38,7 @@ def main_execute_from_cli(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
         execution_confirmed: bool | None = True
         if cli_args.warn_batch and is_destructive(mycli.destructive_keywords, execute_sql):
             try:
-                sys.stdin = open('/dev/tty')
+                sys.stdin = open(tty_path())
                 execution_confirmed = confirm_destructive_query(mycli.destructive_keywords, execute_sql)
             except (IOError, OSError) as e:
                 mycli.logger.warning('Unable to open TTY as stdin.')
