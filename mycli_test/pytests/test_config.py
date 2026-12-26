@@ -238,6 +238,25 @@ def test_init_commands_do_not_change_following_section_lists(section: str) -> No
     assert config['main']['items'] == ['a', 'b']
 
 
+@pytest.mark.parametrize(
+    'dsn',
+    [
+        'mysql://user:pass,word@localhost:3306/db',
+        'mysql://user@localhost/db?ssl_cipher=AES128-SHA,AES256-SHA',
+    ],
+)
+@pytest.mark.parametrize('line', ['prod = {}', 'prod = {} # A comment.', 'prod = "{}"'])
+def test_dsn_aliases_preserve_commas(dsn: str, line: str) -> None:
+    config = read_config_file(
+        StringIO(f'[alias_dsn]\n{line.format(dsn)}\n[main]\nitems = a, b\n'),
+        raise_errors=True,
+    )
+
+    assert config is not None
+    assert config['alias_dsn']['prod'] == dsn
+    assert config['main']['items'] == ['a', 'b']
+
+
 @pytest.mark.parametrize('section', ['init-commands', 'alias_dsn.init-commands'])
 def test_nested_init_command_section_keeps_list_parsing(section: str) -> None:
     config = read_config_file(StringIO(f'[main]\n[[{section}]]\nitems = a, b\n'), raise_errors=True)
