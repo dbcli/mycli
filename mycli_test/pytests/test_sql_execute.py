@@ -1328,13 +1328,13 @@ def test_run_falls_back_to_regular_sql_and_handles_output_flags(monkeypatch) -> 
 
     results = list(executor.run('select 1; select 2'))
 
-    assert [result.status for result in results] == ['ran select 1', 'ran select 2', 'ran select 3', 'ran select 4']
-    # each query applies its own suffix only
-    assert expanded_values == [True, False, False, True]
+    assert [result.status for result in results] == ['ran select 1', 'ran select 2', 'ran select 3', 'ran select 4\\G']
+    # each query applies its own suffix only, and only one
+    assert expanded_values == [True, False, False, False]
     assert explorer_values == [False, False, True, True]
     assert forced_horizontal_values == [False, True, False, False]
-    assert [cursor.executed for cursor in cursors] == [['select 1'], ['select 2'], ['select 3'], ['select 4']]
-    assert get_result_calls == [['select 1'], ['select 2'], ['select 3'], ['select 4']]
+    assert [cursor.executed for cursor in cursors] == [['select 1'], ['select 2'], ['select 3'], ['select 4\\G']]
+    assert get_result_calls == [['select 1'], ['select 2'], ['select 3'], ['select 4\\G']]
 
 
 def test_run_yields_each_non_empty_result_set_until_nextset_is_false(monkeypatch) -> None:

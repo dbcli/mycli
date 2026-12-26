@@ -23,7 +23,7 @@ from mycli.packages.redirection.hybrid_redirection import (
 )
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
 from mycli.packages.sql_result.sql_result import SQLResult
-from mycli.packages.utils.terminator import HORIZONTAL, TERMINATORS, find_terminator
+from mycli.packages.utils.terminator import HORIZONTAL, find_terminator, split_terminator
 from mycli.types import ImageProtocol, OutputMode
 
 if TYPE_CHECKING:
@@ -199,10 +199,9 @@ def parse_polars_transform(command: str) -> PolarsPipeline | None:
     if shell_redirect is not None and output_mode == 'explorer':
         raise PolarsTransformError('Explorer output cannot be combined with shell redirection.')
 
-    for terminator in TERMINATORS:
-        sql = sql.removesuffix(terminator.text).rstrip()
-        if expression is not None:
-            expression = expression.removesuffix(terminator.text).rstrip()
+    sql, _terminator = split_terminator(sql)
+    if expression is not None:
+        expression, _terminator = split_terminator(expression)
 
     if not sql:
         raise PolarsTransformError('Polars transforms require a SQL statement.')
