@@ -40,6 +40,7 @@ from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
 from mycli.packages.utils.split_utils import split_statements
 from mycli.packages.utils.sql_utils import normalize_use
+from mycli.packages.utils.terminator import find_terminator, split_terminator
 
 TIMING_ENABLED = False
 use_expanded_output = False
@@ -238,7 +239,7 @@ def editor_command(command: str) -> bool:
     :param command: string
     """
     # special case: allow help on the \edit command
-    if re.match(r'^/?([Hh][Ee][Ll][Pp])\s+(\\e|\\edit|/e|/edit)\s*(;|\\G|\\g|\\x)?\s*$', command):
+    if re.match(r'^/?([Hh][Ee][Ll][Pp])\s+(\\e|\\edit|/e|/edit)\s*$', command):
         return False
     # It is possible to have `\e filename` or `SELECT * FROM \e`. So we check
     # for both conditions.
@@ -519,11 +520,17 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
-    outer_output = (is_expanded_output(), forced_horizontal(), is_explorer_output())
+    outer_expanded = is_expanded_output()
+    outer_forced_horizontal = forced_horizontal()
+    outer_explorer = is_explorer_output()
     for sql in split_statements(query):
         sql = sql.rstrip(";")
         preamble = f"> {sql}" if is_show_favorite_query() else None
-        sql = _apply_statement_terminator(sql, outer_output)
+        # A terminator applies to its own statement only, as at the prompt.
+        sql, terminator = split_terminator(sql.rstrip())
+        set_expanded_output(terminator.expanded if terminator else outer_expanded)
+        set_forced_horizontal_output(terminator.forced_horizontal if terminator else outer_forced_horizontal)
+        set_explorer_output(terminator.explorer if terminator else outer_explorer)
         sql = normalize_use(sql)
         is_special = False
         for special in SPECIAL_COMMANDS:
@@ -547,27 +554,6 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
                 else:
                     yield SQLResult(preamble=preamble)
                 preamble = None
-
-
-# Output settings for a trailing \G, \g or \x: expanded, forced horizontal, explorer.
-STATEMENT_TERMINATOR_OUTPUT = {
-    '\\G': (True, False, False),
-    '\\g': (False, True, False),
-    '\\x': (False, False, True),
-}
-
-
-def _apply_statement_terminator(sql: str, outer_output: tuple[bool, bool, bool]) -> str:
-    """Strip a trailing terminator and apply it to this statement only, as at the prompt."""
-    sql = sql.rstrip()
-    expanded, horizontal, explorer = outer_output
-    if sql[-2:] in STATEMENT_TERMINATOR_OUTPUT:
-        expanded, horizontal, explorer = STATEMENT_TERMINATOR_OUTPUT[sql[-2:]]
-        sql = sql[:-2].rstrip()
-    set_expanded_output(expanded)
-    set_forced_horizontal_output(horizontal)
-    set_explorer_output(explorer)
-    return sql
 
 
 def parse_favorite_query_args(arg_str: str) -> tuple[list[str], dict[str, str]]:
@@ -644,7 +630,7 @@ def expand_favorite_query(arg: str) -> tuple[str | None, str | None]:
 def _terminate_favorite_eval_query(query: str) -> str:
     query = query.rstrip()
     delimiter = get_current_delimiter()
-    if query.endswith((delimiter, r'\G', r'\g', r'\x')):
+    if query.endswith(delimiter) or find_terminator(query):
         return query
     return query + delimiter
 

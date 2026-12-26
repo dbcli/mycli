@@ -21,6 +21,7 @@ from mycli.packages.special_commands import io_commands
 from mycli.packages.special_commands.main import CommandNotFound, execute
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.sql_utils import normalize_use
+from mycli.packages.utils.terminator import split_all_terminators
 
 _logger = logging.getLogger(__name__)
 
@@ -411,23 +412,10 @@ class SQLExecute:
         # todo: split_queries should probably split on \G and friends.
         for sql in components:
             # output settings from a \G, \g or \x apply to one query only
-            io_commands.set_expanded_output(False)
-            io_commands.set_forced_horizontal_output(False)
-            io_commands.set_explorer_output(False)
-            # \x is treated specially since we have to set the explorer output.
-            if sql.endswith("\\x"):
-                io_commands.set_explorer_output(True)
-                sql = sql[:-2].strip()
-            # \G is treated specially since we have to set the expanded output.
-            if sql.endswith("\\G"):
-                io_commands.set_expanded_output(True)
-                sql = sql[:-2].strip()
-            # \g is treated specially since we might want collapsed output when
-            # auto vertical output is enabled
-            elif sql.endswith('\\g'):
-                io_commands.set_expanded_output(False)
-                io_commands.set_forced_horizontal_output(True)
-                sql = sql[:-2].strip()
+            sql, terminators = split_all_terminators(sql)
+            io_commands.set_expanded_output(any(terminator.expanded for terminator in terminators))
+            io_commands.set_forced_horizontal_output(any(terminator.forced_horizontal for terminator in terminators))
+            io_commands.set_explorer_output(any(terminator.explorer for terminator in terminators))
 
             assert isinstance(self.conn, Connection)
             cur = self.conn.cursor()

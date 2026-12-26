@@ -23,6 +23,7 @@ from mycli.packages.redirection.hybrid_redirection import (
 )
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.packages.utils.terminator import HORIZONTAL, TERMINATORS, find_terminator
 from mycli.types import ImageProtocol, OutputMode
 
 if TYPE_CHECKING:
@@ -181,14 +182,16 @@ def parse_polars_transform(command: str) -> PolarsPipeline | None:
         parquet_operator = tokens[parquet_index + 1]
         output_path = command[parquet_operator.end + 1 :].strip()
         output_path = output_path.removesuffix(delimiter_command.current).rstrip()
-        output_path = output_path.removesuffix(r'\g').rstrip()
+        output_path = output_path.removesuffix(HORIZONTAL.text).rstrip()
 
-    has_display_terminator = any(value is not None and value.endswith((r'\x', r'\G')) for value in (sql, expression, output_path))
-    if output_path is not None and has_display_terminator:
+    found = [terminator for value in (sql, expression, output_path) if value is not None and (terminator := find_terminator(value))]
+    has_explorer = any(terminator.explorer for terminator in found)
+    has_expanded = any(terminator.expanded for terminator in found)
+    if output_path is not None and (has_explorer or has_expanded):
         raise PolarsTransformError('File saves cannot use special display terminators.')
-    if sql.endswith(r'\x') or expression is not None and expression.endswith(r'\x'):
+    if has_explorer:
         output_mode: OutputMode = 'explorer'
-    elif sql.endswith(r'\G') or expression is not None and expression.endswith(r'\G'):
+    elif has_expanded:
         output_mode = 'expanded'
     else:
         output_mode = 'tabular'
@@ -196,10 +199,10 @@ def parse_polars_transform(command: str) -> PolarsPipeline | None:
     if shell_redirect is not None and output_mode == 'explorer':
         raise PolarsTransformError('Explorer output cannot be combined with shell redirection.')
 
-    for delimiter in (r'\G', r'\g', r'\x'):
-        sql = sql.removesuffix(delimiter).rstrip()
+    for terminator in TERMINATORS:
+        sql = sql.removesuffix(terminator.text).rstrip()
         if expression is not None:
-            expression = expression.removesuffix(delimiter).rstrip()
+            expression = expression.removesuffix(terminator.text).rstrip()
 
     if not sql:
         raise PolarsTransformError('Polars transforms require a SQL statement.')

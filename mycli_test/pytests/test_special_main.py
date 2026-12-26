@@ -525,6 +525,9 @@ def test_stub_command_raises_not_implemented() -> None:
     with pytest.raises(NotImplementedError):
         special_commands_main.stub()
 
+    with pytest.raises(NotImplementedError):
+        special_commands_main.terminator_stub()
+
 
 def test_llm_stub_raises_not_implemented_when_present() -> None:
     if hasattr(special_commands_main, 'llm_stub'):
