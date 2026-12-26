@@ -170,13 +170,13 @@ def parse_polars_transform(command: str) -> PolarsPipeline | None:
 
     first_index = pipe_index if pipe_index is not None else parquet_index
     assert first_index is not None
-    sql = command[: tokens[first_index].start].strip()
+    sql = command[: tokens[first_index].start].strip().removesuffix(delimiter_command.current).rstrip()
     expression: str | None = None
     output_path: str | None = None
     if pipe_index is not None:
         pipe_operator = tokens[pipe_index + 1]
         expression_end = tokens[parquet_index].start if parquet_index is not None else len(command)
-        expression = command[pipe_operator.end + 1 : expression_end].strip()
+        expression = command[pipe_operator.end + 1 : expression_end].strip().removesuffix(delimiter_command.current).rstrip()
     if parquet_index is not None:
         parquet_operator = tokens[parquet_index + 1]
         output_path = command[parquet_operator.end + 1 :].strip()
@@ -196,7 +196,7 @@ def parse_polars_transform(command: str) -> PolarsPipeline | None:
     if shell_redirect is not None and output_mode == 'explorer':
         raise PolarsTransformError('Explorer output cannot be combined with shell redirection.')
 
-    for delimiter in (delimiter_command.current, r'\G', r'\g', r'\x'):
+    for delimiter in (r'\G', r'\g', r'\x'):
         sql = sql.removesuffix(delimiter).rstrip()
         if expression is not None:
             expression = expression.removesuffix(delimiter).rstrip()
