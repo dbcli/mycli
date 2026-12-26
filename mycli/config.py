@@ -89,6 +89,17 @@ class TripleQuotedConfigValue(str):
         return instance
 
 
+class ParsedConfigName(str):
+    """A section or option name, with the quotes it has in the config file."""
+
+    quote: str
+
+    def __new__(cls, name: str, quote: str) -> 'ParsedConfigName':
+        instance = super().__new__(cls, name)
+        instance.quote = quote
+        return instance
+
+
 class LimitedQuotePreservingConfigObj(ConfigObj):
     """Useful for saving individual items without modifying the whole file.
 
@@ -100,8 +111,20 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
     def __init__(self, *args, **kwargs):
         ConfigObj.__init__(self, *args, **kwargs)
 
-    def _unquote(self, value):
-        return value
+    # Only names get here, since values are left as they are without list_values.
+    def _unquote(self, value: str) -> ParsedConfigName:
+        name = super()._unquote(value)
+        return ParsedConfigName(name, '' if name == value else value[0])
+
+    def _quote_name(self, name: str) -> str:
+        if isinstance(name, ParsedConfigName):
+            return f'{name.quote}{name}{name.quote}'
+        for quote in ('', '"', "'"):
+            quoted = f'{quote}{name}{quote}'
+            entry = self._keyword.match(f'{quoted} = ')
+            if entry is not None and super()._unquote(entry[2]) == name and not quoted.startswith(('#', '[')):
+                return quoted
+        raise OSError(f'The name {name!r} cannot be saved in a config file.')
 
     def _multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int]:
         parsed, comment, end_index = super()._multiline(value, infile, cur_index, maxline)
@@ -122,6 +145,8 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
         return super()._get_triple_quote(value)
 
     def _quote(self, value: str, multiline: bool = True) -> str:
+        if not multiline:
+            return self._quote_name(value)
         if isinstance(value, TripleQuotedConfigValue):
             if value.quote is not None:
                 return f'{value.quote}{value}{value.quote}'

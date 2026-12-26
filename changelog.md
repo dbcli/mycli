@@ -1,6 +1,11 @@
 Upcoming (TBD)
 ==============
 
+Bug Fixes
+--------
+* Save, edit and delete favorites and DSN aliases with quoted names, or names such as `a=b`.
+
+
 Internal
 --------
 * Define the `\G`, `\g` and `\x` terminators in one place.
