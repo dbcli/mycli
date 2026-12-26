@@ -35,7 +35,7 @@ def read_user_config(myclirc: str | None) -> ConfigObj:
 
 
 class SQLValuePreservingConfigObj(ConfigObj):
-    """When reading, quote SQL text on the fly which ConfigObj would otherwise interpret as a list."""
+    """When reading, quote SQL text and DSNs on the fly which ConfigObj would otherwise interpret as a list."""
 
     # Buglet: the use of _get_triple_quote() does not allow values which
     # contain _both_ possible triple-quote delimiters to be read.
@@ -56,7 +56,7 @@ class SQLValuePreservingConfigObj(ConfigObj):
             if section is not None:
                 _, opening, name, closing, _ = section.groups()
                 in_sql_stanza = opening.count('[') == closing.count(']') == 1 and (
-                    self._unquote(name) == 'favorite_queries' or 'init-commands' in name
+                    self._unquote(name) in ('favorite_queries', 'alias_dsn') or 'init-commands' in name
                 )
             else:
                 entry = self._keyword.match(line)
@@ -89,6 +89,17 @@ class TripleQuotedConfigValue(str):
         return instance
 
 
+class ParsedConfigName(str):
+    """A section or option name, with the quotes it has in the config file."""
+
+    quote: str
+
+    def __new__(cls, name: str, quote: str) -> 'ParsedConfigName':
+        instance = super().__new__(cls, name)
+        instance.quote = quote
+        return instance
+
+
 class LimitedQuotePreservingConfigObj(ConfigObj):
     """Useful for saving individual items without modifying the whole file.
 
@@ -100,14 +111,42 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
     def __init__(self, *args, **kwargs):
         ConfigObj.__init__(self, *args, **kwargs)
 
-    def _unquote(self, value):
-        return value
+    # Only names get here, since values are left as they are without list_values.
+    def _unquote(self, value: str) -> ParsedConfigName:
+        name = super()._unquote(value)
+        return ParsedConfigName(name, '' if name == value else value[0])
+
+    def _quote_name(self, name: str) -> str:
+        if isinstance(name, ParsedConfigName):
+            return f'{name.quote}{name}{name.quote}'
+        for quote in ('', '"', "'"):
+            quoted = f'{quote}{name}{quote}'
+            entry = self._keyword.match(f'{quoted} = ')
+            if entry is not None and super()._unquote(entry[2]) == name and not quoted.startswith(('#', '[')):
+                return quoted
+        raise OSError(f'The name {name!r} cannot be saved in a config file.')
 
     def _multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int]:
         parsed, comment, end_index = super()._multiline(value, infile, cur_index, maxline)
         return TripleQuotedConfigValue(parsed, value[:3]), comment, end_index
 
+    def _handle_value(self, value: str) -> tuple[str, str | None]:
+        try:
+            return super()._handle_value(value)
+        except SyntaxError:
+            # Keep the text of values which need list parsing, such as `"a", b`.
+            return value, None
+
+    # ConfigObj uses ''' unless the value contains """, so a value could end
+    # early at a ''' of its own.  In SQL, '''' is a string with one quote.
+    def _get_triple_quote(self, value: str) -> str:
+        if "'''" in value and '"""' not in value:
+            return '"""%s"""'
+        return super()._get_triple_quote(value)
+
     def _quote(self, value: str, multiline: bool = True) -> str:
+        if not multiline:
+            return self._quote_name(value)
         if isinstance(value, TripleQuotedConfigValue):
             if value.quote is not None:
                 return f'{value.quote}{value}{value.quote}'
@@ -155,6 +194,10 @@ def read_config_file(
     not unquoted. We are disabling list_values when reading MySQL config files
     so we can correctly interpret commas in passwords.
 
+    Set *preserve_quotes* to read a config which will be written back. As a
+    partial config would delete lines from the file, parsing errors are raised
+    as ``OSError``.
+
     Set *raise_errors* to propagate parsing and I/O errors instead of logging
     them and returning a partial config or ``None``.
 
@@ -171,6 +214,8 @@ def read_config_file(
     except ConfigObjError as e:
         if raise_errors:
             raise
+        if preserve_quotes:
+            raise OSError(f"Unable to parse line {e.errors[0].line_number} of config file '{f}', so it was not changed.") from e
         log(logger, logging.WARNING, "Unable to parse line {0} of config file '{1}'.".format(e.line_number, f))
         log(logger, logging.WARNING, "Using successfully parsed config values.")
         return e.config

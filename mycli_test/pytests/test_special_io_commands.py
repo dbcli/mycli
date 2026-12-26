@@ -1,6 +1,7 @@
 # type: ignore
 
 import builtins
+import gzip
 import os
 from pathlib import Path
 import platform
@@ -46,6 +47,9 @@ class FakeFavoriteQueries:
 
     def get(self, name: str) -> str | None:
         return self.queries.get(name)
+
+    def check_config_file(self) -> None:
+        pass
 
     def save(self, name: str, query: str) -> None:
         self.saved.append((name, query))
@@ -418,6 +422,48 @@ def test_parseargfile():
         assert expected == mycli.packages.special_commands.io_commands.parseargfile("-o ~/filename")
 
 
+@pytest.mark.parametrize(
+    ('arg', 'expected'),
+    [
+        ('"my logs/out.txt"', ('my logs/out.txt', 'a')),
+        ("'my logs/out.txt'", ('my logs/out.txt', 'a')),
+        ('-o "my logs/out.txt"', ('my logs/out.txt', 'w')),
+        ('  my logs/out.txt  ', ('my logs/out.txt', 'a')),
+    ],
+)
+def test_parseargfile_quoted_filename(arg: str, expected: tuple[str, str]) -> None:
+    assert io_commands.parseargfile(arg) == expected
+
+
+@pytest.mark.parametrize(
+    ('arg', 'message'),
+    [
+        ("'out.txt' extra", 'Only one filename is allowed. Quote a filename with spaces.'),
+        ("'out.txt", 'Invalid filename: No closing quotation.'),
+    ],
+)
+def test_parseargfile_bad_quoted_filename(arg: str, message: str) -> None:
+    with pytest.raises(OSError, match=message):
+        io_commands.parseargfile(arg)
+
+
+def test_tee_and_once_open_quoted_filename_with_spaces(monkeypatch, tmp_path: Path) -> None:
+    (tmp_path / 'my logs').mkdir()
+    monkeypatch.chdir(tmp_path)
+    try:
+        io_commands.set_tee(arg='"my logs/tee.txt"')
+        io_commands.write_tee('select 1')
+        io_commands.set_once(arg="-o 'my logs/once.txt'")
+        io_commands.write_once('select 2')
+    finally:
+        io_commands.close_tee()
+        io_commands.abort_redirect()
+
+    assert (tmp_path / 'my logs' / 'tee.txt').read_text(encoding='utf-8') == 'select 1\n'
+    assert (tmp_path / 'my logs' / 'once.txt').read_text(encoding='utf-8') == 'select 2\n'
+    assert sorted(path.name for path in tmp_path.iterdir()) == ['my logs']
+
+
 def test_parseargfile_no_file():
     """Test that parseargfile raises a TypeError if there is no filename."""
     with pytest.raises(TypeError):
@@ -601,9 +647,8 @@ def test_is_favorite_save_command(statement: str, expected: bool) -> None:
         (r'/f sample\G', 'SELECT 1'),
         (r'/f sample \g', 'SELECT 1'),
         (r'/f sample\x', 'SELECT 1'),
-        (r'/f sample\G \x', 'SELECT 1'),
         ('/f sample\n\\G', 'SELECT 1'),
-        ('/f sample\n\\g\n\\x', 'SELECT 1'),
+        (r'/f sample\G\x', None),
         (r'\favorite run sample', 'SELECT 1'),
         ('/FAVORITE Run\tsample', 'SELECT 1'),
         ('/f args 2 --name=x', "SELECT 2, 'x'"),
@@ -805,7 +850,7 @@ def test_clip_helpers_and_clipboard(monkeypatch) -> None:
 @pytest.mark.parametrize('pipe', [False, True])
 def test_temporary_redirect_finalizes_empty_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pipe: bool) -> None:
     process = Mock(returncode=0)
-    process.communicate.return_value = ('', '')
+    process.communicate.return_value = (b'', b'')
     monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
     destination = tmp_path / 'empty.csv'
     hook = Mock()
@@ -819,28 +864,63 @@ def test_temporary_redirect_finalizes_empty_output(monkeypatch: pytest.MonkeyPat
     hook.assert_called_once_with('post {}', str(destination))
     assert io_commands.PIPE_ONCE == previous_pipe
     if pipe:
-        process.communicate.assert_called_once_with(input='', timeout=60)
+        process.communicate.assert_called_once_with(input=b'', timeout=60)
 
 
-@pytest.mark.parametrize('stdout', ['"id"\n"1"\n', '"id"\n"1"'])
-@pytest.mark.parametrize(('operator', 'before'), [('>', ''), ('>>', 'existing data\n')])
+@pytest.mark.parametrize('stdout', [b'"id"\n"1"\n', b'"id"\n"1"'])
+@pytest.mark.parametrize(('operator', 'before'), [('>', b''), ('>>', b'existing data\n')])
 def test_temporary_pipe_writes_file_without_blank_line(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    stdout: str,
+    stdout: bytes,
     operator: str,
-    before: str,
+    before: bytes,
 ) -> None:
     process = Mock(returncode=0)
-    process.communicate.return_value = (stdout, '')
+    process.communicate.return_value = (stdout, b'')
     monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
     destination = tmp_path / 'output.csv'
-    destination.write_text('existing data\n')
+    destination.write_bytes(b'existing data\n')
 
     with io_commands.temporary_redirect('cat', operator, str(destination), None):
         io_commands.write_pipe_once('row')
 
-    assert destination.read_text() == f'{before}"id"\n"1"\n'
+    assert destination.read_bytes() == before + stdout
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='Requires a POSIX shell.')
+@pytest.mark.parametrize(('operator', 'before'), [('>', b''), ('>>', b'existing data\n')])
+def test_temporary_pipe_writes_readable_gzip_file(tmp_path: Path, operator: str, before: bytes) -> None:
+    destination = tmp_path / 'output.gz'
+    destination.write_bytes(gzip.compress(b'existing data\n'))
+
+    with io_commands.temporary_redirect('gzip -c', operator, str(destination), None):
+        io_commands.write_pipe_once('caf\u00e9')
+
+    assert gzip.decompress(destination.read_bytes()) == before + 'caf\u00e9\n'.encode()
+
+
+@pytest.mark.parametrize('output', [b'caf\xe9', b'a\x00b\x00', b'a\r\nb\r\n', b'a\nb\n', b'caf\xc3\xa9'])
+def test_temporary_pipe_keeps_output_bytes(tmp_path: Path, output: bytes) -> None:
+    python = Path(sys.executable).as_posix()
+    command = f'"{python}" -c "import sys; sys.stdout.buffer.write(bytes.fromhex(\'{output.hex()}\'))"'
+    destination = tmp_path / 'output'
+
+    with io_commands.temporary_redirect(command, '>', str(destination), None):
+        pass
+
+    assert destination.read_bytes() == output
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='Requires a POSIX shell.')
+def test_temporary_pipe_to_file_shows_undecodable_stderr(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    secho = Mock()
+    monkeypatch.setattr(io_commands.click, 'secho', secho)
+
+    with io_commands.temporary_redirect(r"printf '50%%\rna\357ve\r\n' >&2", '>', str(tmp_path / 'output'), None):
+        pass
+
+    secho.assert_called_once_with('50%\nna\ufffdve', err=True, fg='red')
 
 
 @pytest.mark.parametrize('stdout', ['', 'partial output'])
@@ -1058,7 +1138,7 @@ def test_temporary_redirect_cleans_up_after_post_hook_failure(monkeypatch: pytes
     monkeypatch.setattr(io_commands, '_kill_pipe_process', Mock())
     process = Mock(returncode=0)
     process.poll.return_value = 0
-    process.communicate.return_value = ('row', '')
+    process.communicate.return_value = (b'row', b'')
     monkeypatch.setattr(io_commands.subprocess, 'Popen', Mock(return_value=process))
     monkeypatch.setattr(io_commands, '_run_post_redirect_hook', Mock(side_effect=OSError('hook failed')))
     with pytest.raises(OSError, match='hook failed'):
@@ -1324,6 +1404,19 @@ def test_favorite_save_command_is_registered(monkeypatch, command: str) -> None:
     assert favorite_queries.saved == [('report', 'select 1')]
 
 
+@pytest.mark.parametrize('command', ['/fs', r'\fs', '/favorite save'])
+@pytest.mark.parametrize('separator', ['\n', '\t', ' \n', '\n\n  '])
+def test_favorite_save_command_accepts_query_on_next_line(monkeypatch, command: str, separator: str) -> None:
+    favorite_queries = FakeFavoriteQueries()
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+    query = 'select *\nfrom t'
+
+    results = mycli.packages.special_commands.execute(None, f'{command} report{separator}{query}')
+
+    assert results == [SQLResult(status='Saved.')]
+    assert favorite_queries.saved == [('report', query)]
+
+
 @pytest.mark.parametrize('arg', ['save', 'save report'])
 def test_favorite_command_reports_save_usage(monkeypatch, arg: str) -> None:
     favorite_queries = FakeFavoriteQueries()
@@ -1421,6 +1514,21 @@ def test_favorite_edit_command_reports_save_error(monkeypatch) -> None:
     assert io_commands.favorite(arg='edit report') == [SQLResult(status='Unable to edit favorite "report": write failed')]
 
 
+def test_favorite_edit_command_checks_config_file_before_editing(monkeypatch, tmp_path: Path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\nreport = select id\n  from orders\n', encoding='utf-8')
+    favorite_queries = io_commands.FavoriteQueries({'favorite_queries': {'report': 'select id'}}, str(config_file))
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
+    edit_calls: list[str] = []
+    monkeypatch.setattr(io_commands.click, 'edit', lambda query, extension: edit_calls.append(query))
+
+    [result] = io_commands.favorite(arg='edit report')
+
+    assert result.status is not None
+    assert 'Unable to parse line 3' in str(result.status)
+    assert edit_calls == []
+
+
 def test_favorite_edit_command_creates_local_override_for_shared_query(monkeypatch, tmp_path: Path) -> None:
     shared_file = tmp_path / 'shared-myclirc'
     shared_contents = '[favorite_queries]\nreport = select 1\n'
@@ -1484,6 +1592,33 @@ def test_execute_favorite_query_special_and_plain_sql(monkeypatch) -> None:
     assert cursor.executed == ['select 1']
 
 
+@pytest.mark.parametrize('outer_expanded', [False, True])
+def test_execute_favorite_query_applies_terminators_per_statement(monkeypatch, outer_expanded: bool) -> None:
+    query = r'select 1\G; select 2 \g; select 3\x; select 4'
+    monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', FakeFavoriteQueries({'mixed': query}), raising=False)
+    io_commands.set_expanded_output(outer_expanded)
+    io_commands.set_forced_horizontal_output(False)
+    io_commands.set_explorer_output(False)
+
+    cursor = FakeCursor({'select 1': [('a',)], 'select 2': [('b',)], 'select 3': [('c',)], 'select 4': [('d',)]})
+    output_modes = []
+    try:
+        for _result in io_commands.execute_favorite_query(cursor, 'mixed'):
+            output_modes.append((io_commands.is_expanded_output(), io_commands.forced_horizontal(), io_commands.is_explorer_output()))
+    finally:
+        io_commands.set_expanded_output(False)
+        io_commands.set_forced_horizontal_output(False)
+        io_commands.set_explorer_output(False)
+
+    assert cursor.executed == ['select 1', 'select 2', 'select 3', 'select 4']
+    assert output_modes == [
+        (True, False, False),
+        (False, True, False),
+        (False, False, True),
+        (outer_expanded, False, False),
+    ]
+
+
 def test_execute_favorite_query_recognizes_use_after_comment(monkeypatch: pytest.MonkeyPatch) -> None:
     favorite_queries = FakeFavoriteQueries({'switch': '/* c */ USE foo; /* c */ select 1'})
     monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
@@ -1523,12 +1658,12 @@ def test_execute_favorite_query_does_not_run_another_favorite_query(monkeypatch,
 
 
 def test_execute_favorite_query_can_list_favorite_queries(monkeypatch) -> None:
-    favorite_queries = FakeFavoriteQueries({'names': '/favorite list; /f'})
+    favorite_queries = FakeFavoriteQueries({'names': r'/favorite list; /f; /f \G ;'})
     monkeypatch.setattr(io_commands.FavoriteQueries, 'instance', favorite_queries, raising=False)
 
     results = list(io_commands.execute_favorite_query(FakeCursor(), 'names'))
 
-    assert [result.header for result in results] == [['Name', 'Query']] * 2
+    assert [result.header for result in results] == [['Name', 'Query']] * 3
 
 
 @pytest.mark.parametrize(

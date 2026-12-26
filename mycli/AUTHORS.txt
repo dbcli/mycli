@@ -156,6 +156,11 @@ Contributors:
   * Poboking
   * juno-kyojin
   * Sadiq Khan
+  * tm-droid
+  * Kanu Madhok
+  * Himavanth Karpurapu
+  * VI
+  * Ricky Zhang
 
 
 Created by:

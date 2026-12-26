@@ -5,11 +5,13 @@ import sqlglot
 from sqlglot.tokens import TokenType
 
 from mycli.packages.utils.split_utils import split_statements
+from mycli.packages.utils.terminator import EXPANDED, HORIZONTAL
 
 # Changed by max_statement_lines under [batch] in ~/.myclirc.
 MAX_MULTILINE_BATCH_STATEMENT = 100_000
 
-DELIMITER_RE = re.compile(r'^\s*delimiter\s+(\S+)\s*$', re.IGNORECASE)
+# As at the prompt, only single and double quotes can enclose a delimiter with spaces.
+DELIMITER_RE = re.compile(r"""^\s*delimiter\s+(?:'([^']+)'|"([^"]+)"|(\S+))\s*$""", re.IGNORECASE)
 # Client commands the vendor client ends at the newline, without a delimiter
 LINE_COMMAND_RE = re.compile(r'^\s*(/?use|/?source|[/\\]u|[/\\]\.)\s+\S', re.IGNORECASE)
 # A line can only end a statement if it has a ';' or G with nothing but whitespace or
@@ -65,7 +67,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
         # DELIMITER is a client command, as in the mysql client: switch delimiters, don't send it
         delimiter_match = DELIMITER_RE.match(batch_text)
         if delimiter_match and not _has_tokens(statements):
-            delimiter = delimiter_match.group(1)
+            delimiter = delimiter_match[1] or delimiter_match[2] or delimiter_match[3]
             statements = ''
             line_counter = 0
             continue
@@ -109,7 +111,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
                     batch_counter += 1
                 statements = ''
                 line_counter = 0
-            elif len(tokens) > 1 and tokens[-2].text == '\\' and tokens[-1].text in ('G', 'g'):
+            elif len(tokens) > 1 and tokens[-2].text == '\\' and f'\\{tokens[-1].text}' in (EXPANDED.text, HORIZONTAL.text):
                 # \G and \g end a statement too, as in the vendor client
                 yield (statements.strip(), batch_counter)
                 batch_counter += 1
