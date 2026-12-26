@@ -35,7 +35,7 @@ def read_user_config(myclirc: str | None) -> ConfigObj:
 
 
 class SQLValuePreservingConfigObj(ConfigObj):
-    """When reading, quote SQL text on the fly which ConfigObj would otherwise interpret as a list."""
+    """When reading, quote SQL text and DSNs on the fly which ConfigObj would otherwise interpret as a list."""
 
     # Buglet: the use of _get_triple_quote() does not allow values which
     # contain _both_ possible triple-quote delimiters to be read.
@@ -56,7 +56,7 @@ class SQLValuePreservingConfigObj(ConfigObj):
             if section is not None:
                 _, opening, name, closing, _ = section.groups()
                 in_sql_stanza = opening.count('[') == closing.count(']') == 1 and (
-                    self._unquote(name) == 'favorite_queries' or 'init-commands' in name
+                    self._unquote(name) in ('favorite_queries', 'alias_dsn') or 'init-commands' in name
                 )
             else:
                 entry = self._keyword.match(line)

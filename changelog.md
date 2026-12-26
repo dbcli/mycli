@@ -45,6 +45,7 @@ Bug Fixes
 * Don't delete unparsable lines and some lists from `~/.myclirc` on `/fs`, `/fd` or `/dsn save`.
 * Accept a comment in `USE`, such as `USE db -- comment`.
 * Keep a favorite query whole when it contains `'''`, such as in the SQL string `''''`.
+* Accept a comma in a DSN alias, such as in the password, without quoting the whole DSN.
 
 
 Internal
