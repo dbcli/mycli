@@ -313,6 +313,11 @@ def test_parse_polars_transform_returns_output_mode(command: str, output_mode: O
     )
 
 
+def test_parse_polars_transform_takes_off_one_terminator() -> None:
+    pipeline = parse_polars_transform(r'SELECT 1 .| df\x\G')
+    assert pipeline == PolarsPipeline('SELECT 1', r'df\x', None, 'expanded')
+
+
 @pytest.mark.parametrize(
     ('command', 'expression', 'path'),
     [
