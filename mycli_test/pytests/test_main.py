@@ -645,6 +645,16 @@ def test_output_with_multiple_warnings_in_multiple_statements(executor):
 
 
 @dbtest
+def test_dsn_show_after_use(executor):
+    runner = CliRunner()
+    for args in (CLI_ARGS, CLI_ARGS_WITHOUT_DB):
+        result = runner.invoke(click_entrypoint, args=args + ['-e', 'use information_schema; /dsn show'])
+
+        assert result.exit_code == 0
+        assert '/information_schema' in result.output
+
+
+@dbtest
 def test_execute_arg(executor):
     run(executor, "create table test (a text)")
     run(executor, 'insert into test values("abc")')

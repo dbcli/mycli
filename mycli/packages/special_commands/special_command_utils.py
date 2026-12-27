@@ -3,7 +3,7 @@ import logging
 import os
 from typing import Any
 from urllib.parse import quote as urlquote
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import click
 import pymysql
@@ -200,15 +200,24 @@ def format_connection_dsn(
     return dsn
 
 
+def get_current_database(cur: Cursor) -> str | None:
+    query = 'SELECT DATABASE()'
+    logger.debug(query)
+    cur.execute(query)
+    return cur.fetchall()[0][0]
+
+
 def compute_current_dsn(cur: Cursor) -> str:
     conn = cur.connection
+    # The connection only knows the database it started with, not one selected by USE.
+    database = get_current_database(cur)
     if display_dsn := getattr(conn, '_mycli_display_dsn', None):
-        return display_dsn
+        return urlunsplit(urlsplit(display_dsn)._replace(path=urlquote(database or '')))
     return format_connection_dsn(
         user=conn.user.decode() if isinstance(conn.user, bytes) else conn.user,
         host=conn.host,
         port=conn.port,
-        database=conn.db.decode() if isinstance(conn.db, bytes) else conn.db,
+        database=database,
         socket=getattr(conn, 'unix_socket', None),
         character_set=getattr(conn, 'charset', None),
     )

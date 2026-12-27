@@ -284,6 +284,10 @@ def test_get_local_timezone_returns_empty_string_when_tzname_is_none(monkeypatch
     assert get_local_timezone() == ''
 
 
+def make_dsn_cursor(connection: SimpleNamespace, current_database: str | None) -> SimpleNamespace:
+    return SimpleNamespace(connection=connection, execute=lambda _query: None, fetchall=lambda: ((current_database,),))
+
+
 def test_compute_current_dsn_for_tcp_connection() -> None:
     connection = SimpleNamespace(
         user='user@example.com',
@@ -293,9 +297,32 @@ def test_compute_current_dsn_for_tcp_connection() -> None:
         unix_socket=None,
         charset='utf8mb4',
     )
-    cursor = SimpleNamespace(connection=connection)
+    cursor = make_dsn_cursor(connection, 'my db')
 
     assert compute_current_dsn(cursor) == 'mysql://user%40example.com@db.example.com:3307/my%20db'
+
+
+@pytest.mark.parametrize('display_dsn', [None, 'mysql://alice@db.example.com:3307/prod?ssh_jump=bastion'])
+@pytest.mark.parametrize(('current_database', 'path'), [('my db', '/my%20db'), (None, '')])
+def test_compute_current_dsn_uses_database_selected_after_connecting(
+    display_dsn: str | None,
+    current_database: str | None,
+    path: str,
+) -> None:
+    connection = SimpleNamespace(
+        _mycli_display_dsn=display_dsn,
+        user='alice',
+        host='db.example.com',
+        port=3307,
+        db=b'prod',
+        unix_socket=None,
+        charset='utf8mb4',
+    )
+    query = '?ssh_jump=bastion' if display_dsn else ''
+
+    dsn = compute_current_dsn(make_dsn_cursor(connection, current_database))
+
+    assert dsn == f'mysql://alice@db.example.com:3307{path}{query}'
 
 
 def test_compute_current_dsn_prefers_mycli_display_dsn() -> None:
@@ -308,7 +335,7 @@ def test_compute_current_dsn_prefers_mycli_display_dsn() -> None:
         unix_socket=None,
         charset='utf8mb4',
     )
-    cursor = SimpleNamespace(connection=connection)
+    cursor = make_dsn_cursor(connection, 'prod')
 
     assert compute_current_dsn(cursor) == 'mysql://alice@db.example.com:3307/prod'
 
@@ -404,7 +431,7 @@ def test_compute_current_dsn_for_socket_connection() -> None:
         unix_socket='/tmp/mysql.sock',
         charset='utf8mb4',
     )
-    cursor = SimpleNamespace(connection=connection)
+    cursor = make_dsn_cursor(connection, None)
 
     assert compute_current_dsn(cursor) == 'mysql://alice@localhost?socket=%2Ftmp%2Fmysql.sock'
 
@@ -418,7 +445,7 @@ def test_compute_current_dsn_includes_non_default_character_set() -> None:
         unix_socket=None,
         charset='latin1',
     )
-    cursor = SimpleNamespace(connection=connection)
+    cursor = make_dsn_cursor(connection, 'mysql')
 
     assert compute_current_dsn(cursor) == 'mysql://alice@localhost:3306/mysql?character_set=latin1'
 

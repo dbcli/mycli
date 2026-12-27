@@ -21,6 +21,7 @@ Bug Fixes
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 * Keep smart completion on or off as set with F2 when completions are refreshed.
 * Show the right version of MariaDB Enterprise Server at startup.
+* Show and save the current database with `/dsn`, not the one selected at startup.
 
 
 Internal
