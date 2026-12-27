@@ -23,12 +23,12 @@ class DelimiterCommand:
             yield from iter_statements(sql)
             return
 
-        # We must find strings that original sql does not contain.
-        # Most likely, our placeholders are enough, but if not, keep looking
+        # Extend each placeholder with a different character so a match cannot
+        # start in the original text and end inside the inserted placeholder.
         while placeholder in sql:
-            placeholder += placeholder[0]
+            placeholder += '\ufffa'
         while delimiter_placeholder in sql:
-            delimiter_placeholder += delimiter_placeholder[0]
+            delimiter_placeholder += '\ufffa'
         # Replace the delimiter first, since it may contain a semicolon, e.g. ";;".
         sql = sql.replace(delimiter, delimiter_placeholder)
         sql = sql.replace(";", placeholder)
