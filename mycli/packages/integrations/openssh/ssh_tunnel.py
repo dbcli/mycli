@@ -11,6 +11,7 @@ import time
 from typing import Literal
 
 from mycli.compat import WIN
+from mycli.packages.utils.string_utils import bracket_ipv6_literal
 
 DEFAULT_LOCALHOST = 'localhost'
 DEFAULT_SSH_EXECUTABLE = 'ssh'
@@ -52,7 +53,8 @@ class SshTunnelTarget:
     @classmethod
     def parse(cls, value: str) -> SshTunnelTarget:
         target, separator, port = value.rpartition(':')
-        if separator and port.isdigit() and ']' not in port:
+        # The last group of an IPv6 address is not a port. To add a port, the address needs brackets.
+        if separator and port.isdigit() and (':' not in target or target.endswith(']')):
             return cls(target, int(port))
         return cls(value, None)
 
@@ -122,14 +124,15 @@ class SshTunnel:
         )
 
     def _forward_spec(self) -> str:
+        remote_host = bracket_ipv6_literal(self.remote_host)
         if self.local_socket:
             if self.remote_socket:
                 return f'{self.local_socket}:{self.remote_socket}'
-            return f'{self.local_socket}:{self.remote_host}:{self.remote_port}'
+            return f'{self.local_socket}:{remote_host}:{self.remote_port}'
         else:
             if self.remote_socket:
                 return f'{self.local_host}:{self.local_port}:{self.remote_socket}'
-            return f'{self.local_host}:{self.local_port}:{self.remote_host}:{self.remote_port}'
+            return f'{self.local_host}:{self.local_port}:{remote_host}:{self.remote_port}'
 
     def command(self) -> list[str]:
         opts = shlex.split(self.ssh_config_options or '')

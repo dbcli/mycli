@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Name the first bad line of a config file with several, instead of "line None".
+* Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 
 
 v2.36.0 (2026/12/28)
