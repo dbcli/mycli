@@ -966,7 +966,7 @@ def execute_system_command(arg: str, **_) -> list[SQLResult]:
 
 class _FileArgumentParser(argparse.ArgumentParser):
     def error(self, message: str) -> NoReturn:
-        raise ValueError(f'{message[0].upper()}{message[1:]}. Quote a filename with spaces.')
+        raise ValueError(f'{message[0].upper()}{message[1:]}. Quote a filename with spaces. Write a name like -x as ./-x.')
 
 
 _FILE_ARGUMENT_PARSER = _FileArgumentParser(add_help=False, allow_abbrev=False)

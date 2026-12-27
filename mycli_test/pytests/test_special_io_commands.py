@@ -458,6 +458,15 @@ def test_parseargfile_bad_arguments(arg: str, message: str) -> None:
         io_commands.parseargfile(arg)
 
 
+def test_parseargfile_leading_dash(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As in a shell, quotes don't turn an option into a filename."""
+    monkeypatch.setattr(io_commands, 'WIN', False)
+
+    with pytest.raises(ValueError, match='Unrecognized arguments: -x. .* Write a name like -x as ./-x.'):
+        io_commands.parseargfile('"-x"')
+    assert io_commands.parseargfile('./-x') == ('./-x', 'a')
+
+
 def test_tee_and_once_open_quoted_filename_with_spaces(monkeypatch, tmp_path: Path) -> None:
     (tmp_path / 'my logs').mkdir()
     monkeypatch.chdir(tmp_path)

@@ -3,7 +3,7 @@ Upcoming (TBD)
 
 Breaking Changes
 --------
-* Require quotes around file names with spaces in `tee` and `\o`, and add them in completion.
+* Use shell quoting for file names in `tee` and `\o`, as in `/source`: quote names with spaces or quotes, and write `-x` as `./-x`. Completion does both.
 
 
 Features
