@@ -61,3 +61,9 @@ def test_iter_statements_reads_only_as_far_as_needed(monkeypatch: pytest.MonkeyP
 def test_split_statements(sql: str, expected: list[str]) -> None:
     assert split_statements(sql) == expected
     assert list(iter_statements(sql)) == expected
+
+
+@pytest.mark.parametrize('variable', ['@end', '@case'])
+def test_procedure_variable_is_not_a_block_keyword(variable: str) -> None:
+    procedure = f'CREATE PROCEDURE p() BEGIN SET {variable} = 3; SELECT {variable}; END;'
+    assert split_statements(f'{procedure} SELECT 1;') == [procedure, 'SELECT 1;']
