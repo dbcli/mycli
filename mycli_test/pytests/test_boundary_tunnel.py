@@ -571,6 +571,97 @@ def test_boundary_tunnel_start_reports_missing_credentials(monkeypatch: pytest.M
         tunnel.start()
 
 
+@pytest.mark.parametrize(
+    ('stdout', 'error_match'),
+    [
+        ('', 'Tunnel CLI returned invalid JSON'),
+        ('not json\n', 'Tunnel CLI returned invalid JSON'),
+        ('[]\n', 'Tunnel CLI did not return a JSON object'),
+    ],
+)
+def test_boundary_tunnel_start_reports_invalid_json(
+    monkeypatch: pytest.MonkeyPatch,
+    stdout: str,
+    error_match: str,
+) -> None:
+    tunnel = BoundaryTunnel(target_id='ttcp_123', local_port=4406)
+    tunnel.stdout = stdout
+
+    def fake_run() -> None:
+        tunnel._started.set()
+        tunnel._output_ready.set()
+
+    monkeypatch.setattr(tunnel, '_run', fake_run)
+
+    with pytest.raises(BoundaryTunnelError, match=error_match):
+        tunnel.start()
+
+
+@pytest.mark.parametrize(
+    'expiration',
+    [
+        '2030-01-02T03:04:05Z',
+        '2030-01-02T03:04:05.123456789Z',
+        '2030-01-02T03:04:05.123456789+00:00',
+    ],
+)
+def test_boundary_tunnel_start_parses_rfc3339nano_expiration(
+    monkeypatch: pytest.MonkeyPatch,
+    expiration: str,
+) -> None:
+    tunnel = BoundaryTunnel(target_id='ttcp_123', local_port=4406)
+    tunnel.stdout = (
+        '{"address":"127.0.0.1","credentials":[{"secret":{"decoded":{"username":"1234","password":"5678"}}}],'
+        f'"expiration":"{expiration}"}}\n'
+    )
+
+    def fake_run() -> None:
+        tunnel._started.set()
+        tunnel._output_ready.set()
+
+    monkeypatch.setattr(tunnel, '_run', fake_run)
+    monkeypatch.setattr(tunnel, '_is_listening', lambda: True)
+    monkeypatch.setattr(boundary_tunnel.time, 'sleep', lambda _seconds: None)
+
+    tunnel.start()
+
+    assert tunnel.username == '1234'
+    assert tunnel.password == '5678'
+    assert tunnel.expiry is not None
+
+
+@pytest.mark.parametrize(
+    ('stdout', 'error_match'),
+    [
+        (
+            '{"address":"127.0.0.1","credentials":[{"secret":{"decoded":{"username":"1234","password":"5678"}}}]}\n',
+            'Tunnel CLI did not return an expiration timestamp',
+        ),
+        (
+            '{"address":"127.0.0.1","credentials":[{"secret":{"decoded":{"username":"1234","password":"5678"}}}],'
+            '"expiration":"not-a-timestamp"}\n',
+            'Tunnel CLI returned an invalid expiration timestamp',
+        ),
+    ],
+)
+def test_boundary_tunnel_start_reports_invalid_expiration(
+    monkeypatch: pytest.MonkeyPatch,
+    stdout: str,
+    error_match: str,
+) -> None:
+    tunnel = BoundaryTunnel(target_id='ttcp_123', local_port=4406)
+    tunnel.stdout = stdout
+
+    def fake_run() -> None:
+        tunnel._started.set()
+        tunnel._output_ready.set()
+
+    monkeypatch.setattr(tunnel, '_run', fake_run)
+
+    with pytest.raises(BoundaryTunnelError, match=error_match):
+        tunnel.start()
+
+
 def test_boundary_tunnel_start_reports_process_exit_before_ready(monkeypatch: pytest.MonkeyPatch) -> None:
     class FakeStdout:
         def readline(self) -> bytes:

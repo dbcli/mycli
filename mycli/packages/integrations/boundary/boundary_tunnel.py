@@ -57,6 +57,17 @@ def _prompt_for_authentication(terminal_input: IO[str], terminal_output: IO[str]
     return response.rstrip('\r\n')
 
 
+def _parse_expiration(expiry_raw: object) -> str:
+    if not isinstance(expiry_raw, str):
+        raise BoundaryTunnelError('Tunnel CLI did not return a valid expiration timestamp.')
+    try:
+        expiry_utc = datetime.datetime.fromisoformat(expiry_raw)
+    except ValueError as exc:
+        raise BoundaryTunnelError(f'Tunnel CLI returned an invalid expiration timestamp: {expiry_raw!r}.') from exc
+    expiry_local = datetime.datetime.fromtimestamp(expiry_utc.timestamp())
+    return datetime.datetime.strftime(expiry_local, '%H:%M:%S %a %d %b %Y')
+
+
 class BoundaryTunnel:
     def __init__(
         self,
@@ -131,21 +142,37 @@ class BoundaryTunnel:
             self.close()
             raise BoundaryTunnelError('Timed out waiting for tunnel process output.')
 
-        connection_details = json.loads(self.stdout)
+        try:
+            connection_details = json.loads(self.stdout)
+        except json.JSONDecodeError as exc:
+            self.close()
+            raise BoundaryTunnelError(f'Tunnel CLI returned invalid JSON: {exc}') from exc
+
+        if not isinstance(connection_details, dict):
+            self.close()
+            raise BoundaryTunnelError('Tunnel CLI did not return a JSON object.')
 
         if 'status_code' in connection_details:
+            self.close()
             raise BoundaryTunnelError(f'Tunnel CLI raised status code {connection_details["status_code"]}.')
 
         try:
             self.username = connection_details['credentials'][0]['secret']['decoded']['username']
             self.password = connection_details['credentials'][0]['secret']['decoded']['password']
-        except (IndexError, KeyError):
+        except (IndexError, KeyError, TypeError):
+            self.close()
             raise BoundaryTunnelError('Tunnel CLI did not return credentials.') from None
 
-        expiry_raw = connection_details['expiration']
-        expiry_utc = datetime.datetime.strptime(expiry_raw, '%Y-%m-%dT%H:%M:%S.%f%z')
-        expiry_local = datetime.datetime.fromtimestamp(expiry_utc.timestamp())
-        self.expiry = datetime.datetime.strftime(expiry_local, '%H:%M:%S %a %d %b %Y')
+        try:
+            expiry_raw = connection_details['expiration']
+        except KeyError:
+            self.close()
+            raise BoundaryTunnelError('Tunnel CLI did not return an expiration timestamp.') from None
+        try:
+            self.expiry = _parse_expiration(expiry_raw)
+        except BoundaryTunnelError:
+            self.close()
+            raise
 
         while time.monotonic() < deadline:
             self._raise_if_failed()
