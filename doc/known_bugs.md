@@ -44,10 +44,6 @@ access to the credential.
 When making connections via a kubectl tunnel, the keyring is disabled, because
 the Kubernetes context is not known.
 
-## explorer
-
-There is a trailing blank line in the explorer choices.
-
 ## prompt efficiency
 
 The prompt and toolbar are updated more often than needed, even with caching.
