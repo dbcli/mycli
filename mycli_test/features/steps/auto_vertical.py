@@ -34,7 +34,7 @@ def step_see_small_results(context):
             +---+
             """
         ).strip()
-        + '\r\n\r\n'
+        + '\r\n'
     )
 
     wrappers.expect_pager(
@@ -49,7 +49,7 @@ def step_see_small_results(context):
 def step_see_large_results(context):
     rows = [f"{str(n):3}| {n}" for n in range(1, 50)]
     delimited_rows = '\r\n'.join(rows) + '\r\n'
-    expected = "***************************[ 1. row ]***************************\r\n" + delimited_rows + "\r\n"
+    expected = "***************************[ 1. row ]***************************\r\n" + delimited_rows
 
     wrappers.expect_pager(context, expected, timeout=10)
     wrappers.expect_exact(context, "1 row in set", timeout=2)
