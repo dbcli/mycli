@@ -294,6 +294,18 @@ def test_camel_word_parts_match(text_parts: list[str], item_parts: list[str], ex
     assert completer.camel_word_parts_match(text_parts, item_parts) is expected
 
 
+def test_fuzzy_completion_skips_impossible_word_matches(monkeypatch: pytest.MonkeyPatch) -> None:
+    completer = SQLCompleter(completion_match_order=('under_words', 'camel_case'))
+    under = Mock(wraps=completer.under_word_parts_match)
+    camel = Mock(wraps=completer.camel_word_parts_match)
+    monkeypatch.setattr(completer, 'under_word_parts_match', under)
+    monkeypatch.setattr(completer, 'camel_word_parts_match', camel)
+
+    assert completer.find_fuzzy_matches('Zo', 'zo', ['order_items', 'TimeZone']) == [('TimeZone', Fuzziness.CAMEL_CASE)]
+    under.assert_not_called()
+    camel.assert_called_once()
+
+
 def test_camel_word_completion_splits_case_boundaries() -> None:
     completer = SQLCompleter(completion_match_order=('camel_case',))
 
@@ -305,6 +317,9 @@ def test_camel_word_completion_splits_case_boundaries() -> None:
 @pytest.mark.parametrize(
     ('item', 'pattern', 'under_words_text', 'case_words_text', 'expected'),
     [
+        ('`order_items`', None, ['o', 'i'], ['oi'], Fuzziness.UNDER_WORDS),
+        ('orderItems', None, [], ['order', 'It'], Fuzziness.CAMEL_CASE),
+        ('orderItems', None, [], ['tem'], None),
         ('foo_select_bar', re.compile('(s.{0,3}?e.{0,3}?l)'), ['sel'], ['sel'], Fuzziness.REGEX),
         ('user_defined_function', re.compile('(u.{0,3}?d.{0,3}?f)'), ['u', 'd', 'f'], ['udf'], Fuzziness.UNDER_WORDS),
         ('Account_List_Group', re.compile('(a.{0,3}?l.{0,3}?g)'), ['a', 'l', 'g'], ['alg'], Fuzziness.UNDER_WORDS),
@@ -314,7 +329,7 @@ def test_camel_word_completion_splits_case_boundaries() -> None:
 )
 def test_find_fuzzy_match(
     item: str,
-    pattern: re.Pattern[str],
+    pattern: re.Pattern[str] | None,
     under_words_text: list[str],
     case_words_text: list[str],
     expected: int | None,
