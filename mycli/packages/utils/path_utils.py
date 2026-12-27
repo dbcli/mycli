@@ -145,6 +145,9 @@ def suggest_path_by_prefix(root_dir: str, *, sql_only: bool = True) -> list[str]
     for component in components[:-1]:
         next_locations = []
         for directory, display_prefix in locations:
+            if component in ('.', '..'):
+                next_locations.append((os.path.join(directory, component), f'{display_prefix}{component}/'))
+                continue
             for name in list_path(directory, sql_only=sql_only):
                 if name.endswith('/') and name[:-1].startswith(component):
                     next_locations.append((
