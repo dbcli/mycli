@@ -1359,11 +1359,12 @@ class SQLCompleter(Completer):
         for name in self.completion_match_order:
             if name == 'regex' and pattern is not None and pattern.search(item.lower()):
                 return Fuzziness.REGEX
-            if name == 'under_words':
+            if name == 'under_words' and len(under_words_text) > 1 and '_' in item:
                 under_words_item = [x for x in self._strip_backticks(item).lower().split('_') if x]
                 if self.under_word_parts_match(under_words_text, under_words_item):
                     return Fuzziness.UNDER_WORDS
-            if name == 'camel_case':
+            # Every typed part must occur in the name before it can match a word.
+            if name == 'camel_case' and all(part in item for part in case_words_text):
                 case_words_item = re.split(_CASE_CHANGE_PAT, item)
                 if self.camel_word_parts_match(case_words_text, case_words_item):
                     return Fuzziness.CAMEL_CASE
