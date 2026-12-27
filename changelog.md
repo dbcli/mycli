@@ -21,6 +21,7 @@ Bug Fixes
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 * Keep smart completion on or off as set with F2 when completions are refreshed.
 * Show the right version of MariaDB Enterprise Server at startup.
+* Keep empty rows when results are redirected, such as an empty string in `tsv` format.
 
 
 Internal
