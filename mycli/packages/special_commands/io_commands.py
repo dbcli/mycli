@@ -33,7 +33,7 @@ from mycli.packages.special_commands.favorite_queries import (
     favorite_query_variable_pattern,
 )
 from mycli.packages.special_commands.main import COMMANDS as SPECIAL_COMMANDS
-from mycli.packages.special_commands.main import ArgType, SpecialCommandAlias, special_command
+from mycli.packages.special_commands.main import ArgType, SpecialCommandAlias, parse_special_command, special_command
 from mycli.packages.special_commands.main import execute as special_execute
 from mycli.packages.special_commands.special_command_utils import compute_current_dsn, handle_cd_command
 from mycli.packages.sql_result.sql_result import SQLResult
@@ -520,11 +520,14 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
         yield SQLResult(status=error)
         return
 
+    statements = [sql.rstrip(';') for sql in split_statements(query)]
+    if any(_favorite_run_argument(sql.rstrip()) for sql in statements):
+        raise ValueError('A favorite query cannot run another favorite query.')
+
     outer_expanded = is_expanded_output()
     outer_forced_horizontal = forced_horizontal()
     outer_explorer = is_explorer_output()
-    for sql in split_statements(query):
-        sql = sql.rstrip(";")
+    for sql in statements:
         preamble = f"> {sql}" if is_show_favorite_query() else None
         # A terminator applies to its own statement only, as at the prompt.
         sql, terminator = split_terminator(sql.rstrip())
@@ -753,6 +756,29 @@ def is_favorite_save_command(statement: str) -> bool:
     if parts[0].startswith((r'\fs', '/fs')):
         return True
     return len(parts) >= 2 and parts[0].lower() in (r'\favorite', '/favorite') and parts[1].lower() == 'save'
+
+
+def _favorite_run_argument(statement: str) -> str:
+    """Return the name and arguments of the favorite query which the statement runs, or an empty string."""
+    statement, _terminator = split_terminator(statement)
+    command, _verbosity, arg = parse_special_command(statement)
+    if command.lower() in (r'\favorite', '/favorite'):
+        args = arg.split(maxsplit=1)
+        return args[1] if len(args) == 2 and args[0].lower() == 'run' else ''
+    return arg if command in (r'\f', '/f') else ''
+
+
+def expand_favorite_run_command(statement: str) -> str | None:
+    """Return the SQL of the favorite query which the statement runs, or None."""
+    arg = _favorite_run_argument(statement)
+    if not arg:
+        return None
+    try:
+        query, _error = expand_favorite_query(arg)
+    except Exception:
+        # Running the favorite query gives the same error.
+        return None
+    return query
 
 
 @special_command(
@@ -1102,15 +1128,17 @@ def set_pipe_once(arg: str, *, start_new_session: bool | None = None, **_) -> li
         pipe_once_cmd = ['sh', '-c', arg]
     PIPE_ONCE['stdin'] = []
     PIPE_ONCE['process_group'] = start_new_session
+    text_options: dict[str, Any] = {'encoding': 'UTF-8', 'errors': 'replace', 'universal_newlines': True}
+    if PIPE_ONCE['stdout_file']:
+        # The file must get the exact bytes, since commands such as gzip write binary data.
+        text_options = {}
     PIPE_ONCE['process'] = subprocess.Popen(
         pipe_once_cmd,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        encoding="UTF-8",
-        errors='replace',
-        universal_newlines=True,
         start_new_session=start_new_session,
+        **text_options,
     )
     return [SQLResult(status="")]
 
@@ -1162,18 +1190,23 @@ def flush_pipe_once_if_written(
     timed_out = False
     try:
         content = '\n'.join(PIPE_ONCE['stdin']) + '\n' if PIPE_ONCE['stdin'] else ''
-        (stdout_data, stderr_data) = PIPE_ONCE['process'].communicate(input=content, timeout=60)
+        pipe_input = content.replace('\n', os.linesep).encode('utf-8', errors='replace') if PIPE_ONCE['stdout_file'] else content
+        (stdout_data, stderr_data) = PIPE_ONCE['process'].communicate(input=pipe_input, timeout=60)
     except subprocess.TimeoutExpired:
         timed_out = True
         _kill_pipe_process(PIPE_ONCE['process'], process_group=process_group)
         (stdout_data, stderr_data) = PIPE_ONCE['process'].communicate(timeout=2 if process_group else None)
     returncode = PIPE_ONCE['process'].returncode
+    # When piping to a file, Popen runs in binary mode so stdout bytes are written
+    # verbatim. Popen applies that mode to stderr too, but stderr is always shown
+    # on screen via click.secho, so decode it to text like screen-mode pipes do.
+    if isinstance(stderr_data, bytes):
+        stderr_data = stderr_data.decode('utf-8', errors='replace').replace('\r\n', '\n').replace('\r', '\n')
     if PIPE_ONCE['stdout_file']:
         if not timed_out and not returncode and (stdout_data or force):
-            with open(PIPE_ONCE['stdout_file'], PIPE_ONCE['stdout_mode'], encoding='utf-8') as f:
+            with open(PIPE_ONCE['stdout_file'], f"{PIPE_ONCE['stdout_mode']}b") as f:
                 if stdout_data:
-                    # Most commands end their output with a newline already.
-                    f.write(stdout_data if stdout_data.endswith('\n') else f'{stdout_data}\n')
+                    f.write(stdout_data)
             _run_post_redirect_hook(post_redirect_command, PIPE_ONCE['stdout_file'])
     elif stdout_data:
         if before_output is not None:

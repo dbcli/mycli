@@ -18,20 +18,24 @@ def list_path(root_dir: str, *, sql_only: bool = True) -> list[str]:
     """
     files = []
     dirs = []
-    if not os.path.isdir(root_dir):
-        return []
     try:
-        names = os.listdir(root_dir)
+        with os.scandir(root_dir) as entries:
+            for entry in entries:
+                name = entry.name
+                if name.startswith('.'):
+                    continue
+                try:
+                    is_dir = entry.is_dir()
+                except OSError:
+                    # Treat an inaccessible entry like os.path.isdir() does.
+                    is_dir = False
+                if is_dir:
+                    dirs.append(name)
+                elif not sql_only or name.lower().endswith('.sql'):
+                    files.append(name)
     except OSError:
         return []
-    for name in sorted(names):
-        if name.startswith('.'):
-            continue
-        elif os.path.isdir(os.path.join(root_dir, name)):
-            dirs.append(f'{name}/')
-        elif not sql_only or name.lower().endswith('.sql'):
-            files.append(name)
-    return files + dirs
+    return sorted(files) + [f'{name}/' for name in sorted(dirs)]
 
 
 def complete_path(curr_dir: str, last_dir: str) -> str:

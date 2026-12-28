@@ -182,7 +182,7 @@ def make_refreshed_cli() -> tuple[Any, Any, Any, dict[str, Any]]:
         'prefetch_started': [],
         'copy_calls': [],
     }
-    old_completer = SimpleNamespace(dbmetadata={'old': object()})
+    old_completer = SimpleNamespace(dbmetadata={'old': object()}, smart_completion=True)
     new_completer = SimpleNamespace(
         dbname='current',
         copy_other_schemas_from=lambda source, exclude: state['copy_calls'].append((source, exclude)),
@@ -211,6 +211,17 @@ def test_on_completions_refreshed_copies_other_schemas() -> None:
     mycli_client.MyCli._on_completions_refreshed(cli, new_completer)
 
     assert state['copy_calls'] == [(old_completer, 'current')]
+
+
+@pytest.mark.parametrize('toggled', [True, False])
+def test_on_completions_refreshed_keeps_smart_completion_toggle(toggled: bool) -> None:
+    cli, old_completer, new_completer, _state = make_refreshed_cli()
+    old_completer.smart_completion = toggled
+    new_completer.smart_completion = not toggled
+
+    mycli_client.MyCli._on_completions_refreshed(cli, new_completer)
+
+    assert cli.completer.smart_completion is toggled
 
 
 def test_on_completions_refreshed_uses_lock() -> None:

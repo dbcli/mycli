@@ -3,7 +3,14 @@ Upcoming (TBD)
 
 Features
 --------
-Support `--warn-batch` confirmation on Windows.
+* Support `--warn-batch` confirmation on Windows.
+* Show completions faster after long unbroken strings of text.
+* Process comments and multiline strings faster in batch input and `/source`.
+* Ask before running a favorite query with a destructive statement, as for typed SQL.
+* Give an error when a favorite query runs another favorite query.
+* Don't ask about destructive statements when only saving a favorite query.
+* Complete file names faster in directories with many entries.
+* Load table and column completions faster on databases with large schemas.
 * Check for output redirection faster when SQL strings contain `$|` or `$>`.
 
 
@@ -12,6 +19,9 @@ Bug Fixes
 * Save, edit and delete favorites and DSN aliases with quoted names, or names such as `a=b`.
 * Accept only one of `\G`, `\g` and `\x` after a statement, not `\G\x`.
 * Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
+* Keep binary output intact in `$| command $> file`, such as from `gzip`.
+* Keep smart completion on or off as set with F2 when completions are refreshed.
+* Show the right version of MariaDB Enterprise Server at startup.
 
 
 Internal

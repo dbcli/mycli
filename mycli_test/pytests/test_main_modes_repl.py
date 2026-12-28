@@ -26,7 +26,9 @@ from mycli.packages.execution.background_runner import BackgroundRunner, renderi
 from mycli.packages.execution.sql_execute import SQLExecute
 from mycli.packages.redirection import hybrid_redirection
 from mycli.packages.special_commands import io_commands
+from mycli.packages.special_commands.favorite_queries import FavoriteQueries
 from mycli.packages.sql_result.sql_result import SQLResult
+from mycli.packages.utils import interactive_utils
 from mycli.types import Query
 from mycli_test.utils import make_streaming_cursor  # type: ignore[attr-defined]
 
@@ -2364,6 +2366,39 @@ def test_one_iteration_covers_redirect_destructive_success_refresh_and_logfile(m
 
     repl_mode._one_iteration(cli, repl_mode.ReplState(), 'denied')
     assert 'Wise choice!' in cli.echo_calls
+
+
+@pytest.mark.parametrize(
+    ('destructive_warning', 'answer', 'expected_questions', 'expected_runs'),
+    [
+        (True, True, 1, ['/f cleanup']),
+        (True, False, 1, []),
+        (False, False, 0, ['/f cleanup']),
+    ],
+)
+def test_one_iteration_confirms_destructive_favorite_query_once(
+    monkeypatch: pytest.MonkeyPatch,
+    destructive_warning: bool,
+    answer: bool,
+    expected_questions: int,
+    expected_runs: list[str],
+) -> None:
+    patch_repl_runtime_defaults(monkeypatch)
+    monkeypatch.setattr(repl_mode, 'confirm_destructive_query', interactive_utils.confirm_destructive_query)
+    monkeypatch.setattr(interactive_utils.sys, 'stdin', SimpleNamespace(isatty=lambda: True))
+    prompt = Mock(return_value=answer)
+    monkeypatch.setattr(interactive_utils, 'prompt', prompt)
+    favorite_queries = FavoriteQueries({'favorite_queries': {'cleanup': 'delete from t; drop table t'}})
+    monkeypatch.setattr(FavoriteQueries, 'instance', favorite_queries, raising=False)
+    run = Mock(return_value=iter([]))
+    cli = make_repl_cli(SimpleNamespace(dbname='db', connection_id=0, run=run))
+    cli.destructive_warning = destructive_warning
+    cli.destructive_keywords = ['delete', 'drop']
+
+    repl_mode._one_iteration(cli, repl_mode.ReplState(), '/f cleanup')
+
+    assert prompt.call_count == expected_questions
+    assert run.call_args_list == [call(text) for text in expected_runs]
 
 
 def test_one_iteration_restarts_completions_when_active_database_drop_fails(monkeypatch: pytest.MonkeyPatch) -> None:

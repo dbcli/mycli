@@ -337,16 +337,7 @@ class ClientCommandsMixin:
                             is_error=True,
                         )
                         return
-                    if executed_statement and source_arguments.throttle > 0:
-                        time.sleep(source_arguments.throttle)
-                    if source_arguments.show_queries:
-                        if source_arguments.page_output:
-                            yield SQLResult(command={'name': 'source_show', 'text': special_query})
-                        else:
-                            click.secho(f'> {special_query}')
-                    yield from self.sql_execute.run(special_query)
-                    executed_statement = True
-                    continue
+                    query = special_query
 
                 if self.destructive_warning and confirm_destructive_query(self.destructive_keywords, query) is False:
                     continue
