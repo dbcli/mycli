@@ -3,6 +3,7 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Name the first bad line of a config file with several, instead of "line None".
 * Complete backticked names which contain spaces, replacing the whole unfinished name.
 
 
