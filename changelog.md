@@ -1,6 +1,11 @@
 Upcoming (TBD)
 ==============
 
+Features
+--------
+* Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.
+
+
 Bug Fixes
 --------
 * Name the first bad line of a config file with several, instead of "line None".
