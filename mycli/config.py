@@ -34,11 +34,15 @@ def read_user_config(myclirc: str | None) -> ConfigObj:
     return read_config_files(SYSTEM_CONFIG_FILES + [resolve_user_config_path(myclirc)])
 
 
+def _can_store_unquoted_sql(value: str) -> bool:
+    return bool(value) and value == value.strip() and not value.startswith(('"', "'")) and len(value.splitlines()) == 1 and '#' not in value
+
+
 class SQLValuePreservingConfigObj(ConfigObj):
     """When reading, quote SQL text and DSNs on the fly which ConfigObj would otherwise interpret as a list."""
 
-    # Buglet: the use of _get_triple_quote() does not allow values which
-    # contain _both_ possible triple-quote delimiters to be read.
+    # Single-line unquoted values containing both triple-quote delimiters are
+    # restored after parsing without calling _get_triple_quote().
     def _parse(self, infile: list[str]) -> None:
         if not self.list_values or self.unrepr:
             super()._parse(infile)
@@ -46,6 +50,9 @@ class SQLValuePreservingConfigObj(ConfigObj):
 
         lines = infile.copy()
         in_sql_stanza = False
+        current_section: str | None = None
+        seen_keys: set[tuple[str, str]] = set()
+        raw_values: dict[tuple[str, str], str] = {}
         index = 0
         while index < len(lines):
             line = lines[index]
@@ -55,27 +62,46 @@ class SQLValuePreservingConfigObj(ConfigObj):
             section = self._sectionmarker.match(line)
             if section is not None:
                 _, opening, name, closing, _ = section.groups()
+                unquoted_name = self._unquote(name)
                 in_sql_stanza = opening.count('[') == closing.count(']') == 1 and (
-                    self._unquote(name) in ('favorite_queries', 'alias_dsn') or 'init-commands' in name
+                    unquoted_name in ('favorite_queries', 'alias_dsn') or 'init-commands' in name
                 )
+                current_section = unquoted_name if in_sql_stanza else None
             else:
                 entry = self._keyword.match(line)
                 if entry is not None:
                     indent, key, value = entry.groups()
                     if value.startswith(('"""', "'''")):
+                        if in_sql_stanza and current_section is not None:
+                            seen_keys.add((current_section, self._unquote(key)))
                         # Skip complete multiline values, including section-like SQL.
                         try:
                             _, _, index = self._multiline(value, lines, index, len(lines) - 1)
                         except SyntaxError:
                             break
-                    elif in_sql_stanza and not value.startswith(('"', "'")):
-                        match = self._nolistvalue.match(value)
-                        if match is not None:
-                            sql, comment = match.groups()
-                            lines[index] = f'{indent}{key} = {self._get_triple_quote(sql) % sql} {comment or ""}'
+                    elif in_sql_stanza and current_section is not None:
+                        key_pair = (current_section, self._unquote(key))
+                        is_first_occurrence = key_pair not in seen_keys
+                        seen_keys.add(key_pair)
+                        if not value.startswith(('"', "'")):
+                            match = self._nolistvalue.match(value)
+                            if match is not None:
+                                sql, comment = match.groups()
+                                if "'''" in sql and '"""' in sql:
+                                    lines[index] = f'{indent}{key} = "" {comment or ""}'
+                                    if is_first_occurrence:
+                                        raw_values[key_pair] = sql
+                                else:
+                                    lines[index] = f'{indent}{key} = {self._get_triple_quote(sql) % sql} {comment or ""}'
             index += 1
 
-        super()._parse(lines)
+        try:
+            super()._parse(lines)
+        finally:
+            for (section_name, key_name), sql in raw_values.items():
+                target_section = self.get(section_name)
+                if isinstance(target_section, dict) and key_name in target_section:
+                    target_section[key_name] = sql
 
 
 class TripleQuotedConfigValue(str):
@@ -106,8 +132,8 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
     Preserve existing quoting and add triple quotes for new multiline values.
     """
 
-    # Buglet: the use of _get_triple_quote() does not allow values which
-    # contain _both_ possible triple-quote delimiters to be saved.
+    # Values containing both triple-quote delimiters can only be saved unquoted
+    # on a single line without '#', leading quotes, or leading/trailing whitespace.
     def __init__(self, *args, **kwargs):
         ConfigObj.__init__(self, *args, **kwargs)
 
@@ -150,6 +176,8 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
         if isinstance(value, TripleQuotedConfigValue):
             if value.quote is not None:
                 return f'{value.quote}{value}{value.quote}'
+            if "'''" in value and '"""' in value and _can_store_unquoted_sql(value):
+                return value
             return self._get_triple_quote(value) % value
         if '\n' in value:
             return self._get_triple_quote(value) % value
