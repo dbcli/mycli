@@ -24,6 +24,7 @@ Bug Fixes
 * Show the right version of MariaDB Enterprise Server at startup.
 * Use the system CAs for `--ssl-verify-server-cert` when no CA is given.
 * Accept `1` and `on` for `ssl_verify_server_cert` in a DSN, and reject unknown values.
+* Handle single-line `favorite_queries`, `alias_dsn`, and `init-commands` with `'''` & `"""`.
 * Reject an unknown `ssl_mode` in a DSN instead of connecting without SSL.
 * Use `auto` when `default_ssl_mode` is unknown, and reject an unknown `default_ssl_verify_server_cert`.
 
