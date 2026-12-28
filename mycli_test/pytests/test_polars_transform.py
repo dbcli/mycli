@@ -787,6 +787,26 @@ def test_run_polars_transform_numbers_repeated_columns(
     assert result == SQLResult(header=expected, rows=rows)
 
 
+def test_run_polars_transform_reads_rows_before_the_cursor_moves_on() -> None:
+    pl = pytest.importorskip('polars')
+    cursor = MagicMock(spec=Cursor)
+    cursor.description = [('id', FIELD_TYPE.LONG)]
+    cursor.__iter__.return_value = [(1,), (2,)]
+
+    def results() -> Iterator[SQLResult]:
+        yield SQLResult(header=['id'], rows=cursor)
+        # A CALL ends with an empty result, which SQLExecute.run() skips.
+        cursor.description = None
+        cursor.__iter__.return_value = []
+
+    transform = PolarsTransform('CALL p()', 'df', compile('df', '<test>', 'eval'), pl, None)
+    result = run_polars_transform(transform, results())
+
+    assert result.header == ['id']
+    assert result.rows is not None
+    assert [tuple(row) for row in result.rows] == [(1,), (2,)]
+
+
 def test_run_polars_transform_infers_bigint_without_field_metadata() -> None:
     pl = pytest.importorskip('polars')
     cursor = MagicMock(spec=Cursor)

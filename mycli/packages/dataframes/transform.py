@@ -342,6 +342,13 @@ def run_polars_transform(
         result = next(iterator)
     except StopIteration as exc:
         raise PolarsTransformError('Polars transforms require a tabular SQL result.') from exc
+
+    # Read these first.  After a CALL, looking for the next result moves the cursor away from this one.
+    rows = [] if result.rows is None else list(result.rows)
+    description = result.rows.description if isinstance(result.rows, Cursor) else None
+    converters = getattr(getattr(result.rows, '_result', None), 'converters', ())
+    fields = getattr(getattr(result.rows, '_result', None), 'fields', ())
+
     try:
         next(iterator)
     except StopIteration:
@@ -354,11 +361,8 @@ def run_polars_transform(
 
     column_names = _unique_column_names(result.header)
 
-    if isinstance(result.rows, Cursor):
+    if description is not None:
         # should be faster than inferring
-
-        converters = getattr(getattr(result.rows, '_result', None), 'converters', ())
-        fields = getattr(getattr(result.rows, '_result', None), 'fields', ())
 
         def get_polars_dtype(field_index: int, mysql_type: int) -> DataType | None:
             # nulls
@@ -424,8 +428,7 @@ def run_polars_transform(
             # fallback to inference
             return None
 
-        polars_types = [get_polars_dtype(field_index, tup[1]) for field_index, tup in enumerate(result.rows.description)]
-        rows = list(result.rows)
+        polars_types = [get_polars_dtype(field_index, tup[1]) for field_index, tup in enumerate(description)]
 
         # MySQL zero/invalid dates are decoded as strings rather than temporal values.
         #
@@ -457,7 +460,7 @@ def run_polars_transform(
         schema = list(zip(column_names, polars_types, strict=True))
         dataframe = transform.polars.DataFrame(rows, schema=schema, orient='row', infer_schema_length=None)
     else:
-        dataframe = transform.polars.DataFrame(list(result.rows), schema=column_names, orient='row', infer_schema_length=None)
+        dataframe = transform.polars.DataFrame(rows, schema=column_names, orient='row', infer_schema_length=None)
 
     try:
         value = eval(
