@@ -276,13 +276,14 @@ class ClientConnectionMixin:
                 if isinstance(cipher, str) and cipher.strip():
                     ssl_config['cipher'] = cipher
             # --ssl-verify-server-cert is a flag, so False means it was omitted.
-            if not ssl_config.get('check_hostname'):
+            verify_server = connection.get('default_ssl_verify_server_cert')
+            if not ssl_config.get('check_hostname') and verify_server:
                 try:
-                    verify_server = str_to_bool(connection.get('default_ssl_verify_server_cert'))
+                    if str_to_bool(verify_server):
+                        ssl_config['check_hostname'] = True
                 except (TypeError, ValueError):
-                    verify_server = False
-                if verify_server:
-                    ssl_config['check_hostname'] = True
+                    self.echo('Error: Invalid config option: default_ssl_verify_server_cert must be a boolean.', err=True, fg='red')
+                    sys.exit(1)
 
         # Legacy key. default_ssl_capath above wins when both are set.
         if 'default_ssl_ca_path' in connection and not ssl_config.get('capath'):
@@ -405,6 +406,9 @@ class ClientConnectionMixin:
             connection_info['host'] = host
             connection_info['port'] = int_port
             connection_info['socket'] = socket
+            # Auto mode doesn't need SSL over a local socket, so don't verify the server there.
+            if socket and ssl_config.get('mode') == 'auto' and ssl_config.get('check_hostname'):
+                connection_info['ssl'] = {**ssl_config, 'check_hostname': False}
 
         def _update_keyring(
             password: str | None,
@@ -446,6 +450,9 @@ class ClientConnectionMixin:
                 if e1.args[0] == HANDSHAKE_ERROR and ssl is not None and ssl.get("mode", None) == "auto":
                     # if we already tried and failed to connect without SSL, raise the error
                     if retry_ssl:
+                        raise e1
+                    # cleartext would skip the server verification that the user asked for
+                    if (connection_info["ssl"] or {}).get("check_hostname"):
                         raise e1
                     # disable SSL and try to connect again
                     connection_info["ssl"] = None
@@ -516,6 +523,7 @@ class ClientConnectionMixin:
                         # Else fall back to TCP/IP localhost
                         connection_info['socket'] = None
                         connection_info['host'] = DEFAULT_HOST
+                        connection_info['ssl'] = ssl_config
                         # todo should reload the keyring identifier here instead of invalidating
                         _connect(keyring_save_eligible=False)
                     else:
