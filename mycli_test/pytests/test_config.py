@@ -21,6 +21,7 @@ from mycli.config import (
     _remove_pad,
     create_default_config,
     get_mylogin_cnf_path,
+    get_xdg_config_file,
     log,
     open_mylogin_cnf,
     read_and_decrypt_mylogin_cnf,
@@ -33,6 +34,27 @@ from mycli.config import (
 from mycli_test.utils import TEMPFILE_PREFIX
 
 LOGIN_PATH_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), "../mylogin.cnf"))
+
+
+@pytest.mark.parametrize(
+    ('xdg_config_home', 'expected'),
+    [
+        (None, '/home/test/.config/mycli/myclirc'),
+        ('', '/home/test/.config/mycli/myclirc'),
+        ('relative/path', '/home/test/.config/mycli/myclirc'),
+        ('/xdg/config', '/xdg/config/mycli/myclirc'),
+        ('~/xdg', '/home/test/xdg/mycli/myclirc'),
+    ],
+)
+def test_get_xdg_config_file(monkeypatch, xdg_config_home, expected):
+    # The XDG base directory specification says an empty or relative
+    # XDG_CONFIG_HOME is invalid and the default should be used instead.
+    monkeypatch.setenv('HOME', '/home/test')
+    if xdg_config_home is None:
+        monkeypatch.delenv('XDG_CONFIG_HOME', raising=False)
+    else:
+        monkeypatch.setenv('XDG_CONFIG_HOME', xdg_config_home)
+    assert get_xdg_config_file() == expected
 
 
 def open_bmylogin_cnf(name):
