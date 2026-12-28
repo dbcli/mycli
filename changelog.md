@@ -22,6 +22,13 @@ Bug Fixes
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 * Keep smart completion on or off as set with F2 when completions are refreshed.
 * Show the right version of MariaDB Enterprise Server at startup.
+* Use the system CAs for `--ssl-verify-server-cert` when no CA is given.
+* Accept `1` and `on` for `ssl_verify_server_cert` in a DSN, and reject unknown values.
+
+
+Documentation
+--------
+* Add a page on SSL and on checking the certificate of the server.
 
 
 Internal
