@@ -339,7 +339,11 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             )
 
         if params := dsn_params.get('ssl_mode'):
-            cli_args.ssl_mode = cli_args.ssl_mode or params[0]
+            if not cli_args.ssl_mode and params[0]:
+                cli_args.ssl_mode = params[0].lower()
+                if cli_args.ssl_mode not in ('auto', 'on', 'off'):
+                    click.secho('Error: Invalid DSN URI: ssl_mode must be auto, on or off', err=True, fg='red')
+                    sys.exit(1)
         if params := dsn_params.get('ssl_ca'):
             cli_args.ssl_ca = cli_args.ssl_ca or params[0]
             cli_args.ssl_mode = cli_args.ssl_mode or 'on'
