@@ -334,3 +334,53 @@ def test_parse_shell_redirect_rejects_multiple_windows_pipes(monkeypatch: pytest
     monkeypatch.setattr(hybrid_redirection, 'WIN', True)
     with pytest.raises(ValueError, match='not supported on Windows'):
         hybrid_redirection.parse_shell_redirect('$| cat $| more')
+
+
+def test_get_redirect_components_skips_tokenizing_without_redirect_operator(monkeypatch: pytest.MonkeyPatch) -> None:
+    hybrid_redirection.get_redirect_components.cache_clear()
+    calls = 0
+    original_tokenize = hybrid_redirection.sqlglot.tokenize
+
+    def counting_tokenize(sql: str, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original_tokenize(sql, **kwargs)
+
+    monkeypatch.setattr(hybrid_redirection.sqlglot, 'tokenize', counting_tokenize)
+
+    assert hybrid_redirection.get_redirect_components("INSERT INTO t VALUES (1, 'a'), (2, '$100')") == (None, None, None, None)
+    assert calls == 0
+
+
+def test_get_redirect_components_handles_comment_between_dollar_and_operator() -> None:
+    hybrid_redirection.get_redirect_components.cache_clear()
+    assert hybrid_redirection.get_redirect_components('SELECT 1 $ /* note */ > out.txt') == (
+        'SELECT 1',
+        None,
+        '>',
+        'out.txt',
+    )
+
+
+def test_tokenize_command_does_not_retokenize_quoted_redirect_operators(monkeypatch: pytest.MonkeyPatch) -> None:
+    hybrid_redirection.get_redirect_components.cache_clear()
+    calls = 0
+    original_tokenize = hybrid_redirection.sqlglot.tokenize
+
+    def counting_tokenize(sql: str, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original_tokenize(sql, **kwargs)
+
+    monkeypatch.setattr(hybrid_redirection.sqlglot, 'tokenize', counting_tokenize)
+    rows = ', '.join("('^a$|^b$', '$>x')" for _ in range(50))
+    query = f'INSERT INTO t VALUES {rows}'
+
+    assert hybrid_redirection.get_redirect_components(query) == (None, None, None, None)
+    assert calls == 1
+
+    calls = 0
+    with_redirect = f'{query} $> out.txt'
+    assert hybrid_redirection.tokenize_command(with_redirect)
+    assert calls == 2
+    assert hybrid_redirection.get_redirect_components(with_redirect) == (query, None, '>', 'out.txt')
