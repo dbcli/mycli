@@ -248,9 +248,7 @@ def test_on_completions_refreshed_starts_schema_prefetch() -> None:
     assert state['prefetch_started'] == [True]
 
 
-def run_query_with_state(
-    monkeypatch, tmp_path, *, warnings_enabled: bool = True, query: str = 'select 1;\n', header: list[str] | None = None
-) -> dict[str, Any]:
+def run_query_with_state(monkeypatch, tmp_path, *, warnings_enabled: bool = True, query: str = 'select 1;\n') -> dict[str, Any]:
     cli = make_bare_mycli()
     normal_rows = FakeCursorBase(rows=[('one',)], warning_count=1)
     warning_rows = FakeCursorBase(rows=[('warning',)], warning_count=0)
@@ -267,7 +265,7 @@ def run_query_with_state(
         state['run_calls'].append(sql)
         if sql == 'SHOW WARNINGS':
             return [SQLResult(rows=warning_rows, status='warnings')]
-        return [SQLResult(header=header, rows=normal_rows, status='ok')]
+        return [SQLResult(rows=normal_rows, status='ok')]
 
     def format_sqlresult(result: SQLResult, **kwargs: Any) -> list[str]:
         state['formatted'].append((result, kwargs))
@@ -283,7 +281,7 @@ def run_query_with_state(
     cli.log_query = lambda query: state['logged_queries'].append(query)
     cli.log_output = lambda line: state['logged_output'].append(line)
     cli.format_sqlresult = format_sqlresult
-    state['wrote_header'] = mycli_client.MyCli.run_query(cli, query, checkpoint=str(state['checkpoint_path']), new_line=False)
+    state['returned'] = mycli_client.MyCli.run_query(cli, query, checkpoint=str(state['checkpoint_path']), new_line=False)
     state['cli'] = cli
     return state
 
@@ -294,11 +292,10 @@ def test_run_query_executes_query(monkeypatch, tmp_path) -> None:
     assert state['run_calls'] == ['select 1;\n']
 
 
-@pytest.mark.parametrize(('header', 'expected'), ((['a'], True), (None, False)))
-def test_run_query_reports_whether_it_wrote_a_header(monkeypatch, tmp_path, header: list[str] | None, expected: bool) -> None:
-    state = run_query_with_state(monkeypatch, tmp_path, warnings_enabled=False, header=header)
+def test_run_query_returns_its_results_without_the_warnings(monkeypatch, tmp_path) -> None:
+    state = run_query_with_state(monkeypatch, tmp_path)
 
-    assert state['wrote_header'] is expected
+    assert [result.status for result in state['returned']] == ['ok']
 
 
 def test_run_query_logs_query(monkeypatch, tmp_path) -> None:

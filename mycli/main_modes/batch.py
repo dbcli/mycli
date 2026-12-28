@@ -115,10 +115,10 @@ def dispatch_batch_statements(
     cli_args: 'CliArgs',
     statements: str,
     batch_counter: int,
-) -> None:
-    # Statements such as USE or SET return nothing, so the header waits for the first result set.
-    needs_header = not batch_counter or mycli.batch_header_pending
-    if not needs_header:
+    header_printed: bool,
+) -> bool:
+    """Runs *statements*. Returns whether the batch has printed a header so far."""
+    if header_printed:
         if cli_args.format == 'csv':
             mycli.main_formatter.format_name = 'csv-noheader'
         elif cli_args.format == 'tsv':
@@ -137,8 +137,6 @@ def dispatch_batch_statements(
         else:
             mycli.main_formatter.format_name = 'tsv'
 
-    mycli.batch_header_pending = needs_header
-
     execution_confirmed: bool | None = True
     if cli_args.warn_batch and is_destructive(mycli.destructive_keywords, statements):
         try:
@@ -151,8 +149,10 @@ def dispatch_batch_statements(
     if execution_confirmed:
         if cli_args.throttle > 0 and batch_counter >= 1:
             time.sleep(cli_args.throttle)
-        if mycli.run_query(statements, checkpoint=cli_args.checkpoint, new_line=True):
-            mycli.batch_header_pending = False
+        results = mycli.run_query(statements, checkpoint=cli_args.checkpoint, new_line=True)
+        # statements such as USE or SET have no header, so it waits for the first result set
+        header_printed = header_printed or any(result.header for result in results)
+    return header_printed
 
 
 def main_batch_with_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
@@ -184,6 +184,8 @@ def main_batch_with_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
         name = cli_args.checkpoint if cli_args.checkpoint else 'None'
         click.secho(f'Error replaying --checkpoint file: {name}: {e}', err=True, fg='red')
         return 1
+    # as before, a resumed batch prints no header
+    header_printed = completed_statement_count > 0
     try:
         if goal_statements:
             pb_style = prompt_toolkit.styles.Style.from_dict({'bar-a': 'reverse'})
@@ -202,7 +204,7 @@ def main_batch_with_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
                     statement, statement_counter = next(batch_gen)
                     if statement_counter < completed_statement_count:
                         continue
-                    dispatch_batch_statements(mycli, cli_args, statement, statement_counter)
+                    header_printed = dispatch_batch_statements(mycli, cli_args, statement, statement_counter, header_printed)
     except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error) as e:
         click.secho(str(e), err=True, fg='red')
         return 1
@@ -226,11 +228,13 @@ def main_batch_without_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
         name = cli_args.checkpoint if cli_args.checkpoint else 'None'
         click.secho(f'Error replaying --checkpoint file: {name}: {e}', err=True, fg='red')
         return 1
+    # as before, a resumed batch prints no header
+    header_printed = completed_statement_count > 0
     try:
         for statement, counter in statements_from_filehandle(batch_h):
             if counter < completed_statement_count:
                 continue
-            dispatch_batch_statements(mycli, cli_args, statement, counter)
+            header_printed = dispatch_batch_statements(mycli, cli_args, statement, counter, header_printed)
     except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error) as e:
         click.secho(str(e), err=True, fg='red')
         return 1
@@ -240,9 +244,10 @@ def main_batch_without_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
 
 
 def main_batch_from_stdin(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
+    header_printed = False
     try:
         for statement, counter in statements_from_filehandle(sys.stdin):
-            dispatch_batch_statements(mycli, cli_args, statement, counter)
+            header_printed = dispatch_batch_statements(mycli, cli_args, statement, counter, header_printed)
     except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error) as e:
         click.secho(str(e), err=True, fg='red')
         return 1

@@ -15,9 +15,6 @@ class QueryError(Exception):
 
 
 class ClientQueryMixin:
-    # Set in batch mode while no statement has returned a result set to put the header on.
-    batch_header_pending = False
-
     if TYPE_CHECKING:
         schema_prefetcher: Any
         sql_execute: Any
@@ -98,16 +95,15 @@ class ClientQueryMixin:
         checkpoint: str | None = None,
         new_line: bool = True,
         raise_on_error: bool = False,
-    ) -> bool:
-        """Runs *query*. Returns whether it had a result set with a header."""
+    ) -> list[SQLResult]:
+        """Runs *query*, prints its results and returns them."""
         assert self.sql_execute is not None
         self.log_query(query)
         if checkpoint and not self.checkpoint:
             self.checkpoint = click.open_file(checkpoint, mode='a', encoding='utf-8')
+        printed: list[SQLResult] = []
         results = self.sql_execute.run(query)
-        wrote_header = False
         for result in results:
-            wrote_header = wrote_header or bool(result.header)
             self.main_formatter.query = query
             self.redirect_formatter.query = query
             self.explorer_formatter.query = query
@@ -126,6 +122,7 @@ class ClientQueryMixin:
             for line in output:
                 self.log_output(line)
                 click.echo(line, nl=new_line)
+            printed.append(result)
 
             # get and display warnings if enabled
             if special_commands.is_show_warnings_enabled() and isinstance(result.rows, Cursor) and result.rows.warning_count > 0:
@@ -145,7 +142,7 @@ class ClientQueryMixin:
         if self.checkpoint:
             self.checkpoint.write(query.rstrip('\n') + '\n')
             self.checkpoint.flush()
-        return wrote_header
+        return printed
 
     def get_last_query(self) -> str | None:
         """Get the last query executed or None."""
