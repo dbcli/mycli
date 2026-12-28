@@ -1208,6 +1208,46 @@ def test_connect_retries_without_ssl_for_auto_handshake_error() -> None:
     assert FakeSQLExecute.calls[1]['ssl'] is None
 
 
+@pytest.mark.parametrize('verify_default', ['True', 'False'])
+def test_connect_does_not_retry_without_ssl_when_server_is_verified(verify_default: str) -> None:
+    client = DummyClient(config={'connection': {'default_ssl_verify_server_cert': verify_default}})
+    FakeSQLExecute.effects = [op_error(client_connection.HANDSHAKE_ERROR), None]
+
+    with pytest.raises(SystemExit) as excinfo:
+        client.connect(host='db', port=3307, ssl={'mode': 'auto', 'check_hostname': verify_default == 'False'})
+
+    assert excinfo.value.code == 1
+    assert [call['ssl'] for call in FakeSQLExecute.calls] == [{'mode': 'auto', 'check_hostname': True}]
+
+
+@pytest.mark.parametrize(('mode', 'verify_on_socket'), [('auto', False), ('on', True)])
+def test_connect_verifies_server_on_default_socket_only_when_ssl_is_required(
+    monkeypatch: pytest.MonkeyPatch, mode: str, verify_on_socket: bool
+) -> None:
+    # Windows has no getpwuid
+    monkeypatch.setattr(client_connection, 'getpwuid', lambda uid: SimpleNamespace(pw_name='socket-owner'), raising=False)
+    client = DummyClient(config_without_package_defaults={'connection': {'default_socket': '/default/mysql.sock'}})
+    FakeSQLExecute.effects = [op_error(2003, 'no socket'), None]
+
+    client.connect(user='alice', port=None, ssl={'mode': mode, 'check_hostname': True})
+
+    assert [(call['socket'], call['ssl']['check_hostname']) for call in FakeSQLExecute.calls] == [
+        ('/default/mysql.sock', verify_on_socket),
+        (None, True),
+    ]
+
+
+def test_connect_verifies_server_on_ssh_tunnel_socket(monkeypatch: pytest.MonkeyPatch) -> None:
+    tunnel = SimpleNamespace(local_socket='/tmp/mycli-ssh.sock', start=lambda: None, close=lambda: None)
+    monkeypatch.setattr(client_connection.SshTunnel, 'from_target', lambda *_args, **_kwargs: tunnel)
+    client = DummyClient()
+
+    client.connect(host='db', port=3307, ssh_jump='bastion', ssl={'mode': 'auto', 'check_hostname': True})
+
+    assert FakeSQLExecute.calls[-1]['socket'] == '/tmp/mycli-ssh.sock'
+    assert FakeSQLExecute.calls[-1]['ssl'] == {'mode': 'auto', 'check_hostname': True}
+
+
 def test_connect_adds_default_ssl_ca_path() -> None:
     client = DummyClient(config={'main': {'password_sources': KNOWN_PASSWORD_SOURCES}, 'connection': {'default_ssl_ca_path': '/ca/path'}})
 
@@ -1310,6 +1350,26 @@ def test_connect_does_not_apply_ssl_defaults_when_ssl_is_disabled() -> None:
     client.connect(host='db', port=3307)
 
     assert FakeSQLExecute.calls[-1]['ssl'] == {}
+
+
+def test_connect_rejects_unknown_default_ssl_verify_server_cert() -> None:
+    client = DummyClient(
+        config={
+            'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
+            'connection': {'default_ssl_verify_server_cert': 'yes'},
+        }
+    )
+
+    with pytest.raises(SystemExit):
+        client.connect(host='db', port=3307, ssl={'mode': 'on', 'check_hostname': False})
+
+    assert FakeSQLExecute.calls == []
+    assert client.echo_calls[-1][0][0] == 'Error: Invalid config option: default_ssl_verify_server_cert must be a boolean.'
+
+    # an explicit --ssl-verify-server-cert wins, and without SSL there is nothing to verify
+    client.connect(host='db', port=3307, ssl={'mode': 'on', 'check_hostname': True})
+    client.connect(host='db', port=3307)
+    assert [call['ssl'] for call in FakeSQLExecute.calls] == [{'mode': 'on', 'check_hostname': True}, {}]
 
 
 def test_connect_ignores_blank_ssl_defaults() -> None:
