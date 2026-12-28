@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import os
+import re
 import shlex
 import socket
 import subprocess
@@ -55,8 +56,13 @@ class SshTunnelTarget:
         target, separator, port = value.rpartition(':')
         # The last group of an IPv6 address is not a port. To add a port, the address needs brackets.
         if separator and port.isdigit() and (':' not in target or target.endswith(']')):
-            return cls(target, int(port))
-        return cls(value, None)
+            return cls(cls._without_brackets(target), int(port))
+        return cls(cls._without_brackets(value), None)
+
+    @staticmethod
+    def _without_brackets(target: str) -> str:
+        # Some versions of ssh take the brackets in "user@[::1]" as part of the host name.
+        return re.sub(r'^([^/]*@)?\[([^]]+)\]$', r'\1\2', target)
 
 
 class SshTunnel:
