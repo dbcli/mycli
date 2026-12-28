@@ -3,6 +3,7 @@ Upcoming (TBD)
 
 Bug Fixes
 --------
+* Name the first bad line of a config file with several, instead of "line None".
 * Keep CSV and TSV headers in batch output when a script starts with `USE` or `SET`.
 
 
