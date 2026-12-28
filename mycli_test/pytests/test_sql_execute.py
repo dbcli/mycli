@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import time
 import os
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import Mock
 
 from prompt_toolkit.formatted_text import FormattedText
@@ -1082,9 +1083,10 @@ def test_connect_ssl_fallback_propagates_other_errors(monkeypatch: pytest.Monkey
     assert executor.conn is None
 
 
-def test_connect_required_ssl_does_not_fall_back(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize('ssl', [{'mode': 'on'}, {'mode': 'auto', 'check_hostname': True}])
+def test_connect_required_or_verified_ssl_does_not_fall_back(monkeypatch: pytest.MonkeyPatch, ssl: dict[str, Any]) -> None:
     executor = make_executor_for_connect_tests()
-    executor.ssl = {'mode': 'on'}
+    executor.ssl = ssl
     error = pymysql.OperationalError(sql_execute.CR_SSL_CONNECTION_ERROR, 'SSL unsupported')
     connect = Mock(side_effect=error)
     monkeypatch.setattr(sql_execute.pymysql, 'connect', connect)
@@ -2018,6 +2020,26 @@ def test_create_ssl_ctx_without_ca_disables_hostname_check_and_verification(monk
     assert ctx.maximum_version is None
     assert ctx.loaded_cert_chain is None
     assert ctx.cipher_string is None
+
+
+def test_create_ssl_ctx_without_ca_verifies_with_system_cas_when_requested(monkeypatch: pytest.MonkeyPatch) -> None:
+    executor = make_executor_for_run_tests()
+    load_default_certs = Mock()
+    monkeypatch.setattr(sql_execute.ssllib.SSLContext, 'load_default_certs', load_default_certs)
+
+    ctx = executor._create_ssl_ctx({'mode': 'on', 'check_hostname': True})
+
+    load_default_certs.assert_called_once()
+    assert ctx.check_hostname is True
+    assert ctx.verify_mode == sql_execute.ssllib.CERT_REQUIRED
+
+
+@pytest.mark.parametrize('ssl', [{'mode': 'on'}, {'mode': 'auto', 'check_hostname': False}])
+def test_create_ssl_ctx_without_ca_does_not_verify_unless_requested(ssl: dict[str, Any]) -> None:
+    ctx = make_executor_for_run_tests()._create_ssl_ctx(ssl)
+
+    assert ctx.check_hostname is False
+    assert ctx.verify_mode == sql_execute.ssllib.CERT_NONE
 
 
 def test_create_ssl_ctx_applies_cert_cipher_and_tls_version(monkeypatch) -> None:

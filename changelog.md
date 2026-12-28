@@ -3,6 +3,31 @@ Upcoming (TBD)
 
 Features
 --------
+* Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.
+
+
+Bug Fixes
+--------
+* Name the first bad line of a config file with several, instead of "line None".
+
+
+v2.36.0 (2026/12/28)
+==============
+
+## Security Notice
+
+After the SSL fixes in
+
+ * https://github.com/dbcli/mycli/pull/2670
+ * https://github.com/dbcli/mycli/pull/2671
+
+all users are advised to upgrade.  Prior to these changes, SSL configuration
+settings and CLI arguments could interact in unexpected ways, resulting in
+scenarios such as mycli accepting any server certificate.
+
+
+Features
+--------
 * Support `--warn-batch` confirmation on Windows.
 * Show completions faster after long unbroken strings of text.
 * Process comments and multiline strings faster in batch input and `/source`.
@@ -11,17 +36,26 @@ Features
 * Don't ask about destructive statements when only saving a favorite query.
 * Complete file names faster in directories with many entries.
 * Load table and column completions faster on databases with large schemas.
-* Read long procedures faster in batch input and `/source` with a custom delimiter.
+* Check for output redirection faster when SQL strings contain `$|` or `$>`.
+* Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 
 
 Bug Fixes
 --------
 * Save, edit and delete favorites and DSN aliases with quoted names, or names such as `a=b`.
 * Accept only one of `\G`, `\g` and `\x` after a statement, not `\G\x`.
-* Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
-* Keep smart completion on or off as set with F2 when completions are refreshed.
+* Keep smart completion on or off as set with <kbd>F2</kbd> when completions are refreshed.
 * Show the right version of MariaDB Enterprise Server at startup.
+* Use the system CAs for `--ssl-verify-server-cert` when no CA is given.
+* Accept `1` and `on` for `ssl_verify_server_cert` in a DSN, and reject unknown values.
+* Reject an unknown `ssl_mode` in a DSN instead of connecting without SSL.
+* Use `auto` when `default_ssl_mode` is unknown, and reject an unknown `default_ssl_verify_server_cert`.
+
+
+Documentation
+--------
+* Add a page on SSL and on checking the certificate of the server.
 
 
 Internal
