@@ -1,3 +1,11 @@
+Upcoming (TBD)
+==============
+
+Bug Fixes
+--------
+* Name the first bad line of a config file with several, instead of "line None".
+
+
 v2.36.0 (2026/12/28)
 ==============
 
