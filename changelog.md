@@ -11,6 +11,11 @@ Bug Fixes
 * Name the first bad line of a config file with several, instead of "line None".
 
 
+Internal
+--------
+* Add "Motivation" prompt to the pull request template.
+
+
 v2.36.0 (2026/12/28)
 ==============
 
