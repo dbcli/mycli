@@ -415,6 +415,8 @@ default_ssl_cipher =
 # whether to verify server's "Common Name" in its cert, for connections without
 # --ssl-verify-server-cert being set.  The certificate must be signed by the CA given above,
 # or by a CA of the system if none is given.  There is no fallback to cleartext over TCP/IP.
+# With a tunnel, the name in the cert is compared with the local end of the tunnel, not with
+# the server, so the connection fails.
 default_ssl_verify_server_cert = False
 
 [llm]

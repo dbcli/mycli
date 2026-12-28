@@ -1221,7 +1221,11 @@ def test_connect_does_not_retry_without_ssl_when_server_is_verified(verify_defau
 
 
 @pytest.mark.parametrize(('mode', 'verify_on_socket'), [('auto', False), ('on', True)])
-def test_connect_verifies_server_on_default_socket_only_when_ssl_is_required(mode: str, verify_on_socket: bool) -> None:
+def test_connect_verifies_server_on_default_socket_only_when_ssl_is_required(
+    monkeypatch: pytest.MonkeyPatch, mode: str, verify_on_socket: bool
+) -> None:
+    # Windows has no getpwuid
+    monkeypatch.setattr(client_connection, 'getpwuid', lambda uid: SimpleNamespace(pw_name='socket-owner'), raising=False)
     client = DummyClient(config_without_package_defaults={'connection': {'default_socket': '/default/mysql.sock'}})
     FakeSQLExecute.effects = [op_error(2003, 'no socket'), None]
 
