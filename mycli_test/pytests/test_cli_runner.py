@@ -1740,6 +1740,34 @@ def test_run_from_cli_args_rejects_malformed_dsn_uri(monkeypatch: pytest.MonkeyP
     assert secho_calls[0][1] == {'err': True, 'fg': 'red'}
 
 
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [('true', True), ('True', True), ('1', True), ('on', True), ('false', False), ('0', False), ('off', False), ('', False)],
+)
+def test_run_from_cli_args_reads_dsn_ssl_verify_server_cert(monkeypatch: pytest.MonkeyPatch, value: str, expected: bool) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = f'mysql://user:pass@host/db?ssl_verify_server_cert={value}'
+    client = DummyMyCli()
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['ssl'] == {'mode': 'on', 'check_hostname': expected}
+
+
+@pytest.mark.parametrize('value', ['yes', 'ture'])
+def test_run_from_cli_args_rejects_unknown_dsn_ssl_verify_server_cert(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = f'mysql://user:pass@host/db?ssl_verify_server_cert={value}'
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, DummyMyCli())
+
+    assert excinfo.value.code == 1
+    assert secho_calls == [('Error: Invalid DSN URI: ssl_verify_server_cert must be a boolean', {'err': True, 'fg': 'red'})]
+
+
 @pytest.mark.parametrize('value', ['abc', '1.5'])
 def test_run_from_cli_args_rejects_non_integer_dsn_keepalive_ticks(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
     cli_args = make_cli_args()
@@ -1761,3 +1789,30 @@ def test_run_from_cli_args_ignores_blank_dsn_keepalive_ticks(monkeypatch: pytest
     run_with_client(monkeypatch, cli_args, DummyMyCli())
 
     assert cli_args.keepalive_ticks is None
+
+
+@pytest.mark.parametrize('value', ['on', 'On', 'AUTO'])
+def test_run_from_cli_args_accepts_dsn_ssl_mode_in_any_case(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = f'mysql://user:pass@host/db?ssl_mode={value}'
+    client = DummyMyCli()
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['ssl']['mode'] == value.lower()
+
+
+@pytest.mark.parametrize('value', ['required', 'verify_identity', 'true'])
+def test_run_from_cli_args_rejects_unknown_dsn_ssl_mode(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = f'mysql://user:pass@host/db?ssl_mode={value}'
+    client = DummyMyCli()
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, client)
+
+    assert excinfo.value.code == 1
+    assert secho_calls == [('Error: Invalid DSN URI: ssl_mode must be auto, on or off', {'err': True, 'fg': 'red'})]
+    assert client.connect_calls == []
