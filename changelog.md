@@ -11,6 +11,7 @@ Features
 * Don't ask about destructive statements when only saving a favorite query.
 * Complete file names faster in directories with many entries.
 * Load table and column completions faster on databases with large schemas.
+* Check for output redirection faster when SQL strings contain `$|` or `$>`.
 
 
 Bug Fixes
