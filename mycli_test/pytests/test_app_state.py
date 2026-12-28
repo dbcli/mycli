@@ -145,8 +145,8 @@ def test_normalize_ssl_mode_reports_invalid_values() -> None:
 
     ssl_mode, warning = normalize_ssl_mode(config, config_wo)
 
-    assert ssl_mode is None
-    assert warning == 'Invalid config option provided for ssl_mode (required); ignoring.'
+    assert ssl_mode == 'auto'
+    assert warning == 'Invalid config option provided for ssl_mode (required); using auto.'
 
 
 def test_destructive_keywords_from_config_splits_non_empty_words() -> None:
