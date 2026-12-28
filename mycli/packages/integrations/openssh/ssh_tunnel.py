@@ -54,14 +54,14 @@ class SshTunnelTarget:
     @classmethod
     def parse(cls, value: str) -> SshTunnelTarget:
         target, separator, port = value.rpartition(':')
-        # The last group of an IPv6 address is not a port. To add a port, the address needs brackets.
+        # The last colon-delimited group in an IPv6 address is not a port. To disambiguate a port, the address part needs brackets.
         if separator and port.isdigit() and (':' not in target or target.endswith(']')):
             return cls(cls._without_brackets(target), int(port))
         return cls(cls._without_brackets(value), None)
 
     @staticmethod
     def _without_brackets(target: str) -> str:
-        # Some versions of ssh take the brackets in "user@[::1]" as part of the host name.
+        # Some versions of ssh wrongly take the brackets in "user@[::1]" as part of the host name, so they must be removed.
         return re.sub(r'^([^/]*@)?\[([^]]+)\]$', r'\1\2', target)
 
 
