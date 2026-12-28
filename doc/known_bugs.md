@@ -59,5 +59,8 @@ the colors do not match the user's preferences in `~/.myclirc`.
 
 ## favorite queries
 
-Favorite queries are triple-quoted on save in `~/.myclirc`.  If the text of the SQL
-in the favorite query contains both possible triple-quote delimiters, this fails.
+Favorite queries are triple-quoted on save in `~/.myclirc`.  Single-line queries
+without `#`, leading quotes, or leading/trailing whitespace can be stored
+unquoted when they contain both triple-quote delimiters, but queries with both
+delimiters that are multiline (including Unicode line separators) or contain
+`#`, leading quotes, or leading/trailing whitespace still fail.
