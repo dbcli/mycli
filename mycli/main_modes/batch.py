@@ -116,7 +116,9 @@ def dispatch_batch_statements(
     statements: str,
     batch_counter: int,
 ) -> None:
-    if batch_counter:
+    # Statements such as USE or SET return nothing, so the header waits for the first result set.
+    needs_header = not batch_counter or mycli.batch_header_pending
+    if not needs_header:
         if cli_args.format == 'csv':
             mycli.main_formatter.format_name = 'csv-noheader'
         elif cli_args.format == 'tsv':
@@ -135,6 +137,8 @@ def dispatch_batch_statements(
         else:
             mycli.main_formatter.format_name = 'tsv'
 
+    mycli.batch_header_pending = needs_header
+
     execution_confirmed: bool | None = True
     if cli_args.warn_batch and is_destructive(mycli.destructive_keywords, statements):
         try:
@@ -147,7 +151,8 @@ def dispatch_batch_statements(
     if execution_confirmed:
         if cli_args.throttle > 0 and batch_counter >= 1:
             time.sleep(cli_args.throttle)
-        mycli.run_query(statements, checkpoint=cli_args.checkpoint, new_line=True)
+        if mycli.run_query(statements, checkpoint=cli_args.checkpoint, new_line=True):
+            mycli.batch_header_pending = False
 
 
 def main_batch_with_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:

@@ -2102,6 +2102,7 @@ def noninteractive_mock_mycli(monkeypatch):
             pass
 
     class MockMyCli:
+        batch_header_pending = False
         connect_calls = 0
         ran_queries = []
 

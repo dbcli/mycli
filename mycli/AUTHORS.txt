@@ -41,6 +41,7 @@ Contributors:
   * Daniël van Eeden
   * Fabrizio Gennari
   * FatBoyXPC
+  * fernandogzp
   * François Pietka
   * Frederic Aoustin
   * Georgy Frolov

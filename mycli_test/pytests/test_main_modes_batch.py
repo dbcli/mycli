@@ -45,6 +45,8 @@ class DummyLogger:
 
 
 class DummyMyCli:
+    batch_header_pending = False
+
     def __init__(self, destructive_warning: bool = False, run_query_error: Exception | None = None) -> None:
         self.main_formatter = DummyFormatter()
         self.destructive_warning = destructive_warning
@@ -430,6 +432,29 @@ def test_dispatch_batch_statements_sets_expected_output_format(
 
     assert mycli.main_formatter.format_name == expected
     assert mycli.ran_queries == [('select 1;', 'cp', True)]
+
+
+@pytest.mark.parametrize(
+    ('format_name', 'first', 'later'),
+    (
+        ('csv', 'csv', 'csv-noheader'),
+        ('tsv', 'tsv', 'tsv_noheader'),
+    ),
+)
+def test_dispatch_batch_statements_keeps_the_header_for_the_first_result_set(monkeypatch, format_name: str, first: str, later: str) -> None:
+    mycli = DummyMyCli()
+    cli_args = DummyCliArgs(format=format_name)
+    formats = []
+
+    def run_query(query: str, **_) -> bool:
+        formats.append(mycli.main_formatter.format_name)
+        return query.startswith('select')
+
+    monkeypatch.setattr(mycli, 'run_query', run_query)
+    for counter, statement in enumerate(('use db;', 'set @a = 1;', 'select 1;', 'select 2;')):
+        dispatch_batch_statements(mycli, cli_args, statement, counter)
+
+    assert formats == [first, first, first, later]
 
 
 def test_dispatch_batch_statements_confirms_destructive_queries_before_running(monkeypatch) -> None:
