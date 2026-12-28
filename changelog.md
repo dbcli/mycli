@@ -11,6 +11,7 @@ Features
 * Don't ask about destructive statements when only saving a favorite query.
 * Complete file names faster in directories with many entries.
 * Load table and column completions faster on databases with large schemas.
+* Check for output redirection faster when SQL strings contain `$|` or `$>`.
 
 
 Bug Fixes
@@ -21,7 +22,14 @@ Bug Fixes
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 * Keep smart completion on or off as set with F2 when completions are refreshed.
 * Show the right version of MariaDB Enterprise Server at startup.
+* Use the system CAs for `--ssl-verify-server-cert` when no CA is given.
+* Accept `1` and `on` for `ssl_verify_server_cert` in a DSN, and reject unknown values.
 * Handle invalid Boundary tunnel JSON and expiration timestamps cleanly.
+
+
+Documentation
+--------
+* Add a page on SSL and on checking the certificate of the server.
 
 
 Internal
