@@ -101,7 +101,7 @@ container run -it ghcr.io/dbcli/mycli:latest
 * [Polars](https://pola.rs) dataframe [transforms and plots](https://github.com/dbcli/mycli/blob/main/doc/transforms.md) with `.|`, and Parquet saves with `.>`.
 * [Querying LLMs](https://www.mycli.net/llm) with context derived from your schema using `/llm`.
 * Storing passwords in the system keyring.
-* Modern defaults such as UTF-8 connection type and SSL.
+* Modern defaults such as UTF-8 connection type and [SSL](https://github.com/dbcli/mycli/blob/main/doc/ssl.md).
 * Integrations with: [SSH](https://www.openssh.org/), [Kubernetes](https://kubernetes.io/), [Vault](https://github.com/hashicorp/vault), and [Boundary](https://github.com/hashicorp/boundary).
 
 Mycli creates a config file `~/.myclirc` on the first run; you can use the
