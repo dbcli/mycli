@@ -3,8 +3,10 @@ import functools
 import logging
 import re
 import shlex
+from typing import ClassVar
 
 import sqlglot
+from sqlglot.dialects.mysql import MySQL
 
 from mycli.compat import WIN
 from mycli.packages.special_commands.delimiter_command import DelimiterCommand
@@ -13,11 +15,23 @@ from mycli.packages.special_commands.source import (
 )
 
 logger = logging.getLogger(__name__)
+# sqlglot warns about each statement which it can't fully parse, such as CALL.  Don't show that at the prompt.
+logging.getLogger('sqlglot').setLevel(logging.ERROR)
 delimiter_command = DelimiterCommand()
 SOURCE_COMMAND_PATTERN = re.compile(r'^([/]?source|[/\\]\.)\s+', re.IGNORECASE)
 SOURCE_OPTION_PATTERN = re.compile(r'(?<!\S)--(?:special|show|page|help|throttle)(?==|\s|$)', re.IGNORECASE)
 SOURCE_OPTION_TERMINATOR_PATTERN = re.compile(r'(?<!\S)--(?=\s|$)')
 HYBRID_OPERATOR_PATTERN = re.compile(r'\$(?:>>?|\|)')
+
+
+class RedirectDialect(MySQL):
+    """MySQL with a token for each word of CALL, EXECUTE and similar statements.
+
+    sqlglot reads everything after these keywords as a single string, with any operator in it.
+    """
+
+    class Tokenizer(MySQL.Tokenizer):
+        COMMANDS: ClassVar[set[sqlglot.TokenType]] = set()
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,12 +118,12 @@ def tokenize_command(command: str) -> list[sqlglot.Token]:
     # Only the text before the operator is MySQL. A shell operand such as '\' has other quoting rules.
     for match in re.finditer(r'\$\s*(?:>>?(?!=)|\|(?!\|))', command):
         try:
-            tokens = sqlglot.tokenize(command[: match.end()], read='mysql')
+            tokens = sqlglot.tokenize(command[: match.end()], read=RedirectDialect)
         except sqlglot.errors.TokenError:
             continue
         if find_token_indices(tokens)['true_dollar']:
             return tokens
-    return sqlglot.tokenize(command, read='mysql')
+    return sqlglot.tokenize(command, read=RedirectDialect)
 
 
 def find_token_indices(tokens: list[sqlglot.Token]) -> dict[str, list[int]]:

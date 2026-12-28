@@ -214,6 +214,12 @@ def test_parse_polars_transform_splits_sql_and_preserves_expression() -> None:
     )
 
 
+def test_parse_polars_transform_finds_operators_after_call() -> None:
+    assert parse_polars_transform('CALL p() .| df.head(2)') == PolarsPipeline('CALL p()', 'df.head(2)', None, 'tabular')
+    assert parse_polars_transform('CALL p() .> out.parquet') == PolarsPipeline('CALL p()', None, 'out.parquet', 'tabular')
+    assert parse_polars_transform('CALL p()') is None
+
+
 @pytest.mark.parametrize(
     ('suffix', 'redirect'),
     [

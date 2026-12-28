@@ -233,6 +233,14 @@ def test_get_redirect_components_reads_sql_as_mysql(sql: str) -> None:
     assert hybrid_redirection.get_redirect_components(f'{sql} $> out.txt') == (sql, None, '>', 'out.txt')
 
 
+@pytest.mark.parametrize('sql', ['CALL p()', "CALL p(1, '$> no')", 'EXECUTE s USING @a', 'OPTIMIZE TABLE t'])
+def test_get_redirect_components_finds_operator_after_call(caplog: pytest.LogCaptureFixture, sql: str) -> None:
+    assert hybrid_redirection.get_redirect_components(f'{sql} $> out.txt') == (sql, None, '>', 'out.txt')
+    assert hybrid_redirection.get_redirect_components(f'{sql} $| cat') == (sql, 'cat', None, None)
+    assert hybrid_redirection.get_redirect_components(sql) == (None, None, None, None)
+    assert not caplog.records
+
+
 @pytest.mark.parametrize('sql', ['SELECT $>=1 FROM t', 'SELECT $||1 FROM t'])
 def test_get_redirect_components_keeps_comparisons_with_a_dollar_column(sql: str) -> None:
     assert hybrid_redirection.get_redirect_components(f'{sql} $>> out.txt') == (sql, None, '>>', 'out.txt')

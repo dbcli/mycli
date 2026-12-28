@@ -42,6 +42,10 @@ def test_completion_reads_command_as_mysql() -> None:
     assert complete_polars_transform('SELECT 1 # .| df.fi') is None
 
 
+def test_completion_finds_operator_after_call() -> None:
+    assert completion('CALL p() .| df.fi', 'filter(').display == 'filter'
+
+
 def test_completion_offers_polars_functions_in_unclosed_call() -> None:
     candidate = completion('SELECT * FROM orders .| df.filter(pl.c', 'col(')
 

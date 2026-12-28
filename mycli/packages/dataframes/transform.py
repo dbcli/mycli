@@ -16,6 +16,7 @@ from pymysql.cursors import Cursor
 import sqlglot
 
 from mycli.packages.redirection.hybrid_redirection import (
+    RedirectDialect,
     ShellRedirect,
     find_token_indices,
     parse_shell_redirect,
@@ -137,7 +138,7 @@ def _is_coerceable_scalarish(value: Any) -> bool:
 def parse_polars_transform(command: str) -> PolarsPipeline | None:
     """Parse a SQL statement with optional Polars transform and file output."""
     try:
-        tokens = sqlglot.tokenize(command, read='mysql')
+        tokens = sqlglot.tokenize(command, read=RedirectDialect)
     except sqlglot.errors.TokenError as exc:
         raise PolarsTransformError(f'Unable to parse Polars transform: {exc}') from exc
 
