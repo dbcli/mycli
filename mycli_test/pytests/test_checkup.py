@@ -1,3 +1,4 @@
+import http.client
 import importlib.metadata
 import json
 from types import SimpleNamespace
@@ -38,6 +39,35 @@ def test_pypi_api_fetch_url_error(monkeypatch, capsys) -> None:
         raise urllib.error.URLError('offline')
 
     monkeypatch.setattr(checkup.urllib.request, 'urlopen', fake_urlopen)
+
+    assert checkup.pypi_api_fetch('mycli/json') == {}
+    assert 'Failed to connect to PyPi on https://pypi.org/pypi/mycli/json' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    'error',
+    [
+        TimeoutError('timed out'),
+        http.client.RemoteDisconnected('closed without response'),
+        http.client.IncompleteRead(b''),
+    ],
+)
+def test_pypi_api_fetch_response_error(monkeypatch, capsys, error) -> None:
+    def fake_urlopen(url: str, timeout: int) -> FakeUrlResponse:
+        raise error
+
+    monkeypatch.setattr(checkup.urllib.request, 'urlopen', fake_urlopen)
+
+    assert checkup.pypi_api_fetch('mycli/json') == {}
+    assert 'Failed to connect to PyPi on https://pypi.org/pypi/mycli/json' in capsys.readouterr().err
+
+
+def test_pypi_api_fetch_invalid_json(monkeypatch, capsys) -> None:
+    class HtmlResponse(FakeUrlResponse):
+        def read(self) -> bytes:
+            return b'<html>Sign in to the network</html>'
+
+    monkeypatch.setattr(checkup.urllib.request, 'urlopen', lambda url, timeout: HtmlResponse({}))
 
     assert checkup.pypi_api_fetch('mycli/json') == {}
     assert 'Failed to connect to PyPi on https://pypi.org/pypi/mycli/json' in capsys.readouterr().err

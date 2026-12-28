@@ -1,9 +1,9 @@
+import http.client
 import importlib.metadata
 import json
 import os
 import shutil
 import sys
-import urllib.error
 import urllib.request
 
 from tabulate import tabulate
@@ -19,7 +19,8 @@ def pypi_api_fetch(fragment: str) -> dict:
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
             return json.loads(response.read().decode('utf8'))
-    except urllib.error.URLError:
+    except (OSError, ValueError, http.client.HTTPException):
+        # Errors while reading the response are not wrapped in URLError.
         print(f'Failed to connect to PyPi on {url}', file=sys.stderr)
         return {}
 
