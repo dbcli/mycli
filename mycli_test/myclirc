@@ -417,6 +417,7 @@ default_ssl_cipher =
 # or by a CA of the system if none is given.  There is no fallback to cleartext over TCP/IP.
 # With a tunnel, the name in the cert is compared with the local end of the tunnel, not with
 # the server, so the connection fails.
+# See https://github.com/dbcli/mycli/blob/main/doc/ssl.md .
 default_ssl_verify_server_cert = False
 
 [llm]

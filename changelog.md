@@ -25,6 +25,11 @@ Bug Fixes
 * Accept `1` and `on` for `ssl_verify_server_cert` in a DSN, and reject unknown values.
 
 
+Documentation
+--------
+* Add a page on SSL and on checking the certificate of the server.
+
+
 Internal
 --------
 * Define the `\G`, `\g` and `\x` terminators in one place.
