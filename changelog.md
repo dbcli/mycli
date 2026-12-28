@@ -22,6 +22,8 @@ Bug Fixes
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 * Keep smart completion on or off as set with F2 when completions are refreshed.
 * Show the right version of MariaDB Enterprise Server at startup.
+* Reject an unknown `ssl_mode` in a DSN instead of connecting without SSL.
+* Use `auto` when `default_ssl_mode` is unknown, and reject an unknown `default_ssl_verify_server_cert`.
 
 
 Internal

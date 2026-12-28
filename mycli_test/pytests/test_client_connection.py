@@ -1312,6 +1312,26 @@ def test_connect_does_not_apply_ssl_defaults_when_ssl_is_disabled() -> None:
     assert FakeSQLExecute.calls[-1]['ssl'] == {}
 
 
+def test_connect_rejects_unknown_default_ssl_verify_server_cert() -> None:
+    client = DummyClient(
+        config={
+            'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
+            'connection': {'default_ssl_verify_server_cert': 'yes'},
+        }
+    )
+
+    with pytest.raises(SystemExit):
+        client.connect(host='db', port=3307, ssl={'mode': 'on', 'check_hostname': False})
+
+    assert FakeSQLExecute.calls == []
+    assert client.echo_calls[-1][0][0] == 'Error: Invalid config option: default_ssl_verify_server_cert must be a boolean.'
+
+    # an explicit --ssl-verify-server-cert wins, and without SSL there is nothing to verify
+    client.connect(host='db', port=3307, ssl={'mode': 'on', 'check_hostname': True})
+    client.connect(host='db', port=3307)
+    assert [call['ssl'] for call in FakeSQLExecute.calls] == [{'mode': 'on', 'check_hostname': True}, {}]
+
+
 def test_connect_ignores_blank_ssl_defaults() -> None:
     client = DummyClient(
         config={
