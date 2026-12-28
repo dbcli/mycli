@@ -4,6 +4,7 @@ Upcoming (TBD)
 Bug Fixes
 --------
 * Name the first bad line of a config file with several, instead of "line None".
+* Don't crash in `--checkup` when the PyPI response times out, is cut off, or is not JSON.
 
 
 v2.36.0 (2026/12/28)
