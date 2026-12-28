@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+import datetime
 from io import StringIO
 import os
 import socket
 import subprocess
 import threading
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, NoReturn, cast
 from unittest.mock import Mock
 
 import pytest
@@ -660,6 +661,35 @@ def test_boundary_tunnel_start_reports_invalid_expiration(
 
     with pytest.raises(BoundaryTunnelError, match=error_match):
         tunnel.start()
+
+
+@pytest.mark.parametrize('exc', [OSError('invalid argument'), OverflowError('timestamp out of range')])
+def test_boundary_tunnel_start_reports_out_of_range_expiration(
+    monkeypatch: pytest.MonkeyPatch,
+    exc: Exception,
+) -> None:
+    class FailingDateTime(datetime.datetime):
+        @classmethod
+        def fromtimestamp(cls, *_args: Any, **_kwargs: Any) -> NoReturn:
+            raise exc
+
+    monkeypatch.setattr(boundary_tunnel.datetime, 'datetime', FailingDateTime)
+    tunnel = BoundaryTunnel(target_id='ttcp_123', local_port=4406)
+    tunnel.stdout = (
+        '{"address":"127.0.0.1","credentials":[{"secret":{"decoded":{"username":"1234","password":"5678"}}}],'
+        '"expiration":"0001-01-01T00:00:00Z"}\n'
+    )
+
+    def fake_run() -> None:
+        tunnel._started.set()
+        tunnel._output_ready.set()
+
+    monkeypatch.setattr(tunnel, '_run', fake_run)
+
+    with pytest.raises(BoundaryTunnelError, match='Tunnel CLI returned an invalid expiration timestamp') as excinfo:
+        tunnel.start()
+
+    assert excinfo.value.__cause__ is exc
 
 
 def test_boundary_tunnel_start_reports_process_exit_before_ready(monkeypatch: pytest.MonkeyPatch) -> None:

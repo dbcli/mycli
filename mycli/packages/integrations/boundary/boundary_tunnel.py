@@ -62,9 +62,9 @@ def _parse_expiration(expiry_raw: object) -> str:
         raise BoundaryTunnelError('Tunnel CLI did not return a valid expiration timestamp.')
     try:
         expiry_utc = datetime.datetime.fromisoformat(expiry_raw)
-    except ValueError as exc:
+        expiry_local = datetime.datetime.fromtimestamp(expiry_utc.timestamp())
+    except (OSError, OverflowError, ValueError) as exc:
         raise BoundaryTunnelError(f'Tunnel CLI returned an invalid expiration timestamp: {expiry_raw!r}.') from exc
-    expiry_local = datetime.datetime.fromtimestamp(expiry_utc.timestamp())
     return datetime.datetime.strftime(expiry_local, '%H:%M:%S %a %d %b %Y')
 
 
