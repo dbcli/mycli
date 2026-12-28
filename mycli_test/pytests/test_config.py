@@ -350,6 +350,150 @@ def test_quote_preserving_config_quotes_new_marked_value() -> None:
     assert reloaded['favorite_queries']['q'] == query
 
 
+@pytest.mark.parametrize('section', ['favorite_queries', 'alias_dsn', 'init-commands'])
+def test_read_config_file_preserves_unquoted_sql_with_both_triple_quotes(section: str) -> None:
+    query = 'SELECT \'\'\'a\'\'\', """b"""'
+    config = read_config_file(StringIO(f'[{section}]\nq = {query}\n'), raise_errors=True)
+
+    assert config is not None
+    assert config[section]['q'] == query
+
+
+def test_read_config_file_preserves_both_triple_quotes_with_comments_equals_and_quoted_key() -> None:
+    query = 'SELECT \'\'\'a\'\'\' = """b"""'
+    text = f'[favorite_queries]\n# before\n"my=key" = {query} # note\n# after\n'
+    config = read_config_file(StringIO(text), raise_errors=True)
+
+    assert config is not None
+    assert config['favorite_queries']['my=key'] == query
+
+    preserved = read_config_file(StringIO(text), preserve_quotes=True)
+    assert preserved is not None
+    assert preserved['favorite_queries']['my=key'] == query
+    assert preserved['favorite_queries'].inline_comments['my=key'] == '# note'
+
+
+@pytest.mark.parametrize(
+    ('text', 'expected'),
+    [
+        ('favorite_queries = myquery\n[favorite_queries]\nq = SELECT \'\'\'x\'\'\', """y"""\n', 'myquery'),
+        ('favorite_queries = a, b\n[favorite_queries]\na = SELECT \'\'\'x\'\'\', """y"""\n', ['a', 'b']),
+    ],
+)
+def test_read_config_file_ignores_colliding_top_level_key_with_both_triple_quotes(text: str, expected: str | list[str]) -> None:
+    config = read_config_file(StringIO(text))
+
+    assert config is not None
+    assert config['favorite_queries'] == expected
+
+
+def test_read_config_file_preserves_both_triple_quotes_on_partial_recovery() -> None:
+    query = 'SELECT \'\'\'a\'\'\', """b"""'
+    text = f'[favorite_queries]\nvalid = {query}\nbroken = """unterminated\n'
+    config = read_config_file(StringIO(text))
+
+    assert config is not None
+    assert config['favorite_queries'] == {'valid': query}
+
+
+@pytest.mark.parametrize(
+    ('text', 'expected'),
+    [
+        ('[favorite_queries]\nq = SELECT 1\nq = SELECT \'\'\'c\'\'\', """d"""\n', 'SELECT 1'),
+        ('[favorite_queries]\nq = "SELECT 1"\nq = SELECT \'\'\'c\'\'\', """d"""\n', 'SELECT 1'),
+        ('[favorite_queries]\nq = \'\'\'SELECT 1\'\'\'\nq = SELECT \'\'\'c\'\'\', """d"""\n', 'SELECT 1'),
+        ('[favorite_queries]\nq = SELECT \'\'\'a\'\'\', """b"""\nq = SELECT \'\'\'c\'\'\', """d"""\n', 'SELECT \'\'\'a\'\'\', """b"""'),
+        ('[favorite_queries]\nq = SELECT 1\n[favorite_queries]\nq = SELECT \'\'\'c\'\'\', """d"""\n', 'SELECT 1'),
+    ],
+)
+def test_read_config_file_duplicate_keeps_first_value_with_both_triple_quotes(text: str, expected: str) -> None:
+    config = read_config_file(StringIO(text))
+
+    assert config is not None
+    assert config['favorite_queries']['q'] == expected
+
+
+def test_nested_init_commands_section_not_treated_as_sql_stanza_with_both_triple_quotes() -> None:
+    text = '[main]\n[[init-commands]]\nitems = a, b\n'
+    config = read_config_file(StringIO(text), raise_errors=True)
+    assert config is not None
+    assert config['main']['init-commands']['items'] == ['a', 'b']
+
+    quoted_nested = '[main]\n[[init-commands]]\nq = SELECT \'\'\'a\'\'\', """b"""\n'
+    config2 = read_config_file(StringIO(quoted_nested), raise_errors=True)
+    assert config2 is not None
+    assert isinstance(config2['main']['init-commands']['q'], list)
+
+
+def test_quote_preserving_config_round_trips_single_line_sql_with_both_triple_quotes() -> None:
+    query = 'SELECT \'\'\'a\'\'\' = """b"""'
+    config = read_config_file(StringIO('[favorite_queries]\n'), preserve_quotes=True)
+    assert config is not None
+    config['favorite_queries']['q'] = TripleQuotedConfigValue(query)
+    output = BytesIO()
+
+    config.write(output)
+
+    text = output.getvalue().decode('utf-8')
+    assert text == f'[favorite_queries]\nq = {query}\n'
+
+    reloaded = read_config_file(StringIO(text), raise_errors=True)
+    assert reloaded is not None
+    assert reloaded['favorite_queries']['q'] == query
+
+    preserved = read_config_file(StringIO(text), preserve_quotes=True)
+    assert preserved is not None
+    assert preserved['favorite_queries']['q'] == query
+
+
+def test_favorite_queries_save_get_reload_with_both_triple_quotes(tmp_path) -> None:
+    from mycli.packages.special_commands.favorite_queries import FavoriteQueries
+
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\n', encoding='utf-8')
+    query = 'SELECT \'\'\'a\'\'\', """b"""'
+
+    in_memory = read_config_file(str(config_file), raise_errors=True)
+    assert in_memory is not None
+    favorites = FavoriteQueries(in_memory, str(config_file))
+    favorites.save('both', f'  {query};  ')
+
+    assert favorites.get('both') == query
+    favorites.reload()
+    assert favorites.get('both') == query
+
+
+@pytest.mark.parametrize(
+    'query',
+    [
+        'SELECT \'\'\'a\'\'\'\nWHERE x = """b"""',
+        'SELECT \'\'\'a\'\'\'\rWHERE x = """b"""',
+        'SELECT \'\'\'a\'\'\'\x0b"""b"""',
+        'SELECT \'\'\'a\'\'\'\x0c"""b"""',
+        'SELECT \'\'\'a\'\'\'\x1c"""b"""',
+        'SELECT \'\'\'a\'\'\'\x1d"""b"""',
+        'SELECT \'\'\'a\'\'\'\x1e"""b"""',
+        'SELECT \'\'\'a\'\'\'\x85"""b"""',
+        'SELECT \'\'\'a\'\'\'\u2028"""b"""',
+        'SELECT \'\'\'a\'\'\'\u2029"""b"""',
+        'SELECT \'\'\'a\'\'\', """b""" # hash',
+        'SELECT \'\'\'a\'\'\', # """b"""',
+        '\'a\' \'\'\'b\'\'\' """c"""',
+        '\'\'\'a\'\'\' """b"""',
+        '"""a""" \'\'\'b\'\'\'',
+        ' SELECT \'\'\'a\'\'\', """b"""',
+        'SELECT \'\'\'a\'\'\', """b""" ',
+    ],
+)
+def test_quote_preserving_config_rejects_unsafe_values_with_both_triple_quotes(query: str) -> None:
+    config = read_config_file(StringIO('[favorite_queries]\n'), preserve_quotes=True)
+    assert config is not None
+    config['favorite_queries']['q'] = TripleQuotedConfigValue(query)
+
+    with pytest.raises(ConfigObjError, match='cannot be safely quoted'):
+        config.write(BytesIO())
+
+
 def test_read_config_files_merges_files_in_order(monkeypatch: pytest.MonkeyPatch) -> None:
     defaults = config_module.ConfigObj({'main': {'default': 'yes', 'color': 'default'}})
     first = config_module.ConfigObj({'main': {'color': 'blue'}})
