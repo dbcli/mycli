@@ -361,6 +361,40 @@ def test_llm_command_question_verbose(mock_sql_using_llm, mock_ensure_template, 
     assert isinstance(duration, float)
 
 
+@pytest.mark.parametrize(
+    'question',
+    [
+        'which users install the app',
+        'how many users uninstall within a week',
+    ],
+)
+@patch('mycli.packages.special_commands.llm.llm')
+@patch('mycli.packages.special_commands.llm.ensure_mycli_template')
+@patch('mycli.packages.special_commands.llm.sql_using_llm')
+@patch('mycli.packages.special_commands.llm.run_external_cmd')
+def test_llm_command_question_with_install_word(mock_run_cmd, mock_sql_using_llm, mock_ensure_template, mock_llm, question, executor):
+    mock_sql_using_llm.return_value = ('context', 'SELECT 1;')
+    result, sql, _duration = handle_llm(f'/llm {question}', executor, 'mydb', 0, 0)
+    assert (result, sql) == ('context', 'SELECT 1;')
+    assert mock_sql_using_llm.call_args.kwargs['question'] == question
+    mock_run_cmd.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    'arguments',
+    [
+        ['aliases', 'set', 'install', 'gpt-4o'],
+        ['templates', 'show', 'prompt'],
+    ],
+)
+@patch('mycli.packages.special_commands.llm.llm')
+@patch('mycli.packages.special_commands.llm.run_external_cmd')
+def test_llm_command_subcommand_with_name_of_another(mock_run_cmd, mock_llm, arguments, executor):
+    with pytest.raises(llm_module.FinishIteration):
+        handle_llm('/llm ' + ' '.join(arguments), executor, 'mydb', 0, 0)
+    mock_run_cmd.assert_called_once_with('llm', *arguments, restart_cli=False)
+
+
 def test_handle_llm_without_dependencies(executor, monkeypatch) -> None:
     monkeypatch.setattr(llm_module, "LLM_IMPORTED", False)
 
