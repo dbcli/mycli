@@ -778,3 +778,146 @@ def test_strip_quotes_with_quotes():
 
     s2 = '"Darth Vader said, "Luke, I am your father.""'
     assert s2[1:-1] == strip_matching_quotes(s2)
+
+
+@pytest.mark.parametrize(
+    'query',
+    [
+        'SELECT \'\'\'a\'\'\', """b"""',
+        'SELECT \'\'\'a\'\'\',\n    """b"""\nFROM t',
+        'SELECT \'\'\'a\'\'\', """b""" -- # not a comment',
+        '  SELECT \'\'\'a\'\'\', """b"""  ',
+        'SELECT \'\'\'a\'\'\', \\"""b"""',
+        'SELECT \'\'\'a\'\'\', """b"""\\',
+        'SELECT \'\'\'a\'\'\', "b\\"',
+        'SELECT \'\'\'a\'\'\', """"b""""\n"""c"""',
+        'SELECT \'\'\'a\'\'\'\n[other_section]\n"""b"""',
+    ],
+)
+def test_triple_quoted_values_with_both_delimiters_roundtrip(tmp_path, query: str) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\n', encoding='utf-8')
+
+    writer = read_config_file(str(config_file), preserve_quotes=True)
+    assert writer is not None
+    writer['favorite_queries']['q'] = TripleQuotedConfigValue(query)
+    writer.write()
+
+    raw = config_file.read_text(encoding='utf-8')
+    assert 'q = """' in raw
+    assert '\\"""' in raw or '"""' not in query
+
+    reader = read_config_file(str(config_file), raise_errors=True)
+    assert reader is not None
+    assert reader['favorite_queries']['q'] == query
+
+    # Re-reading with preserve_quotes and writing another key must preserve the escaped query.
+    writer2 = read_config_file(str(config_file), preserve_quotes=True)
+    assert writer2 is not None
+    writer2['favorite_queries']['other'] = TripleQuotedConfigValue('SELECT 1')
+    writer2.write()
+
+    reader2 = read_config_file(str(config_file), raise_errors=True)
+    assert reader2 is not None
+    assert reader2['favorite_queries']['q'] == query
+    assert reader2['favorite_queries']['other'] == 'SELECT 1'
+
+
+def test_escaped_triple_single_quotes_and_inline_comment() -> None:
+    content = (
+        "[favorite_queries]\n"
+        "single = '''SELECT \\'''a\\''', \"\"\"b\"\"\"''' # keep comment\n"
+        "multi = '''SELECT\n"
+        "  \\'''a\\''',\n"
+        "  \"\"\"b\"\"\"''' # trailing comment\n"
+    )
+    config = read_config_file(StringIO(content), raise_errors=True)
+    assert config is not None
+    assert config['favorite_queries']['single'] == 'SELECT \'\'\'a\'\'\', """b"""'
+    assert config['favorite_queries']['multi'] == 'SELECT\n  \'\'\'a\'\'\',\n  """b"""'
+
+
+@pytest.mark.parametrize('section', ['favorite_queries', 'alias_dsn', 'init-commands'])
+def test_unquoted_sql_with_both_triple_quotes_is_read(section: str) -> None:
+    query = 'SELECT \'\'\'a\'\'\', """b"""'
+    config = read_config_file(StringIO(f'[{section}]\nq = {query} # comment\n'), raise_errors=True)
+    assert config is not None
+    assert config[section]['q'] == query
+
+
+def test_malformed_unescaped_triple_quote_raises() -> None:
+    with pytest.raises(ConfigObjError):
+        read_config_file(StringIO('[favorite_queries]\nq = """a""" trailing\n'), raise_errors=True)
+    with pytest.raises(ConfigObjError):
+        read_config_file(StringIO('[favorite_queries]\nq = """unterminated \\"""\n'), raise_errors=True)
+
+
+def test_preserve_quotes_keeps_existing_escaped_single_triple_quotes_and_comments(tmp_path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text(
+        "[favorite_queries]\n"
+        "single = '''SELECT \\'''a\\''', \"\"\"b\"\"\"''' # keep comment\n"
+        "multi = '''SELECT\n"
+        "  \\'''a\\''',\n"
+        "  \"\"\"b\"\"\"''' # trailing comment\n",
+        encoding='utf-8',
+    )
+
+    writer = read_config_file(str(config_file), preserve_quotes=True)
+    assert writer is not None
+    writer['favorite_queries']['added'] = TripleQuotedConfigValue('SELECT 1')
+    writer.write()
+
+    raw = config_file.read_text(encoding='utf-8')
+    assert "single = '''SELECT \\'''a\\''', \"\"\"b\"\"\"'''# keep comment" in raw
+    assert "  \"\"\"b\"\"\"'''# trailing comment" in raw
+
+    reader = read_config_file(str(config_file), raise_errors=True)
+    assert reader is not None
+    assert reader['favorite_queries']['single'] == 'SELECT \'\'\'a\'\'\', """b"""'
+    assert reader['favorite_queries']['multi'] == 'SELECT\n  \'\'\'a\'\'\',\n  """b"""'
+    assert reader['favorite_queries']['added'] == 'SELECT 1'
+
+
+def test_preserve_quotes_saves_plain_multiline_value_with_both_delimiters(tmp_path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[main]\n', encoding='utf-8')
+    value = 'line1 \'\'\'a\'\'\'\nline2 """b"""'
+
+    writer = read_config_file(str(config_file), preserve_quotes=True)
+    assert writer is not None
+    writer['main']['note'] = value
+    writer.write()
+
+    reader = read_config_file(str(config_file), raise_errors=True)
+    assert reader is not None
+    assert reader['main']['note'] == value
+
+
+def test_favorite_queries_save_roundtrip_with_both_delimiters(tmp_path) -> None:
+    from mycli.packages.special_commands.favorite_queries import FavoriteQueries
+
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\n', encoding='utf-8')
+    queries = {
+        'one_line': 'SELECT \'\'\'a\'\'\', """b"""',
+        'multi_line': 'SELECT \'\'\'a\'\'\',\n  """b"""\nFROM t',
+    }
+    config = read_config_file(str(config_file), raise_errors=True)
+    assert config is not None
+    favorites = FavoriteQueries(config, str(config_file))
+    for name, query in queries.items():
+        favorites.save(name, query)
+
+    reloaded = read_config_file(str(config_file), raise_errors=True)
+    assert reloaded is not None
+    reloaded_favorites = FavoriteQueries(reloaded, str(config_file))
+    for name, query in queries.items():
+        assert reloaded_favorites.get(name) == query
+
+
+def test_malformed_unescaped_single_triple_quote_raises() -> None:
+    with pytest.raises(ConfigObjError):
+        read_config_file(StringIO("[favorite_queries]\nq = '''a''' trailing\n"), raise_errors=True)
+    with pytest.raises(ConfigObjError):
+        read_config_file(StringIO("[favorite_queries]\nq = '''unterminated \\'''\n"), raise_errors=True)
