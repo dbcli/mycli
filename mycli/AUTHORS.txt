@@ -164,6 +164,7 @@ Contributors:
   * Kashyap Dhola
   * Atishay Jain
   * Sangram More
+  * daTuzzo
 
 
 Created by:
