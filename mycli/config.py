@@ -39,7 +39,9 @@ _TRIPLE_QUOTE_COMMENT_TAIL = re.compile(r'^\s*(#.*)?$')
 
 
 def _escape_triple_quoted(value: str, quote: str) -> str:
-    """Wrap *value* in *quote*, backslash-escaping embedded triple-quote delimiters."""
+    """Wrap *value* in *quote*, backslash-escaping embedded triple-quote delimiters only when needed."""
+    if quote not in value:
+        return f'{quote}{value}{quote}'
     qchar = quote[0]
     # Double backslashes before embedded delimiters and add one escape backslash (odd count).
     escaped = re.sub(r'(\\*)(' + re.escape(quote) + ')', lambda m: m.group(1) * 2 + '\\' + m.group(2), value)
@@ -48,21 +50,23 @@ def _escape_triple_quoted(value: str, quote: str) -> str:
     return f'{quote}{escaped}{quote}'
 
 
-def _scan_triple_quoted_line(text: str, quote: str) -> tuple[bool, str, str | None]:
+def _scan_triple_quoted_line(text: str, quote: str) -> tuple[bool, str, str | None, bool]:
     """Scan one line of a triple-quoted value for an unescaped closing delimiter."""
     qchar = quote[0]
     parts: list[str] = []
     i = 0
     n = len(text)
+    had_escape = False
     while i < n:
         pos = text.find(quote, i)
         if pos == -1:
             parts.append(text[i:])
-            return False, ''.join(parts), None
+            return False, ''.join(parts), None, had_escape
         backslashes = 0
         while pos - 1 - backslashes >= i and text[pos - 1 - backslashes] == '\\':
             backslashes += 1
         if backslashes % 2 == 1:
+            had_escape = True
             parts.append(text[i : pos - backslashes])
             parts.append('\\' * (backslashes // 2))
             parts.append(quote)
@@ -77,9 +81,9 @@ def _scan_triple_quoted_line(text: str, quote: str) -> tuple[bool, str, str | No
             parts.append(text[i : pos - backslashes])
             parts.append('\\' * (backslashes // 2))
             parts.append(qchar * (end_q - pos - 3))
-            return True, ''.join(parts), match.group(1)
+            return True, ''.join(parts), match.group(1), had_escape
         raise SyntaxError()
-    return False, ''.join(parts), None
+    return False, ''.join(parts), None, had_escape
 
 
 class _TripleQuoteEscapingConfigObj(ConfigObj):
@@ -91,19 +95,53 @@ class _TripleQuoteEscapingConfigObj(ConfigObj):
             quote = '"""' if "'''" in value else "'''"
         return _escape_triple_quoted(value, quote)
 
-    def _multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int]:
+    def _scan_escaped_multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int, bool]:
         quote = value[:3]
-        closed, part, comment = _scan_triple_quoted_line(value[3:], quote)
+        closed, part, comment, had_escape = _scan_triple_quoted_line(value[3:], quote)
         if closed:
-            return part, comment, cur_index
+            return part, comment, cur_index, had_escape
         parts = [part]
         while cur_index < maxline:
             cur_index += 1
-            closed, part, comment = _scan_triple_quoted_line(infile[cur_index], quote)
+            closed, part, comment, line_escape = _scan_triple_quoted_line(infile[cur_index], quote)
+            had_escape = had_escape or line_escape
             parts.append(part)
             if closed:
-                return '\n'.join(parts), comment, cur_index
+                return '\n'.join(parts), comment, cur_index, had_escape
         raise SyntaxError()
+
+    def _multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int]:
+        quote = value[:3]
+        try:
+            raw_val, comment, end_idx = super()._multiline(value, infile, cur_index, maxline)
+        except SyntaxError:
+            part, comment, idx, _ = self._scan_escaped_multiline(value, infile, cur_index, maxline)
+            return part, comment, idx
+
+        # Preserve legacy unescaped triple-quoted values unless the parsed body contains an embedded delimiter.
+        if quote in raw_val:
+            part, comment, idx, _ = self._scan_escaped_multiline(value, infile, cur_index, maxline)
+            return part, comment, idx
+
+        # Handle multiline escaped values where an interior line ends with \<quote> and the real closing <quote> follows.
+        if end_idx < maxline and raw_val.endswith('\\'):
+            trailing_backslashes = len(raw_val) - len(raw_val.rstrip('\\'))
+            if trailing_backslashes % 2 == 1:
+                next_line = infile[end_idx + 1]
+                if (
+                    next_line.strip()
+                    and not next_line.lstrip().startswith('#')
+                    and not self._sectionmarker.match(next_line)
+                    and not self._keyword.match(next_line)
+                ):
+                    try:
+                        part, comment, idx, had_escape = self._scan_escaped_multiline(value, infile, cur_index, maxline)
+                        if had_escape:
+                            return part, comment, idx
+                    except SyntaxError:
+                        pass
+
+        return raw_val, comment, end_idx
 
 
 class SQLValuePreservingConfigObj(_TripleQuoteEscapingConfigObj):
