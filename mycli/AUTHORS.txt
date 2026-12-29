@@ -163,6 +163,8 @@ Contributors:
   * Ricky Zhang
   * Kashyap Dhola
   * Atishay Jain
+  * Sangram More
+  * daTuzzo
   * Bakul Ahmed
 
 
