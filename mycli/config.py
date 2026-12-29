@@ -20,7 +20,7 @@ SYSTEM_CONFIG_FILES: list[str | IO[str]] = ['/etc/myclirc']
 
 
 def get_xdg_config_file() -> str:
-    xdg_config_home = os.path.expanduser(os.environ.get('XDG_CONFIG_HOME', ''))
+    xdg_config_home = os.path.expanduser(os.environ.get('XDG_CONFIG_HOME') or '~/.config')
     if not os.path.isabs(xdg_config_home):
         # The XDG base directory specification says an empty or relative
         # XDG_CONFIG_HOME is invalid and the default should be used instead,
@@ -222,7 +222,7 @@ def read_config_file(
             raise
         if preserve_quotes:
             raise OSError(f"Unable to parse line {e.errors[0].line_number} of config file '{f}', so it was not changed.") from e
-        log(logger, logging.WARNING, "Unable to parse line {0} of config file '{1}'.".format(e.line_number, f))
+        log(logger, logging.WARNING, "Unable to parse line {0} of config file '{1}'.".format(e.errors[0].line_number, f))
         log(logger, logging.WARNING, "Using successfully parsed config values.")
         return e.config
     except (IOError, OSError) as e:

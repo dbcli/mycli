@@ -162,7 +162,9 @@ Contributors:
   * VI
   * Ricky Zhang
   * Kashyap Dhola
-  * baimocn
+  * Atishay Jain
+  * Sangram More
+  * daTuzzo
 
 
 Created by:
