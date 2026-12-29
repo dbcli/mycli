@@ -101,12 +101,16 @@ def _registered_special_command(query: str) -> tuple[str, str] | None:
     return registered.command.removeprefix('\\').removeprefix('/').lower(), arg
 
 
+def split_commands(text: str) -> list[str]:
+    """Split the text into statements as it runs, without their semicolons and terminators."""
+    return [split_terminator(statement.rstrip(';').rstrip())[0] for statement in split_statements(text)]
+
+
 def _favorite_source_command_is_safe(arg: str) -> bool:
     query, _error = expand_favorite_query(arg)
     if query is None:
         return True
-    statements = [split_terminator(statement.rstrip(';').rstrip())[0] for statement in split_statements(query)]
-    return not any(special_commands.is_special_command(statement) for statement in statements)
+    return not any(special_commands.is_special_command(command) for command in split_commands(query))
 
 
 def _parse_source_throttle(value: str) -> float:
