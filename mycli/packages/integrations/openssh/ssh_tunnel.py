@@ -11,6 +11,7 @@ import time
 from typing import Literal
 
 from mycli.compat import WIN
+from mycli.packages.utils.string_utils import bracket_ipv6_literal
 
 DEFAULT_LOCALHOST = 'localhost'
 DEFAULT_SSH_EXECUTABLE = 'ssh'
@@ -52,9 +53,21 @@ class SshTunnelTarget:
     @classmethod
     def parse(cls, value: str) -> SshTunnelTarget:
         target, separator, port = value.rpartition(':')
-        if separator and port.isdigit() and ']' not in port:
-            return cls(target, int(port))
-        return cls(value, None)
+        # The last colon-delimited group in an IPv6 address is not a port. To disambiguate a port, the address part needs brackets.
+        if separator and port.isdigit() and (':' not in target or target.endswith(']')):
+            return cls(cls._without_brackets(target), int(port))
+        return cls(cls._without_brackets(value), None)
+
+    @staticmethod
+    def _without_brackets(target: str) -> str:
+        if target.startswith('ssh://'):
+            return target
+        # Split at the last "@", as ssh does. The user part can contain "@" and "/".
+        user, at_sign, host = target.rpartition('@')
+        # Some versions of ssh wrongly take the brackets in "user@[::1]" as part of the host name, so they must be removed.
+        if host.startswith('[') and host.endswith(']'):
+            host = host[1:-1]
+        return f'{user}{at_sign}{host}'
 
 
 class SshTunnel:
@@ -122,14 +135,15 @@ class SshTunnel:
         )
 
     def _forward_spec(self) -> str:
+        remote_host = bracket_ipv6_literal(self.remote_host)
         if self.local_socket:
             if self.remote_socket:
                 return f'{self.local_socket}:{self.remote_socket}'
-            return f'{self.local_socket}:{self.remote_host}:{self.remote_port}'
+            return f'{self.local_socket}:{remote_host}:{self.remote_port}'
         else:
             if self.remote_socket:
                 return f'{self.local_host}:{self.local_port}:{self.remote_socket}'
-            return f'{self.local_host}:{self.local_port}:{self.remote_host}:{self.remote_port}'
+            return f'{self.local_host}:{self.local_port}:{remote_host}:{self.remote_port}'
 
     def command(self) -> list[str]:
         opts = shlex.split(self.ssh_config_options or '')

@@ -473,6 +473,17 @@ def test_read_config_file_recovers_from_invalid_multiline_value(caplog: pytest.L
     assert 'Using successfully parsed config values.' in caplog.text
 
 
+def test_read_config_file_names_the_first_of_several_invalid_lines(caplog: pytest.LogCaptureFixture) -> None:
+    contents = '[main]\nfirst\nsecond\nthird = yes\n'
+
+    with caplog.at_level(logging.WARNING, logger='mycli.config'):
+        config = read_config_file(StringIO(contents))
+
+    assert config is not None
+    assert config['main'] == {'third': 'yes'}
+    assert 'Unable to parse line 2 of config file' in caplog.text
+
+
 def test_read_config_file_never_returns_a_partial_config_for_writing(tmp_path) -> None:
     config_file = tmp_path / 'myclirc'
     config_file.write_text('[main]\nfirst\nsecond\nthird = yes\n', encoding='utf-8')
