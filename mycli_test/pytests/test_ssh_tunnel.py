@@ -85,6 +85,38 @@ def test_ssh_tunnel_target_parse_handles_target_without_port() -> None:
     assert target.ssh_port is None
 
 
+@pytest.mark.parametrize(
+    ('spec', 'ssh_target', 'ssh_port'),
+    [
+        ('2001:db8::1', '2001:db8::1', None),
+        ('alice@2001:db8::1', 'alice@2001:db8::1', None),
+        ('[2001:db8::1]', '2001:db8::1', None),
+        ('alice@[2001:db8::1]', 'alice@2001:db8::1', None),
+        ('alice@[2001:db8::1]:2222', 'alice@2001:db8::1', 2222),
+        ('alice@example.com@[2001:db8::1]:2222', 'alice@example.com@2001:db8::1', 2222),
+        ('CORP/alice@[2001:db8::1]', 'CORP/alice@2001:db8::1', None),
+        ('ssh://alice@[2001:db8::1]', 'ssh://alice@[2001:db8::1]', None),
+    ],
+)
+def test_ssh_tunnel_target_parse_handles_ipv6_target(spec: str, ssh_target: str, ssh_port: int | None) -> None:
+    assert SshTunnelTarget.parse(spec) == SshTunnelTarget(ssh_target, ssh_port)
+
+
+@pytest.mark.parametrize(('tunnel_method', 'local'), [('socket', '/tmp/mycli-ssh.sock'), ('port', 'localhost:4406')])
+def test_ssh_tunnel_command_brackets_ipv6_remote_host(monkeypatch: pytest.MonkeyPatch, tunnel_method, local) -> None:
+    monkeypatch.setattr(ssh_tunnel, '_make_local_socket_path', lambda: '/tmp/mycli-ssh.sock')
+    monkeypatch.setattr(ssh_tunnel, '_find_free_local_port', lambda local_host: 4406)
+    tunnel = SshTunnel(ssh_target='bastion', remote_host='2001:db8::1', remote_port=3306, tunnel_method=tunnel_method)
+
+    assert f'{local}:[2001:db8::1]:3306' in tunnel.command()
+
+
+def test_ssh_tunnel_command_passes_ipv6_jump_host_without_brackets() -> None:
+    tunnel = SshTunnel.from_target('alice@[2001:db8::1]:2222', remote_host='db', remote_port=3306, tunnel_method='port')
+
+    assert tunnel.command()[-3:] == ['-p', '2222', 'alice@2001:db8::1']
+
+
 def test_ssh_tunnel_command_includes_forward_and_ssh_port(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ssh_tunnel, '_make_local_socket_path', lambda: '/tmp/mycli-ssh.sock')
     tunnel = SshTunnel(

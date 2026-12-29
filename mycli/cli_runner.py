@@ -339,7 +339,11 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             )
 
         if params := dsn_params.get('ssl_mode'):
-            cli_args.ssl_mode = cli_args.ssl_mode or params[0]
+            if not cli_args.ssl_mode and params[0]:
+                cli_args.ssl_mode = params[0].lower()
+                if cli_args.ssl_mode not in ('auto', 'on', 'off'):
+                    click.secho('Error: Invalid DSN URI: ssl_mode must be auto, on or off', err=True, fg='red')
+                    sys.exit(1)
         if params := dsn_params.get('ssl_ca'):
             cli_args.ssl_ca = cli_args.ssl_ca or params[0]
             cli_args.ssl_mode = cli_args.ssl_mode or 'on'
@@ -359,7 +363,12 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             cli_args.tls_version = cli_args.tls_version or params[0]
             cli_args.ssl_mode = cli_args.ssl_mode or 'on'
         if params := dsn_params.get('ssl_verify_server_cert'):
-            cli_args.ssl_verify_server_cert = cli_args.ssl_verify_server_cert or (params[0].lower() == 'true')
+            if not cli_args.ssl_verify_server_cert and params[0]:
+                try:
+                    cli_args.ssl_verify_server_cert = str_to_bool(params[0])
+                except ValueError:
+                    click.secho('Error: Invalid DSN URI: ssl_verify_server_cert must be a boolean', err=True, fg='red')
+                    sys.exit(1)
             cli_args.ssl_mode = cli_args.ssl_mode or 'on'
         if params := dsn_params.get('socket'):
             cli_args.socket = cli_args.socket or params[0]

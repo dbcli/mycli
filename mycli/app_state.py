@@ -42,8 +42,8 @@ def normalize_ssl_mode(
     if not ssl_mode and 'default_ssl_mode' in config['connection']:
         ssl_mode = config['connection']['default_ssl_mode']
     if ssl_mode not in ('auto', 'on', 'off', None):
-        error_notice = f'Invalid config option provided for ssl_mode ({ssl_mode}); ignoring.'
-        return None, error_notice
+        error_notice = f'Invalid config option provided for ssl_mode ({ssl_mode}); using auto.'
+        return 'auto', error_notice
     return ssl_mode, error_notice
 
 
