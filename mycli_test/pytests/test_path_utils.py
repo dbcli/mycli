@@ -183,6 +183,8 @@ def test_dir_path_exists(tmp_path: Path) -> None:
     existing.parent.mkdir()
     assert path_utils.dir_path_exists(str(existing)) is True
     assert path_utils.dir_path_exists(str(tmp_path / 'missing' / 'mycli.log')) is False
+    existing.touch()
+    assert path_utils.dir_path_exists(str(existing / 'history')) is False
 
 
 def test_dir_path_exists_bare_filename(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
