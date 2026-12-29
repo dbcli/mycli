@@ -195,8 +195,8 @@ def test_init_reports_invalid_ssl_mode(monkeypatch: pytest.MonkeyPatch, tmp_path
 
     cli = MyCli(myclirc=myclirc)
 
-    assert cli.ssl_mode is None
-    assert echo_calls == [('Invalid config option provided for ssl_mode (invalid); ignoring.', {'err': True, 'fg': 'red'})]
+    assert cli.ssl_mode == 'auto'
+    assert echo_calls == [('Invalid config option provided for ssl_mode (invalid); using auto.', {'err': True, 'fg': 'red'})]
 
 
 def test_init_configures_image_protocol(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

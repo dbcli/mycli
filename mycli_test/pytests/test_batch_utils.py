@@ -108,6 +108,20 @@ def test_statements_from_filehandle_continues_when_tokenizer_returns_no_tokens(m
     ]
 
 
+def test_custom_delimiter_checks_only_candidate_lines(monkeypatch: pytest.MonkeyPatch) -> None:
+    checked = []
+    original = batch_utils._ends_with_custom_delimiter
+
+    def check(statement: str, delimiter: str) -> bool:
+        checked.append(statement)
+        return original(statement, delimiter)
+
+    monkeypatch.setattr(batch_utils, '_ends_with_custom_delimiter', check)
+    routine = 'CREATE PROCEDURE p()\nBEGIN\n' + '  SELECT 1;\n' * 100 + 'END'
+    assert collect_statements(f'DELIMITER //\n{routine}//  \r\n') == [(routine, 0)]
+    assert checked == [routine + '//']
+
+
 def test_statements_from_filehandle_handles_delimiter_blocks() -> None:
     statements = collect_statements('DELIMITER //\nCREATE PROCEDURE p1()\nBEGIN\n  SELECT 1;\nEND //\nDELIMITER ;\nCALL p1();\n')
 

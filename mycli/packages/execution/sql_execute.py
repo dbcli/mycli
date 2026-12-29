@@ -64,7 +64,8 @@ class ServerInfo:
             return cls(ServerSpecies.MySQL, "")
 
         re_species = (
-            (r"(?P<version>[0-9\.]+)-MariaDB", ServerSpecies.MariaDB),
+            # Enterprise Server has a release number too, as in "10.6.19-15-MariaDB-enterprise".
+            (r"(?P<version>[0-9\.]+)(-[0-9]+)?-MariaDB", ServerSpecies.MariaDB),
             (r"[0-9\.]*-TiDB-v(?P<version>[0-9\.]+)-?(?P<comment>[a-z0-9\-]*)", ServerSpecies.TiDB),
             (r"(?P<version>[0-9\.]+)[a-z0-9]*-(?P<comment>[0-9]+$)", ServerSpecies.Percona),
             # Also matches plain "X.Y.Z" with no suffix (e.g. Homebrew MySQL).
@@ -293,6 +294,9 @@ class SQLExecute:
                 conn = pymysql.connect(**connect_kwargs)  # type: ignore[misc]
             except pymysql.OperationalError as e:
                 if e.args[0] != CR_SSL_CONNECTION_ERROR or not ssl or ssl.get('mode') != 'auto':
+                    raise
+                # Cleartext would skip the server verification that the user asked for.
+                if ssl.get('check_hostname'):
                     raise
                 del connect_kwargs['ssl']
                 connect_kwargs['ssl_disabled'] = True
@@ -673,10 +677,11 @@ class SQLExecute:
     def _create_ssl_ctx(self, sslp: dict) -> ssllib.SSLContext:
         ca = sslp.get("ca")
         capath = sslp.get("capath")
-        hasnoca = ca is None and capath is None
+        # Without a CA file or path, the default context has the CAs of the system.
+        verify = ca is not None or capath is not None or bool(sslp.get("check_hostname"))
         ctx = ssllib.create_default_context(cafile=ca, capath=capath)
-        ctx.check_hostname = not hasnoca and sslp.get("check_hostname", True)
-        ctx.verify_mode = ssllib.CERT_NONE if hasnoca else ssllib.CERT_REQUIRED
+        ctx.check_hostname = verify and sslp.get("check_hostname", True)
+        ctx.verify_mode = ssllib.CERT_REQUIRED if verify else ssllib.CERT_NONE
         if "cert" in sslp:
             ctx.load_cert_chain(sslp["cert"], keyfile=sslp.get("key"))
         if "cipher" in sslp:

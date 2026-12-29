@@ -107,6 +107,9 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
                 continue
         statements += batch_text
         if delimiter != ';':
+            # Check the current line before copying the whole statement.
+            if not batch_text.rstrip().endswith(delimiter):
+                continue
             statement = statements.rstrip()
             # A custom delimiter is only recognized at the end of a line, so
             # two statements on one line are sent together as one
