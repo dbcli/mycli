@@ -9,6 +9,7 @@ Features
 Bug Fixes
 --------
 * Name the first bad line of a config file with several, instead of "line None".
+* Restore the pager setting even if explorer output fails.
 
 
 Internal
