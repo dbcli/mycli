@@ -57,6 +57,7 @@ Bug Fixes
 * Accept `1` and `on` for `ssl_verify_server_cert` in a DSN, and reject unknown values.
 * Reject an unknown `ssl_mode` in a DSN instead of connecting without SSL.
 * Use `auto` when `default_ssl_mode` is unknown, and reject an unknown `default_ssl_verify_server_cert`.
+* Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
 
 
 Documentation
