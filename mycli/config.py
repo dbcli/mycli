@@ -6,6 +6,7 @@ from io import BytesIO, TextIOWrapper
 import logging
 import os
 from os.path import exists
+import re
 import shutil
 import struct
 import sys
@@ -34,15 +35,80 @@ def read_user_config(myclirc: str | None) -> ConfigObj:
     return read_config_files(SYSTEM_CONFIG_FILES + [resolve_user_config_path(myclirc)])
 
 
-def _can_store_unquoted_sql(value: str) -> bool:
-    return bool(value) and value == value.strip() and not value.startswith(('"', "'")) and len(value.splitlines()) == 1 and '#' not in value
+_TRIPLE_QUOTE_COMMENT_TAIL = re.compile(r'^\s*(#.*)?$')
 
 
-class SQLValuePreservingConfigObj(ConfigObj):
+def _escape_triple_quoted(value: str, quote: str) -> str:
+    """Wrap *value* in *quote*, backslash-escaping embedded triple-quote delimiters."""
+    qchar = quote[0]
+    # Double backslashes before embedded delimiters and add one escape backslash (odd count).
+    escaped = re.sub(r'(\\*)(' + re.escape(quote) + ')', lambda m: m.group(1) * 2 + '\\' + m.group(2), value)
+    # Double trailing backslashes before 0-2 quote chars so they cannot escape the closing delimiter.
+    escaped = re.sub(r'(\\+)(' + re.escape(qchar) + r'{0,2})\Z', lambda m: m.group(1) * 2 + m.group(2), escaped)
+    return f'{quote}{escaped}{quote}'
+
+
+def _scan_triple_quoted_line(text: str, quote: str) -> tuple[bool, str, str | None]:
+    """Scan one line of a triple-quoted value for an unescaped closing delimiter."""
+    qchar = quote[0]
+    parts: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        pos = text.find(quote, i)
+        if pos == -1:
+            parts.append(text[i:])
+            return False, ''.join(parts), None
+        backslashes = 0
+        while pos - 1 - backslashes >= i and text[pos - 1 - backslashes] == '\\':
+            backslashes += 1
+        if backslashes % 2 == 1:
+            parts.append(text[i : pos - backslashes])
+            parts.append('\\' * (backslashes // 2))
+            parts.append(quote)
+            i = pos + 3
+            continue
+        # Even backslash count: allow up to 2 extra literal quotes before the closing delimiter.
+        end_q = pos + 3
+        while end_q < n and text[end_q] == qchar and end_q - pos < 5:
+            end_q += 1
+        match = _TRIPLE_QUOTE_COMMENT_TAIL.match(text[end_q:])
+        if match is not None:
+            parts.append(text[i : pos - backslashes])
+            parts.append('\\' * (backslashes // 2))
+            parts.append(qchar * (end_q - pos - 3))
+            return True, ''.join(parts), match.group(1)
+        raise SyntaxError()
+    return False, ''.join(parts), None
+
+
+class _TripleQuoteEscapingConfigObj(ConfigObj):
+    """ConfigObj subclass supporting backslash-escaped triple-quote delimiters."""
+
+    def _quote_triple(self, value: str, quote: str | None = None) -> str:
+        # ConfigObj defaults to ''' unless the value contains '''; use """ when both are present.
+        if quote is None:
+            quote = '"""' if "'''" in value else "'''"
+        return _escape_triple_quoted(value, quote)
+
+    def _multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int]:
+        quote = value[:3]
+        closed, part, comment = _scan_triple_quoted_line(value[3:], quote)
+        if closed:
+            return part, comment, cur_index
+        parts = [part]
+        while cur_index < maxline:
+            cur_index += 1
+            closed, part, comment = _scan_triple_quoted_line(infile[cur_index], quote)
+            parts.append(part)
+            if closed:
+                return '\n'.join(parts), comment, cur_index
+        raise SyntaxError()
+
+
+class SQLValuePreservingConfigObj(_TripleQuoteEscapingConfigObj):
     """When reading, quote SQL text and DSNs on the fly which ConfigObj would otherwise interpret as a list."""
 
-    # Single-line unquoted values containing both triple-quote delimiters are
-    # restored after parsing without calling _get_triple_quote().
     def _parse(self, infile: list[str]) -> None:
         if not self.list_values or self.unrepr:
             super()._parse(infile)
@@ -50,9 +116,6 @@ class SQLValuePreservingConfigObj(ConfigObj):
 
         lines = infile.copy()
         in_sql_stanza = False
-        current_section: str | None = None
-        seen_keys: set[tuple[str, str]] = set()
-        raw_values: dict[tuple[str, str], str] = {}
         index = 0
         while index < len(lines):
             line = lines[index]
@@ -62,46 +125,27 @@ class SQLValuePreservingConfigObj(ConfigObj):
             section = self._sectionmarker.match(line)
             if section is not None:
                 _, opening, name, closing, _ = section.groups()
-                unquoted_name = self._unquote(name)
                 in_sql_stanza = opening.count('[') == closing.count(']') == 1 and (
-                    unquoted_name in ('favorite_queries', 'alias_dsn') or 'init-commands' in name
+                    self._unquote(name) in ('favorite_queries', 'alias_dsn') or 'init-commands' in name
                 )
-                current_section = unquoted_name if in_sql_stanza else None
             else:
                 entry = self._keyword.match(line)
                 if entry is not None:
                     indent, key, value = entry.groups()
                     if value.startswith(('"""', "'''")):
-                        if in_sql_stanza and current_section is not None:
-                            seen_keys.add((current_section, self._unquote(key)))
                         # Skip complete multiline values, including section-like SQL.
                         try:
                             _, _, index = self._multiline(value, lines, index, len(lines) - 1)
                         except SyntaxError:
                             break
-                    elif in_sql_stanza and current_section is not None:
-                        key_pair = (current_section, self._unquote(key))
-                        is_first_occurrence = key_pair not in seen_keys
-                        seen_keys.add(key_pair)
-                        if not value.startswith(('"', "'")):
-                            match = self._nolistvalue.match(value)
-                            if match is not None:
-                                sql, comment = match.groups()
-                                if "'''" in sql and '"""' in sql:
-                                    lines[index] = f'{indent}{key} = "" {comment or ""}'
-                                    if is_first_occurrence:
-                                        raw_values[key_pair] = sql
-                                else:
-                                    lines[index] = f'{indent}{key} = {self._get_triple_quote(sql) % sql} {comment or ""}'
+                    elif in_sql_stanza and not value.startswith(('"', "'")):
+                        match = self._nolistvalue.match(value)
+                        if match is not None:
+                            sql, comment = match.groups()
+                            lines[index] = f'{indent}{key} = {self._quote_triple(sql)} {comment or ""}'
             index += 1
 
-        try:
-            super()._parse(lines)
-        finally:
-            for (section_name, key_name), sql in raw_values.items():
-                target_section = self.get(section_name)
-                if isinstance(target_section, dict) and key_name in target_section:
-                    target_section[key_name] = sql
+        super()._parse(lines)
 
 
 class TripleQuotedConfigValue(str):
@@ -126,14 +170,12 @@ class ParsedConfigName(str):
         return instance
 
 
-class LimitedQuotePreservingConfigObj(ConfigObj):
+class LimitedQuotePreservingConfigObj(_TripleQuoteEscapingConfigObj):
     """Useful for saving individual items without modifying the whole file.
 
     Preserve existing quoting and add triple quotes for new multiline values.
     """
 
-    # Values containing both triple-quote delimiters can only be saved unquoted
-    # on a single line without '#', leading quotes, or leading/trailing whitespace.
     def __init__(self, *args, **kwargs):
         ConfigObj.__init__(self, *args, **kwargs)
 
@@ -163,24 +205,13 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
             # Keep the text of values which need list parsing, such as `"a", b`.
             return value, None
 
-    # ConfigObj uses ''' unless the value contains """, so a value could end
-    # early at a ''' of its own.  In SQL, '''' is a string with one quote.
-    def _get_triple_quote(self, value: str) -> str:
-        if "'''" in value and '"""' not in value:
-            return '"""%s"""'
-        return super()._get_triple_quote(value)
-
     def _quote(self, value: str, multiline: bool = True) -> str:
         if not multiline:
             return self._quote_name(value)
         if isinstance(value, TripleQuotedConfigValue):
-            if value.quote is not None:
-                return f'{value.quote}{value}{value.quote}'
-            if "'''" in value and '"""' in value and _can_store_unquoted_sql(value):
-                return value
-            return self._get_triple_quote(value) % value
+            return self._quote_triple(value, value.quote)
         if '\n' in value:
-            return self._get_triple_quote(value) % value
+            return self._quote_triple(value)
         return value
 
     def write(self, outfile: IO[bytes] | None = None, section: Any = None) -> Any:
