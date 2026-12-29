@@ -53,7 +53,9 @@ class DummyMyCli:
         self.run_query_error = run_query_error
         self.ran_queries: list[tuple[str, str | TextIOWrapper | None, bool]] = []
 
-    def run_query(self, query: str, checkpoint: str | TextIOWrapper | None = None, new_line: bool = True) -> None:
+    def run_query(
+        self, query: str, checkpoint: str | TextIOWrapper | None = None, new_line: bool = True, raise_on_error: bool = False
+    ) -> None:
         if self.run_query_error is not None:
             raise self.run_query_error
         self.ran_queries.append((query, checkpoint, new_line))
@@ -664,6 +666,23 @@ def test_main_batch_without_progress_bar_processes_statements(monkeypatch) -> No
     assert messages == [('Ignoring STDIN since --batch was also given.', True, 'red')]
     assert dispatch_calls == [('select 1;', 0), ('select 2;', 1)]
     assert batch_handle.closed is True
+
+
+def test_batch_stops_on_source_error_without_checkpointing_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    cli = cast(Any, test_utils).make_bare_mycli()
+    cli.sql_execute = SimpleNamespace(run=lambda query: cli.execute_from_file(query.split(maxsplit=1)[1]))
+    checkpoint = tmp_path / 'done.sql'
+    args = DummyCliArgs(batch=write_batch_file(tmp_path, '/source missing.sql\n'), checkpoint=str(checkpoint))
+
+    result = main_batch_without_progress_bar(cli, args)
+    cli.checkpoint.close()
+
+    assert result == 1
+    assert 'missing.sql' in capsys.readouterr().err
+    assert checkpoint.read_text(encoding='utf-8') == ''
 
 
 def test_main_batch_without_progress_bar_skips_checkpoint_prefix(monkeypatch, tmp_path: Path) -> None:
