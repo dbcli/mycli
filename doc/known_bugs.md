@@ -56,11 +56,3 @@ The prompt and toolbar are updated more often than needed, even with caching.
 
 When syntax highlighting with `pygmentize` is enabled for history search previews,
 the colors do not match the user's preferences in `~/.myclirc`.
-
-## favorite queries
-
-Favorite queries are triple-quoted on save in `~/.myclirc`.  Single-line queries
-without `#`, leading quotes, or leading/trailing whitespace can be stored
-unquoted when they contain both triple-quote delimiters, but queries with both
-delimiters that are multiline (including Unicode line separators) or contain
-`#`, leading quotes, or leading/trailing whitespace still fail.
