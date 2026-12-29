@@ -705,7 +705,7 @@ def test_malformed_unescaped_triple_quote_raises() -> None:
     with pytest.raises(ConfigObjError):
         read_config_file(StringIO('[favorite_queries]\nq = """a""" trailing\n'), raise_errors=True)
     with pytest.raises(ConfigObjError):
-        read_config_file(StringIO('[favorite_queries]\nq = """unterminated \\"""\n'), raise_errors=True)
+        read_config_file(StringIO('[favorite_queries]\nq = """unterminated \\""" still open\n'), raise_errors=True)
 
 
 def test_preserve_quotes_keeps_existing_escaped_single_triple_quotes_and_comments(tmp_path) -> None:
@@ -776,4 +776,44 @@ def test_malformed_unescaped_single_triple_quote_raises() -> None:
     with pytest.raises(ConfigObjError):
         read_config_file(StringIO("[favorite_queries]\nq = '''a''' trailing\n"), raise_errors=True)
     with pytest.raises(ConfigObjError):
-        read_config_file(StringIO("[favorite_queries]\nq = '''unterminated \\'''\n"), raise_errors=True)
+        read_config_file(StringIO("[favorite_queries]\nq = '''unterminated \\''' still open\n"), raise_errors=True)
+
+
+def test_legacy_triple_quoted_favorites_preserve_backslashes(tmp_path) -> None:
+    content = (
+        '[favorite_queries]\n'
+        "esc = '''SELECT * FROM t WHERE p LIKE '%\\\\''''\n"
+        "one = '''SELECT 1 \\'''\n"
+        "next_single = '''SELECT 2'''\n"
+        "ml_one = '''SELECT\n"
+        "1 \\'''\n"
+        "next_multi = '''\n"
+        'SELECT 3\n'
+        "'''\n"
+    )
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text(content, encoding='utf-8')
+
+    reader = read_config_file(str(config_file), raise_errors=True)
+    assert reader is not None
+    assert reader['favorite_queries']['esc'] == "SELECT * FROM t WHERE p LIKE '%\\\\'"
+    assert reader['favorite_queries']['one'] == 'SELECT 1 \\'
+    assert reader['favorite_queries']['next_single'] == 'SELECT 2'
+    assert reader['favorite_queries']['ml_one'] == 'SELECT\n1 \\'
+    assert reader['favorite_queries']['next_multi'] == '\nSELECT 3\n'
+
+    # Saving an unrelated favorite must keep existing legacy entries unchanged on disk.
+    writer = read_config_file(str(config_file), preserve_quotes=True)
+    assert writer is not None
+    writer['favorite_queries']['added'] = TripleQuotedConfigValue('SELECT 4')
+    writer.write()
+
+    raw = config_file.read_text(encoding='utf-8')
+    assert "esc = '''SELECT * FROM t WHERE p LIKE '%\\\\''''" in raw
+    assert "one = '''SELECT 1 \\'''" in raw
+
+    reader2 = read_config_file(str(config_file), raise_errors=True)
+    assert reader2 is not None
+    assert reader2['favorite_queries']['esc'] == "SELECT * FROM t WHERE p LIKE '%\\\\'"
+    assert reader2['favorite_queries']['one'] == 'SELECT 1 \\'
+    assert reader2['favorite_queries']['added'] == 'SELECT 4'
