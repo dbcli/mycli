@@ -162,6 +162,9 @@ Contributors:
   * VI
   * Ricky Zhang
   * Kashyap Dhola
+  * Atishay Jain
+  * Sangram More
+  * daTuzzo
   * Sheng-Wei Peng
 
 
