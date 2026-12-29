@@ -17,6 +17,7 @@ Bug Fixes
 Internal
 --------
 * Add "Motivation" prompt to the pull request template.
+* Move the expansion of favorite queries out of `sql_utils.py`.
 
 
 v2.36.0 (2026/12/28)
@@ -69,7 +70,6 @@ Documentation
 Internal
 --------
 * Define the `\G`, `\g` and `\x` terminators in one place.
-* Move the expansion of favorite queries out of `sql_utils.py`.
 
 
 v2.35.0 (2026/12/26)
