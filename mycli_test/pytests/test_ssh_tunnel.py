@@ -93,6 +93,8 @@ def test_ssh_tunnel_target_parse_handles_target_without_port() -> None:
         ('[2001:db8::1]', '2001:db8::1', None),
         ('alice@[2001:db8::1]', 'alice@2001:db8::1', None),
         ('alice@[2001:db8::1]:2222', 'alice@2001:db8::1', 2222),
+        ('alice@example.com@[2001:db8::1]:2222', 'alice@example.com@2001:db8::1', 2222),
+        ('CORP/alice@[2001:db8::1]', 'CORP/alice@2001:db8::1', None),
         ('ssh://alice@[2001:db8::1]', 'ssh://alice@[2001:db8::1]', None),
     ],
 )

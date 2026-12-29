@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import os
-import re
 import shlex
 import socket
 import subprocess
@@ -61,8 +60,14 @@ class SshTunnelTarget:
 
     @staticmethod
     def _without_brackets(target: str) -> str:
+        if target.startswith('ssh://'):
+            return target
+        # Split at the last "@", as ssh does. The user part can contain "@" and "/".
+        user, at_sign, host = target.rpartition('@')
         # Some versions of ssh wrongly take the brackets in "user@[::1]" as part of the host name, so they must be removed.
-        return re.sub(r'^([^/]*@)?\[([^]]+)\]$', r'\1\2', target)
+        if host.startswith('[') and host.endswith(']'):
+            host = host[1:-1]
+        return f'{user}{at_sign}{host}'
 
 
 class SshTunnel:
