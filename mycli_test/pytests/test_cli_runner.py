@@ -35,8 +35,8 @@ class DummyMyCli:
         self.my_cnf = my_cnf or {'client': {}, 'mysqld': {}}
         self.config_without_package_defaults = config_without_package_defaults or {}
         self.default_keepalive_ticks = 5
-        self.ssl_mode: str | None = None
-        self.connection_ssl_mode: str | None = None
+        self.default_ssl_mode: str | None = None
+        self.requested_ssl_mode: str | None = None
         self.prompt_format = 'configured> '
         self.logger = DummyLogger()
         self.dsn_alias: str | None = None
@@ -1554,7 +1554,7 @@ def test_run_from_cli_args_uses_no_ssl_for_auto_ssl_over_socket(monkeypatch: pyt
     cli_args = make_cli_args()
     cli_args.socket = '/tmp/mysql.sock'
     client = DummyMyCli()
-    client.ssl_mode = 'auto'
+    client.default_ssl_mode = 'auto'
 
     run_with_client(monkeypatch, cli_args, client)
 
@@ -1581,11 +1581,11 @@ def test_run_from_cli_args_keeps_ssl_mode_of_connection(
         cli_args.ssl_mode = option
     cli_args.dsn = dsn
     client = DummyMyCli()
-    client.ssl_mode = 'auto'
+    client.default_ssl_mode = 'auto'
 
     run_with_client(monkeypatch, cli_args, client)
 
-    assert client.connection_ssl_mode == expected
+    assert client.requested_ssl_mode == expected
 
 
 def test_run_from_cli_args_merges_scalar_global_and_alias_list_init_commands(

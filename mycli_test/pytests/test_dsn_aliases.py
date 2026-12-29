@@ -165,7 +165,7 @@ def test_query_param_defaults_treats_invalid_boolean_as_false() -> None:
     config = DummyConfig({
         'connection': {'default_ssl_verify_server_cert': 'invalid'},
     })
-    mycli = SimpleNamespace(default_keepalive_ticks=30, ssl_mode='auto')
+    mycli = SimpleNamespace(default_keepalive_ticks=30, default_ssl_mode='auto')
     aliases = DsnAliases(config, mycli)  # type: ignore[arg-type]
 
     assert aliases._query_param_defaults()['ssl_verify_server_cert'] is False
@@ -537,8 +537,8 @@ def test_dsn_more_adds_non_default_runtime_parameters_in_sorted_order() -> None:
         default_keepalive_ticks=30,
         keepalive_ticks=45,
         prompt_format='runtime> ',
-        ssl_mode='auto',
-        connection_ssl_mode='on',
+        default_ssl_mode='auto',
+        requested_ssl_mode='on',
         sql_execute=SimpleNamespace(
             character_set='utf8',
             ssl={
@@ -596,8 +596,8 @@ def test_dsn_more_keeps_zero_keepalive_ticks_when_default_is_nonzero() -> None:
         default_keepalive_ticks=10,
         keepalive_ticks=0,
         prompt_format=DEFAULT_PROMPT,
-        ssl_mode='auto',
-        connection_ssl_mode='auto',
+        default_ssl_mode='auto',
+        requested_ssl_mode='auto',
         sql_execute=SimpleNamespace(character_set=DEFAULT_CHARSET, ssl=None),
     )
     aliases = DsnAliases(config, mycli)  # type: ignore[arg-type]
@@ -625,8 +625,8 @@ def test_dsn_more_keeps_non_default_ssl_mode_without_ssl(
         default_keepalive_ticks=0,
         keepalive_ticks=0,
         prompt_format=DEFAULT_PROMPT,
-        ssl_mode=default_mode,
-        connection_ssl_mode=connection_mode,
+        default_ssl_mode=default_mode,
+        requested_ssl_mode=connection_mode,
         sql_execute=SimpleNamespace(character_set=DEFAULT_CHARSET, ssl={}),
     )
     aliases = DsnAliases(config, mycli)  # type: ignore[arg-type]
@@ -655,8 +655,8 @@ def test_dsn_more_omits_empty_false_and_active_default_parameters() -> None:
         default_keepalive_ticks=30,
         keepalive_ticks=30,
         prompt_format='configured> ',
-        ssl_mode='on',
-        connection_ssl_mode='on',
+        default_ssl_mode='on',
+        requested_ssl_mode='on',
         sql_execute=SimpleNamespace(
             character_set='latin1',
             ssl={'mode': 'on', 'ca': '/default-ca.pem', 'check_hostname': True},

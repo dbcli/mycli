@@ -139,7 +139,7 @@ Examples:
             'ssl_cert': connection_config.get('default_ssl_cert') or '',
             'ssl_cipher': connection_config.get('default_ssl_cipher') or '',
             'ssl_key': connection_config.get('default_ssl_key') or '',
-            'ssl_mode': self.mycli.ssl_mode,
+            'ssl_mode': self.mycli.default_ssl_mode,
             'ssl_verify_server_cert': _config_bool(connection_config.get('default_ssl_verify_server_cert')),
             'vault_address': vault_config.get('address') or '',
             'vault_mount': vault_config.get('default_mount') or '',
@@ -161,7 +161,7 @@ Examples:
             'keepalive_ticks': self.mycli.keepalive_ticks,
             'prompt': self.mycli.prompt_format,
             # Not in sql_execute.ssl, which is empty when the mode is off.
-            'ssl_mode': self.mycli.connection_ssl_mode,
+            'ssl_mode': self.mycli.requested_ssl_mode,
         })
         ssl = sql_execute.ssl or {}
         query_params.update({query_param: ssl.get(ssl_key) for query_param, ssl_key in SSL_QUERY_PARAMS.items()})

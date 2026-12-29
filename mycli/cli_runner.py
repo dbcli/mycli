@@ -409,8 +409,8 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
         sys.exit(1)
 
     keepalive_ticks = cli_args.keepalive_ticks if cli_args.keepalive_ticks is not None else mycli.default_keepalive_ticks
-    ssl_mode = cli_args.ssl_mode or mycli.ssl_mode
-    mycli.connection_ssl_mode = ssl_mode
+    ssl_mode = cli_args.ssl_mode or mycli.default_ssl_mode
+    mycli.requested_ssl_mode = ssl_mode
 
     if ssl_mode in ("auto", "on"):
         if cli_args.socket and ssl_mode == 'auto':
