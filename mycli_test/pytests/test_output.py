@@ -616,6 +616,23 @@ def test_format_sqlresult_finalizes_streaming_count(
     assert result.status_plain == f'{count} row{"" if count == 1 else "s"} in set'
 
 
+@pytest.mark.parametrize(
+    ('rows', 'expected'),
+    [
+        ([], []),
+        ([('',)], ['']),
+        ([('',), ('x',)], ['', 'x']),
+    ],
+)
+def test_format_sqlresult_minimal_redirect_has_a_line_per_row(
+    streaming_output_cli: Any, rows: list[tuple[str]], expected: list[str]
+) -> None:
+    streaming_output_cli.redirect_formatter = TabularOutputFormatter(format_name='minimal')
+    result = SQLResult(header=['a'], rows=rows)
+
+    assert list(OutputMixin.format_sqlresult(streaming_output_cli, result, is_redirected=True)) == expected
+
+
 def test_partial_streaming_output_does_not_finalize_status(streaming_output_cli: Any) -> None:
     cursor = make_streaming_cursor([(1,), (2,)])
     result = SQLExecute.__new__(SQLExecute).get_result(cursor)
