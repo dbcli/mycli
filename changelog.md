@@ -8,6 +8,7 @@ Features
 
 Bug Fixes
 --------
+* Apply `\G`, `\g` or `\x` when a comment follows the semicolon, as in `select 1\G; -- comment`.
 * Name the first bad line of a config file with several, instead of "line None".
 * Restore the pager setting even if explorer output fails.
 
@@ -50,7 +51,6 @@ Bug Fixes
 --------
 * Save, edit and delete favorites and DSN aliases with quoted names, or names such as `a=b`.
 * Accept only one of `\G`, `\g` and `\x` after a statement, not `\G\x`.
-* Apply `\G`, `\g` or `\x` when a comment follows the semicolon, as in `select 1\G; -- comment`.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
 * Keep smart completion on or off as set with <kbd>F2</kbd> when completions are refreshed.
 * Show the right version of MariaDB Enterprise Server at startup.
