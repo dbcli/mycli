@@ -171,6 +171,9 @@ def test_source_special_command_policy_allows_favorite_aliases(
     [
         ('select 1; select 2;', True),
         ('select 1; /system echo unsafe;', False),
+        (r'select 1\G', True),
+        (r'select 1; quit\G', False),
+        (r'select 1; quit\x ;', False),
         (None, True),
     ],
 )

@@ -24,6 +24,7 @@ from mycli.packages.special_commands.source import (
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.batch_utils import statements_from_filehandle
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
+from mycli.packages.utils.terminator import split_terminator
 
 CONFIG_COMMAND_USAGE = '''Syntax:
   /config get <key>
@@ -323,15 +324,17 @@ class ClientCommandsMixin:
                     return
 
                 special_query = query.rstrip(';')
-                if special_commands.is_special_command(special_query):
-                    if not source_arguments.allow_special and not is_sql_use_statement(special_query):
+                # SQLExecute.run() removes the terminator, so check the command without it.
+                command_text, _terminator = split_terminator(special_query.strip())
+                if special_commands.is_special_command(command_text):
+                    if not source_arguments.allow_special and not is_sql_use_statement(command_text):
                         yield SQLResult(
                             status='Special commands are not supported without /source --special.',
                             is_error=True,
                         )
                         return
-                    if not source_special_command_is_safe(special_query):
-                        command, _verbosity, _arg = special_commands.parse_special_command(special_query)
+                    if not source_special_command_is_safe(command_text):
+                        command, _verbosity, _arg = special_commands.parse_special_command(command_text)
                         yield SQLResult(
                             status=f'Special command is never permitted in source files: {command}.',
                             is_error=True,

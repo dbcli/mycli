@@ -1048,6 +1048,37 @@ def test_execute_from_file_rejects_special_forms_of_use(command: str, monkeypatc
     assert client.sql_execute.runs == []
 
 
+@pytest.mark.parametrize(
+    ('options', 'statement', 'error'),
+    [
+        ('', r'quit\G;', 'Special commands are not supported without /source --special.'),
+        ('', r'quit\g ;', 'Special commands are not supported without /source --special.'),
+        ('--special ', r'quit\x;', 'Special command is never permitted in source files: quit.'),
+        ('--special ', r'/f shell\G;', 'Special command is never permitted in source files: /f.'),
+        ('--special ', r'/favorite run shell \x;', 'Special command is never permitted in source files: /favorite.'),
+        ('', r'use shop\G;', None),
+        ('--special ', r'/f report\G;', None),
+    ],
+)
+def test_execute_from_file_checks_command_without_terminator(
+    options: str, statement: str, error: str | None, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    favorite_queries = FavoriteQueries({'favorite_queries': {'shell': '/system ls', 'report': 'select 1'}})
+    monkeypatch.setattr(FavoriteQueries, 'instance', favorite_queries, raising=False)
+    client = DummyClient()
+    client.register_special_commands()
+    sql_file = tmp_path / 'query.sql'
+    sql_file.write_text(statement, encoding='utf-8')
+    client.destructive_warning = False
+    client.destructive_keywords = set()
+    client.sql_execute = FakeSQLExecute()
+
+    results = list(client.execute_from_file(f'{options}{sql_file}'))
+
+    assert [result.status for result in results if result.is_error] == ([error] if error else [])
+    assert client.sql_execute.runs == ([] if error else [statement.rstrip(';')])
+
+
 def test_execute_from_file_allows_sql_comments(tmp_path: Path) -> None:
     client = DummyClient()
     sql_file = tmp_path / 'query.sql'
