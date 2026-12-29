@@ -1,10 +1,23 @@
 Upcoming (TBD)
 ==============
 
+Features
+--------
+* Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.
+
+
 Bug Fixes
 --------
 * Name the first bad line of a config file with several, instead of "line None".
+* Restore the pager setting even if explorer output fails.
 * Complete file names after explicit `.` and `..` path components.
+* Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
+* Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
+
+
+Internal
+--------
+* Add "Motivation" prompt to the pull request template.
 
 
 v2.36.0 (2026/12/28)
