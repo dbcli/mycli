@@ -22,6 +22,7 @@ SOURCE_COMMAND_PATTERN = re.compile(r'^([/]?source|[/\\]\.)\s+', re.IGNORECASE)
 SOURCE_OPTION_PATTERN = re.compile(r'(?<!\S)--(?:special|show|page|help|throttle)(?==|\s|$)', re.IGNORECASE)
 SOURCE_OPTION_TERMINATOR_PATTERN = re.compile(r'(?<!\S)--(?=\s|$)')
 HYBRID_OPERATOR_PATTERN = re.compile(r'\$(?:>>?|\|)')
+POSSIBLE_REDIRECT_PATTERN = re.compile(r'\$\s*(?:[>|]|/\*|--|#|\{#)')
 
 
 class RedirectDialect(MySQL):
@@ -116,14 +117,25 @@ def tokenize_command(command: str) -> list[sqlglot.Token]:
         # The argument is a path, not SQL: `#` or a backslash have no special meaning in it.
         return sqlglot.tokenize(masked_options + source_part[options_end:] + command[source_end:])
     # Only the text before the operator is MySQL. A shell operand such as '\' has other quoting rules.
-    for match in re.finditer(r'\$\s*(?:>>?(?!=)|\|(?!\|))', command):
+    matches = list(re.finditer(r'\$\s*(?:>>?(?!=)|\|(?!\|))', command))
+    tokens: list[sqlglot.Token] | None = None
+    starts: set[int] | None = None
+    if matches:
         try:
-            tokens = sqlglot.tokenize(command[: match.end()], read=RedirectDialect)
+            tokens = sqlglot.tokenize(command, read=RedirectDialect)
+            starts = {token.start for token in tokens}
+        except sqlglot.errors.TokenError:
+            pass
+    for match in matches:
+        if starts is not None and match.start() not in starts:
+            continue
+        try:
+            prefix_tokens = sqlglot.tokenize(command[: match.end()], read=RedirectDialect)
         except sqlglot.errors.TokenError:
             continue
-        if find_token_indices(tokens)['true_dollar']:
-            return tokens
-    return sqlglot.tokenize(command, read=RedirectDialect)
+        if find_token_indices(prefix_tokens)['true_dollar']:
+            return prefix_tokens
+    return tokens if tokens is not None else sqlglot.tokenize(command, read=RedirectDialect)
 
 
 def find_token_indices(tokens: list[sqlglot.Token]) -> dict[str, list[int]]:
@@ -264,6 +276,8 @@ def parse_redirect_filename(file_part: str | None) -> str | None:
 @functools.lru_cache(maxsize=1)
 def get_redirect_components(command: str) -> tuple[str | None, str | None, str | None, str | None]:
     """Get the parts of a hybrid shell-style redirect command."""
+    if not POSSIBLE_REDIRECT_PATTERN.search(command):
+        return None, None, None, None
 
     try:
         tokens = tokenize_command(command)

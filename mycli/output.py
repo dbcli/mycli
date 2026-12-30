@@ -193,11 +193,13 @@ class OutputMixin(MyCliState):
                     if self.explorer_exists() or not self.explorer_command:
                         old_pager = os.environ.get('PAGER')
                         os.environ['PAGER'] = self.explorer_command or old_pager or 'less'
-                        click.echo_via_pager(newlinewrapper(buf))
-                        if old_pager:
-                            os.environ['PAGER'] = old_pager
-                        else:
-                            del os.environ['PAGER']
+                        try:
+                            click.echo_via_pager(newlinewrapper(buf))
+                        finally:
+                            if old_pager is not None:
+                                os.environ['PAGER'] = old_pager
+                            else:
+                                os.environ.pop('PAGER', None)
                     else:
                         click.secho(f'Configured explorer command not found: {self.explorer_command}.', err=True, fg='red')
                 elif output_via_pager:
