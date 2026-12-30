@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from io import TextIOWrapper
+from io import BytesIO, TextIOWrapper
 import os
 from pathlib import Path
 import sys
@@ -875,6 +875,37 @@ def test_main_batch_from_stdin_processes_statements(monkeypatch) -> None:
 
     assert result == 0
     assert dispatch_calls == [('select 1;', 0), ('select 2;', 1)]
+
+
+def read_stdin_statements(monkeypatch, stdin: TextIOWrapper) -> list[str]:
+    statements: list[str] = []
+    monkeypatch.setattr(sys, 'stdin', stdin)
+    monkeypatch.setattr(
+        batch_mode,
+        'dispatch_batch_statements',
+        lambda _mycli, _cli_args, statement, _counter: statements.append(statement),
+    )
+
+    batch_mode.set_stdin_encoding()
+
+    assert main_batch_from_stdin(DummyMyCli(), DummyCliArgs()) == 0
+    return statements
+
+
+@pytest.mark.parametrize('byte_order_mark', [b'', b'\xef\xbb\xbf'])
+def test_main_batch_from_stdin_reads_utf8(monkeypatch, byte_order_mark: bytes) -> None:
+    contents = byte_order_mark + "select 'Łukasz ✨';\nselect 2;\n".encode()
+    # Python opens redirected input like this on Windows.
+    stdin = TextIOWrapper(BytesIO(contents), encoding='cp1252', errors='surrogateescape')
+
+    assert read_stdin_statements(monkeypatch, stdin) == ["select 'Łukasz ✨';", 'select 2;']
+
+
+def test_main_batch_from_stdin_keeps_line_endings_in_strings(monkeypatch) -> None:
+    # Python opens redirected input like this on Linux and macOS.
+    stdin = TextIOWrapper(BytesIO(b"select 'a\r\nb\rc';\n"), encoding='utf-8', newline='\n')
+
+    assert read_stdin_statements(monkeypatch, stdin) == ["select 'a\r\nb\rc';"]
 
 
 def test_main_batch_from_stdin_returns_error_for_value_errors(monkeypatch) -> None:

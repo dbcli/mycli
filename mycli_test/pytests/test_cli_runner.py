@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -1692,6 +1693,22 @@ def test_run_from_cli_args_stdin_batch_exits_with_mode_result(monkeypatch: pytes
     assert excinfo.value.code == 14
     assert batch_calls == [(client, cli_args)]
     assert client.close_called is True
+
+
+def test_run_from_cli_args_sets_stdin_encoding_before_connecting(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = DummyMyCli()
+    encodings: list[str] = []
+    stdin = TextIOWrapper(BytesIO(b'secret\nselect 1;\n'), encoding='cp1252')
+    monkeypatch.setattr(main, 'preprocess_cli_args', lambda args, scheme_validator: 0)
+    monkeypatch.setattr(cli_runner.sys, 'stdin', stdin)
+    # A password prompt without a terminal reads from standard input too.
+    monkeypatch.setattr(client, 'connect', lambda **_kwargs: encodings.append(stdin.encoding))
+    monkeypatch.setattr(cli_runner, 'main_batch_from_stdin', lambda _mycli, _cli_args: 0)
+
+    with pytest.raises(SystemExit):
+        cli_runner.run_from_cli_args(make_cli_args(), lambda **_kwargs: client)
+
+    assert encodings == ['utf-8-sig']
 
 
 def test_run_from_cli_args_passes_boundary_target_id(monkeypatch: pytest.MonkeyPatch) -> None:

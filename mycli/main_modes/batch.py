@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import TextIOWrapper
 import os
 import sys
 import time
@@ -30,6 +31,12 @@ def batch_file_encoding(batch_path: str) -> str | None:
     # Leave standard input to click, which picks the console encoding.
     # utf-8-sig drops a leading byte order mark, as the vendor client does.
     return None if batch_path == '-' else 'utf-8-sig'
+
+
+def set_stdin_encoding() -> None:
+    """Read redirected input as UTF-8, like a batch file. Call this before anything reads from it."""
+    if isinstance(sys.stdin, TextIOWrapper) and not sys.stdin.isatty():
+        sys.stdin.reconfigure(encoding='utf-8-sig')
 
 
 def replay_checkpoint_file(

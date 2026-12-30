@@ -28,7 +28,12 @@ import click
 
 from mycli.config import str_to_bool
 from mycli.constants import EMPTY_PASSWORD_FLAG_SENTINEL, KNOWN_DSN_QUERY_PARAMS
-from mycli.main_modes.batch import main_batch_from_stdin, main_batch_with_progress_bar, main_batch_without_progress_bar
+from mycli.main_modes.batch import (
+    main_batch_from_stdin,
+    main_batch_with_progress_bar,
+    main_batch_without_progress_bar,
+    set_stdin_encoding,
+)
 from mycli.main_modes.checkup import main_checkup
 from mycli.main_modes.completions import main_completions
 from mycli.main_modes.execute import main_execute_from_cli
@@ -151,6 +156,8 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             config = load_list_dsn_config(cli_args.myclirc)
             verbosity = cli_verbosity or (-1 if config['main'].as_bool('less_chatty') else 0)
             sys.exit(main_list_dsn(config, verbosity))
+
+    set_stdin_encoding()
 
     if client_factory is None:
         import mycli.client as mycli_client
