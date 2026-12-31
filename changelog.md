@@ -24,6 +24,7 @@ Internal
 * Add "Motivation" prompt to the pull request template.
 * Add an "AI Policy" section to `CONTRIBUTING.md`.
 * Update the `cli_helpers` dependency to v3.2.0.
+* Move the expansion of favorite queries out of `sql_utils.py`.
 
 
 v2.36.0 (2026/12/28)
