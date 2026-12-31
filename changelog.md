@@ -15,6 +15,7 @@ Bug Fixes
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
 * Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
 * Complete backticked names which contain spaces, replacing the whole unfinished name.
+* Honor custom delimiters in shell redirections and Polars transforms.
 
 
 Internal

@@ -26,6 +26,7 @@ Contributors:
   * Angelo Lupo
   * Artem Bezsmertnyi
   * Arvin Wang
+  * Bakul Ahmed
   * bitkeen
   * bjarnagin
   * BuonOmo
@@ -166,7 +167,7 @@ Contributors:
   * Sangram More
   * daTuzzo
   * Malek Khalifa
-  * Bakul Ahmed
+  * kaustubh-dot
 
 
 Created by:
