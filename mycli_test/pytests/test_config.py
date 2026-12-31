@@ -817,3 +817,75 @@ def test_legacy_triple_quoted_favorites_preserve_backslashes(tmp_path) -> None:
     assert reader2['favorite_queries']['esc'] == "SELECT * FROM t WHERE p LIKE '%\\\\'"
     assert reader2['favorite_queries']['one'] == 'SELECT 1 \\'
     assert reader2['favorite_queries']['added'] == 'SELECT 4'
+
+
+def test_legacy_unescaped_interior_triple_quotes_load() -> None:
+    content = "[favorite_queries]\nq = '''SELECT '''a''' FROM t'''\n"
+    reader = read_config_file(StringIO(content), raise_errors=True)
+    assert reader is not None
+    assert reader['favorite_queries']['q'] == "SELECT '''a''' FROM t"
+
+
+def test_multiline_triple_quoted_value_with_keyword_like_line_roundtrips(tmp_path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\n', encoding='utf-8')
+    value = 'SELECT \'\'\'a\'\'\' """\nb = 1'
+
+    writer = read_config_file(str(config_file), preserve_quotes=True)
+    assert writer is not None
+    writer['favorite_queries']['q'] = TripleQuotedConfigValue(value)
+    writer.write()
+
+    reader = read_config_file(str(config_file), raise_errors=True)
+    assert reader is not None
+    assert list(reader['favorite_queries'].keys()) == ['q']
+    assert reader['favorite_queries']['q'] == value
+
+    # Also verify a closing line looking like a triple-quote opener followed by another triple-quoted key.
+    config_file2 = tmp_path / 'myclirc2'
+    config_file2.write_text('[favorite_queries]\n', encoding='utf-8')
+    val_opener_like = 'SELECT \'\'\'a\'\'\' """\nx = '
+    writer2 = read_config_file(str(config_file2), preserve_quotes=True)
+    assert writer2 is not None
+    writer2['favorite_queries']['q'] = TripleQuotedConfigValue(val_opener_like, '"""')
+    writer2['favorite_queries']['y'] = TripleQuotedConfigValue('other', '"""')
+    writer2.write()
+
+    reader2 = read_config_file(str(config_file2), raise_errors=True)
+    assert reader2 is not None
+    assert list(reader2['favorite_queries'].keys()) == ['q', 'y']
+    assert reader2['favorite_queries']['q'] == val_opener_like
+    assert reader2['favorite_queries']['y'] == 'other'
+
+
+def test_escaped_triple_quote_with_comment_extra_quotes_and_idempotency(tmp_path) -> None:
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\n', encoding='utf-8')
+    cases = {
+        'hash_after': 'a"""# comment',
+        'extra_quotes_ml': 'a"""""\nb = 1',
+        'trailing_bs': '\n\\',
+        'next_hash': '# comment',
+    }
+    writer = read_config_file(str(config_file), preserve_quotes=True)
+    assert writer is not None
+    for k, v in cases.items():
+        writer['favorite_queries'][k] = TripleQuotedConfigValue(v, '"""' if k in ('hash_after', 'extra_quotes_ml') else None)
+    writer.write()
+
+    reader1 = read_config_file(str(config_file), raise_errors=True)
+    assert reader1 is not None
+    assert list(reader1['favorite_queries'].keys()) == list(cases.keys())
+    for k, v in cases.items():
+        assert reader1['favorite_queries'][k] == v
+
+    # Second write + reload must remain idempotent (no leaked inline comments).
+    writer2 = read_config_file(str(config_file), preserve_quotes=True)
+    assert writer2 is not None
+    writer2.write()
+    reader2 = read_config_file(str(config_file), raise_errors=True)
+    assert reader2 is not None
+    assert list(reader2['favorite_queries'].keys()) == list(cases.keys())
+    for k, v in cases.items():
+        assert reader2['favorite_queries'][k] == v
+
