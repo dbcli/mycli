@@ -2002,7 +2002,8 @@ class SQLCompleter(Completer):
         if path.startswith('-'):
             # Otherwise the name would be read as an option.
             path = f'./{path}'
-        if is_directory and any(character.isspace() for character in path) and not path.startswith(('/', '~', './')):
+        is_relative = not path.startswith(('/', '~', './')) and not os.path.splitdrive(path)[0]
+        if is_directory and is_relative and any(character.isspace() for character in path):
             path = f'./{path}'
         if quote is None:
             needs_quotes = any(character.isspace() or character in "'\"" for character in path) or (not WIN and '\\' in path)

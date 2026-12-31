@@ -1,5 +1,6 @@
 # type: ignore
 
+import ntpath
 import os.path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -1116,9 +1117,11 @@ def test_source_path_completion_uses_windows_quotes(monkeypatch: pytest.MonkeyPa
     from mycli.packages.completion import sql_completer
 
     monkeypatch.setattr(sql_completer, 'WIN', True)
+    monkeypatch.setattr(os.path, 'splitdrive', ntpath.splitdrive)
 
     assert sql_completer.SQLCompleter._quote_source_path(r'C:\my queries\query.sql', None) == r'"C:\my queries\query.sql"'
     assert sql_completer.SQLCompleter._quote_source_path('my directory/', None) == '"./my directory/'
+    assert sql_completer.SQLCompleter._quote_source_path('C:/my directory/', None) == '"C:/my directory/'
 
 
 def test_source_leading_dot_suggestions_completion(completer, complete_event, tmp_path, monkeypatch):
