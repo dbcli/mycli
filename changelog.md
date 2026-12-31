@@ -12,7 +12,7 @@ Bug Fixes
 * Restore the pager setting even if explorer output fails.
 * Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
-* Read SQL from standard input as UTF-8, so `mycli < file.sql` keeps its text on Windows.
+* Read redirected input as UTF-8. Convert files in the system code page to UTF-8 first.
 
 
 Internal
