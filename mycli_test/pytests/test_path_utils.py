@@ -185,6 +185,12 @@ def test_dir_path_exists(tmp_path: Path) -> None:
     assert path_utils.dir_path_exists(str(tmp_path / 'missing' / 'mycli.log')) is False
 
 
+def test_dir_path_exists_rejects_a_file_as_parent(tmp_path: Path) -> None:
+    parent = tmp_path / 'history'
+    parent.touch()
+    assert path_utils.dir_path_exists(str(parent / 'queries.log')) is False
+
+
 def test_dir_path_exists_bare_filename(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     assert path_utils.dir_path_exists('mycli.log') is True
