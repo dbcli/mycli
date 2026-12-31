@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.
+* Rank completions faster on large schemas when using query history.
 
 
 Bug Fixes
