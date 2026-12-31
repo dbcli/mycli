@@ -11,6 +11,8 @@ Bug Fixes
 * Apply `\G`, `\g` or `\x` when a comment follows the semicolon, as in `select 1\G; -- comment`.
 * Name the first bad line of a config file with several, instead of "line None".
 * Restore the pager setting even if explorer output fails.
+* Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
+* Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
 
 
 Internal
@@ -58,7 +60,6 @@ Bug Fixes
 * Accept `1` and `on` for `ssl_verify_server_cert` in a DSN, and reject unknown values.
 * Reject an unknown `ssl_mode` in a DSN instead of connecting without SSL.
 * Use `auto` when `default_ssl_mode` is unknown, and reject an unknown `default_ssl_verify_server_cert`.
-* Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
 
 
 Documentation
