@@ -9,6 +9,7 @@
 
 ## Checklist
 <!--- We appreciate your help and want to give you credit. Place an `x` in the boxes below as you complete them. -->
+- [ ] I included a Motivation above, written by hand.
 - [ ] I added this contribution to the `changelog.md` file.
 - [ ] I added my name to the `mycli/AUTHORS.txt` file (or it's already there).
 - [ ] To lint and format the code, I ran

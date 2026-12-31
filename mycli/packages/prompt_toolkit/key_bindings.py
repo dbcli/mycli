@@ -299,6 +299,7 @@ def mycli_bindings(mycli) -> KeyBindings:
                 event,
                 highlight_preview=mycli.highlight_preview,
                 highlight_style=mycli.syntax_style,
+                cli_style=mycli.cli_style,
             )
 
     @kb.add("escape", "r", filter=control_is_searchable & emacs_mode)
@@ -309,6 +310,7 @@ def mycli_bindings(mycli) -> KeyBindings:
             event,
             highlight_preview=mycli.highlight_preview,
             highlight_style=mycli.syntax_style,
+            cli_style=mycli.cli_style,
         )
 
     @kb.add('c-d', filter=ctrl_d_condition)
