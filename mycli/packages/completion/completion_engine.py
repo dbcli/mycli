@@ -13,6 +13,7 @@ from mycli.packages.special_commands.favorite_queries import FAVORITE_SUBCOMMAND
 from mycli.packages.special_commands.main import COMMANDS as SPECIAL_COMMANDS
 from mycli.packages.special_commands.main import parse_special_command
 from mycli.packages.special_commands.source import SOURCE_BOOLEAN_OPTIONS, SOURCE_OPTIONS
+from mycli.packages.utils.split_utils import iter_statements
 from mycli.packages.utils.sql_utils import extract_tables_at_position, find_prev_keyword, last_word
 
 sqlparse.engine.grouping.MAX_GROUPING_DEPTH = None  # type: ignore[assignment]
@@ -967,6 +968,24 @@ def unfinished_backticked_name(text: str) -> str:
     return match.group() if match else ''
 
 
+def _has_closing_backtick(suffix: str) -> bool:
+    """Check whether the name at the cursor already has a closing backtick."""
+    if suffix.startswith('`'):
+        return True
+    if '`' not in suffix:
+        return False
+    # Skip doubled backticks. A backtick after whitespace usually opens the next name.
+    match = re.match(r'(?:``|[^`])*(?<!\s)`(?!`)', suffix)
+    if not match:
+        return False
+    # A comment can contain a stray backtick. A name like `unit #1` can contain a comment marker too.
+    if _COMMENT_RE.search(match[0]) and extract_tables_at_position(match[0], 0):
+        return False
+    # A backtick in a string or at the start of a table name would leave an unmatched quote.
+    rest = next(iter_statements(suffix[match.end() :]), '')
+    return not is_inside_quotes(rest, len(rest))
+
+
 def _qualified_name_start(text: str, name: str) -> int:
     """Return where the backticked name at the end of the text starts, with its qualifiers."""
     start = len(text) - len(name)
@@ -1072,7 +1091,7 @@ def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]
         # Close the name for table lookup. A backtick in the FROM clause might otherwise close it.
         suffix = full_text[len(text_before_cursor) :]
         text_before_cursor = text_before_cursor[: -len(backticked_name)] + placeholder
-        full_text = text_before_cursor + ('' if suffix.startswith('`') else '`') + suffix
+        full_text = text_before_cursor + ('' if _has_closing_backtick(suffix) else '`') + suffix
 
     last_token = statement and statement.token_prev(len(statement.tokens))[1] or ""
 
