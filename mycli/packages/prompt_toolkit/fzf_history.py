@@ -7,7 +7,20 @@ from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 
 from mycli.packages.integrations.fzf.fzf import Fzf
 from mycli.packages.prompt_toolkit.history import FileHistoryWithTimestamp
+from mycli.packages.prompt_toolkit.style import sql_color_overrides
 from mycli.packages.prompt_toolkit.utils import safe_invalidate_display
+from mycli.packages.pygments import preview_formatter
+
+
+def highlight_command(style: str, cli_style: dict[str, str]) -> str:
+    """Return the shell command which highlights the preview with the user's colors."""
+    command = ['pygmentize', '-l', 'mysql', '-P', f'style={style}']
+    if colors := sql_color_overrides(cli_style):
+        # The CLI only accepts the name of a style, so a custom formatter applies the colors.
+        command += ['-x', '-f', f'{preview_formatter.__file__}:preview_formatter']
+        for token_name, color in colors.items():
+            command += ['-P', f'{token_name}={color}']
+    return shlex.join(command)
 
 
 def search_history(
@@ -15,6 +28,7 @@ def search_history(
     highlight_preview: bool = False,
     highlight_style: str = 'default',
     incremental: bool = False,
+    cli_style: dict[str, str] | None = None,
 ) -> None:
     buffer = event.current_buffer
     history = buffer.history
@@ -50,7 +64,7 @@ def search_history(
     ]
 
     if highlight_preview and which('pygmentize'):
-        options.append(f'--preview=printf \'%s\' {{}} | pygmentize -l mysql -P style={shlex.quote(highlight_style)}')
+        options.append(f'--preview=printf \'%s\' {{}} | {highlight_command(highlight_style, cli_style or {})}')
     else:
         options.append('--preview=printf \'%s\' {}')
 

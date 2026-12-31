@@ -517,7 +517,7 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
 
     query, error = expand_favorite_query(arg)
     if query is None:
-        yield SQLResult(status=error)
+        yield SQLResult(status=error, is_error=True)
         return
 
     statements = [sql.rstrip(';') for sql in split_statements(query)]

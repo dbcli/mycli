@@ -54,6 +54,7 @@ Rich MySQL terminal client with auto-completion, syntax highlighting, and datafr
     ├── mycli/packages/prompt_toolkit/toolbar.py          # prompt_toolkit bottom toolbar
     ├── mycli/packages/prompt_toolkit/utils.py            # general utility functions for prompt_toolkit
     ├── mycli/packages/pygments/mycli_lexer.py            # extends `MySqlLexer` from Pygments
+    ├── mycli/packages/pygments/preview_formatter.py      # `pygmentize` formatter for history search previews
     ├── mycli/packages/redirection/                       # implementation of shell-style redirects
     ├── mycli/packages/special_commands/                  # implementation of mycli special commands
     ├── mycli/packages/sql_result/sql_result.py           # the `SQLResult` dataclass for holding responses
