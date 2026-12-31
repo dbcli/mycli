@@ -16,6 +16,7 @@ Bug Fixes
 * Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
 * Honor custom delimiters in shell redirections and Polars transforms.
 * Honor `null_string` when switching from CSV, TSV or JSON Lines to vertical output.
+* Stop batch input on `/source` and favorite query errors; keep them out of the checkpoint.
 
 
 Internal

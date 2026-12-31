@@ -8,6 +8,10 @@ from pymysql.cursors import Cursor
 from mycli.types import ImageProtocol
 
 
+class QueryError(Exception):
+    """An error reported while consuming query results."""
+
+
 @dataclass
 class SQLResult:
     preamble: str | None = None
