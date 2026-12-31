@@ -20,7 +20,13 @@ SYSTEM_CONFIG_FILES: list[str | IO[str]] = ['/etc/myclirc']
 
 
 def get_xdg_config_file() -> str:
-    return os.path.join(os.path.expanduser(os.environ.get('XDG_CONFIG_HOME', '~/.config')), 'mycli', 'myclirc')
+    xdg_config_home = os.path.expanduser(os.environ.get('XDG_CONFIG_HOME') or '~/.config')
+    if not os.path.isabs(xdg_config_home):
+        # The XDG base directory specification says an empty or relative
+        # XDG_CONFIG_HOME is invalid and the default should be used instead,
+        # rather than a path relative to the current directory.
+        xdg_config_home = os.path.expanduser('~/.config')
+    return os.path.join(xdg_config_home, 'mycli', 'myclirc')
 
 
 def resolve_user_config_path(myclirc: str | None, *, xdg_config_file: str | None = None) -> str:
