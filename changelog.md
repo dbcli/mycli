@@ -17,6 +17,7 @@ Bug Fixes
 Internal
 --------
 * Add "Motivation" prompt to the pull request template.
+* Add an "AI Policy" section to `CONTRIBUTING.md`.
 
 
 v2.36.0 (2026/12/28)
