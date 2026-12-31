@@ -905,7 +905,7 @@ def read_stdin_statements(monkeypatch, stdin: TextIOWrapper) -> list[str]:
         lambda _mycli, _cli_args, statement, _counter: statements.append(statement),
     )
 
-    batch_mode.set_stdin_encoding()
+    cli_runner.read_stdin_as_utf8()
 
     assert main_batch_from_stdin(DummyMyCli(), DummyCliArgs()) == 0
     return statements

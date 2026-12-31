@@ -9,6 +9,7 @@ from configobj import ConfigObj
 import pytest
 
 from mycli import cli_runner, main
+from mycli.main_modes import batch as batch_mode
 from mycli.packages.credentials.password_sources import (
     KNOWN_PASSWORD_SOURCES,
 )
@@ -1695,20 +1696,26 @@ def test_run_from_cli_args_stdin_batch_exits_with_mode_result(monkeypatch: pytes
     assert client.close_called is True
 
 
-def test_run_from_cli_args_sets_stdin_encoding_before_connecting(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize('batch', [None, '-'])
+def test_run_from_cli_args_keeps_sql_after_a_password_from_stdin(monkeypatch: pytest.MonkeyPatch, batch: str | None) -> None:
+    cli_args = make_cli_args()
+    cli_args.batch = batch
     client = DummyMyCli()
-    encodings: list[str] = []
-    stdin = TextIOWrapper(BytesIO(b'secret\nselect 1;\n'), encoding='cp1252')
+    passwords: list[str] = []
+    statements: list[str] = []
+    stdin = TextIOWrapper(BytesIO("secret\nselect 'é';\nselect 2;\n".encode()), encoding='cp1252')
     monkeypatch.setattr(main, 'preprocess_cli_args', lambda args, scheme_validator: 0)
     monkeypatch.setattr(cli_runner.sys, 'stdin', stdin)
-    # A password prompt without a terminal reads from standard input too.
-    monkeypatch.setattr(client, 'connect', lambda **_kwargs: encodings.append(stdin.encoding))
-    monkeypatch.setattr(cli_runner, 'main_batch_from_stdin', lambda _mycli, _cli_args: 0)
+    # Without a terminal, a password prompt reads from standard input.
+    monkeypatch.setattr(client, 'connect', lambda **_kwargs: passwords.append(stdin.readline()))
+    monkeypatch.setattr(batch_mode, 'dispatch_batch_statements', lambda _mycli, _args, statement, _counter: statements.append(statement))
 
-    with pytest.raises(SystemExit):
-        cli_runner.run_from_cli_args(make_cli_args(), lambda **_kwargs: client)
+    with pytest.raises(SystemExit) as excinfo:
+        cli_runner.run_from_cli_args(cli_args, lambda **_kwargs: client)
 
-    assert encodings == ['utf-8-sig']
+    assert excinfo.value.code == 0
+    assert passwords == ['secret\n']
+    assert statements == ["select 'é';", 'select 2;']
 
 
 def test_run_from_cli_args_passes_boundary_target_id(monkeypatch: pytest.MonkeyPatch) -> None:

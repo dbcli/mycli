@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from io import TextIOWrapper
 import os
 import sys
 import time
@@ -14,6 +13,7 @@ import pymysql
 from yaspin import yaspin
 
 from mycli.compat import tty_path
+from mycli.constants import SQL_FILE_ENCODING
 from mycli.packages.sql_result.sql_result import QueryError
 from mycli.packages.utils.batch_utils import statements_from_filehandle
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
@@ -26,19 +26,6 @@ if TYPE_CHECKING:
 
 class CheckpointReplayError(Exception):
     pass
-
-
-def batch_file_encoding(batch_path: str) -> str | None:
-    # Leave standard input to click, which picks the encoding of a console.
-    # Redirected input already has the encoding from set_stdin_encoding().
-    # utf-8-sig drops a leading byte order mark, as the vendor client does.
-    return None if batch_path == '-' else 'utf-8-sig'
-
-
-def set_stdin_encoding() -> None:
-    """Read redirected input as UTF-8, like a batch file. Call this before anything reads from it."""
-    if isinstance(sys.stdin, TextIOWrapper) and not sys.stdin.isatty():
-        sys.stdin.reconfigure(encoding='utf-8-sig')
 
 
 def replay_checkpoint_file(
@@ -65,8 +52,8 @@ def replay_checkpoint_file(
         spinner.start()
     try:
         with (
-            click.open_file(batch_path, encoding=batch_file_encoding(batch_path)) as batch_h,
-            click.open_file(checkpoint_path, mode='r', encoding='utf-8-sig') as checkpoint_h,
+            click.open_file(batch_path, encoding=SQL_FILE_ENCODING) as batch_h,
+            click.open_file(checkpoint_path, mode='r', encoding=SQL_FILE_ENCODING) as checkpoint_h,
         ):
             try:
                 batch_gen = statements_from_filehandle(batch_h)
@@ -171,13 +158,13 @@ def main_batch_with_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
         return 1
     try:
         completed_statement_count = replay_checkpoint_file(cli_args.batch, cli_args.checkpoint, cli_args.resume, progress=True)
-        batch_count_h = click.open_file(cli_args.batch, encoding=batch_file_encoding(cli_args.batch))
+        batch_count_h = click.open_file(cli_args.batch, encoding=SQL_FILE_ENCODING)
         with yaspin(text='validating batch    ', side='right', stream=sys.stderr) as spinner:
             for _statement, _counter in statements_from_filehandle(batch_count_h):
                 goal_statements += 1
             spinner.ok('✔')
         batch_count_h.close()
-        batch_h = click.open_file(cli_args.batch, encoding=batch_file_encoding(cli_args.batch))
+        batch_h = click.open_file(cli_args.batch, encoding=SQL_FILE_ENCODING)
         batch_gen = statements_from_filehandle(batch_h)
     except (OSError, FileNotFoundError):
         click.secho(f'Failed to open --batch file: {cli_args.batch}', err=True, fg='red')
@@ -223,7 +210,7 @@ def main_batch_without_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
         click.secho('Ignoring STDIN since --batch was also given.', err=True, fg='red')
     try:
         completed_statement_count = replay_checkpoint_file(cli_args.batch, cli_args.checkpoint, cli_args.resume)
-        batch_h = click.open_file(cli_args.batch, encoding=batch_file_encoding(cli_args.batch))
+        batch_h = click.open_file(cli_args.batch, encoding=SQL_FILE_ENCODING)
     except (OSError, FileNotFoundError):
         click.secho(f'Failed to open --batch file: {cli_args.batch}', err=True, fg='red')
         return 1
