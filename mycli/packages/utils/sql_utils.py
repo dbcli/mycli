@@ -851,7 +851,7 @@ def need_completion_refresh(queries: str) -> bool:
             first_token = normalize_use(query).split()[0]
             if first_token.startswith(("/*", "--", "#")):
                 # skip leading comments, such as "/* note */ create table ..."
-                first_token = strip_comments(query).split()[0]
+                first_token = _first_word(query)
             if first_token.lower() in (
                 "alter",
                 "create",

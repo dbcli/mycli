@@ -3,6 +3,7 @@ Upcoming (TBD)
 
 Features
 --------
+* Check whether to refresh completions faster after queries with leading comments.
 * Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.
 
 
