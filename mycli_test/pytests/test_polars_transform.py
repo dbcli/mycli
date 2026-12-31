@@ -338,6 +338,18 @@ def test_parse_polars_transform_uses_active_delimiter(monkeypatch: pytest.Monkey
     assert parse_polars_transform('SELECT 1 .> orders.parquet;') == PolarsPipeline('SELECT 1', None, 'orders.parquet', 'tabular')
 
 
+def test_parse_polars_transform_still_strips_semicolon_with_custom_delimiter(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', ';')
+    io_commands.set_delimiter('//')
+
+    assert parse_polars_transform('SELECT 1 .| df.head(2);') == PolarsPipeline('SELECT 1', 'df.head(2)', None, 'tabular')
+    assert parse_polars_transform('SELECT 1 .> orders.parquet;') == PolarsPipeline('SELECT 1', None, 'orders.parquet', 'tabular')
+    assert parse_polars_transform('SELECT 1; .| df.head(2) //') == PolarsPipeline('SELECT 1', 'df.head(2)', None, 'tabular')
+    assert parse_polars_transform('SELECT 1 .| df.head(2) $| cat;') == PolarsPipeline(
+        'SELECT 1', 'df.head(2)', None, 'tabular', ShellRedirect('cat', None, None)
+    )
+
+
 @pytest.mark.parametrize(
     ('command', 'expression', 'path'),
     [

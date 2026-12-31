@@ -410,3 +410,15 @@ def test_get_redirect_components_cache_respects_delimiter_changes(monkeypatch: p
     io_commands.set_delimiter(';')
     assert hybrid_redirection.get_redirect_components(command) == (None, None, None, None)
     assert hybrid_redirection.get_redirect_components('SELECT 1 $> out.txt;') == ('SELECT 1', None, '>', 'out.txt')
+
+
+def test_get_redirect_components_still_strips_semicolon_with_custom_delimiter(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', ';')
+    io_commands.set_delimiter('//')
+
+    assert hybrid_redirection.get_redirect_components('SELECT 1 $> out.txt;') == ('SELECT 1', None, '>', 'out.txt')
+    assert hybrid_redirection.get_redirect_components('SELECT 1 $> out.txt ;') == ('SELECT 1', None, '>', 'out.txt')
+    assert hybrid_redirection.get_redirect_components('SELECT 1 $| cat;') == ('SELECT 1', 'cat', None, None)
+    assert hybrid_redirection.get_redirect_components('SELECT 1; $> out.txt') == ('SELECT 1', None, '>', 'out.txt')
+    assert hybrid_redirection.get_redirect_components('SELECT 1 $> out.txt; //') == ('SELECT 1', None, '>', 'out.txt')
+    assert hybrid_redirection.parse_shell_redirect('$> out.csv; -- comment') == hybrid_redirection.ShellRedirect(None, '>', 'out.csv')

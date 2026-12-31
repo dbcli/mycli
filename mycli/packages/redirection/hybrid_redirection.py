@@ -43,10 +43,19 @@ def tokenize_shell_suffix(suffix: str) -> list[sqlglot.Token]:
     return sqlglot.tokenize(re.sub(r'--(?=\S)', '__', suffix))
 
 
+def strip_delimiter(text: str, delimiter: str | None = None) -> str:
+    """Strip trailing whitespace, the active delimiter, and a fallback semicolon."""
+    active = get_current_delimiter() if delimiter is None else delimiter
+    stripped = text.rstrip().removesuffix(active).rstrip()
+    if active != ';':
+        stripped = stripped.removesuffix(';').rstrip()
+    return stripped
+
+
 def parse_shell_redirect(suffix: str) -> ShellRedirect:
     """Parse a final shell suffix independently of the SQL or transform preceding it."""
     delimiter = get_current_delimiter()
-    suffix = suffix.strip().removesuffix(delimiter).rstrip()
+    suffix = strip_delimiter(suffix.strip(), delimiter)
     tokens = tokenize_shell_suffix(suffix)
     indices = find_token_indices(tokens)
     dollars = indices['true_dollar']
@@ -64,7 +73,7 @@ def parse_shell_redirect(suffix: str) -> ShellRedirect:
         operator = tokens[dollar + 1]
         next_dollar = dollars[position + 1] if position + 1 < len(dollars) else len(tokens)
         if operator.token_type == sqlglot.TokenType.PIPE:
-            end = len(suffix[: tokens[next_dollar - 1].end + 1].removesuffix(delimiter).rstrip())
+            end = len(strip_delimiter(suffix[: tokens[next_dollar - 1].end + 1], delimiter))
             last_token = next(token for token in reversed(tokens[:next_dollar]) if token.start < end)
             part = suffix[operator.end + 1 : min(last_token.end + 1, end)].strip()
             if not part:
@@ -75,7 +84,7 @@ def parse_shell_redirect(suffix: str) -> ShellRedirect:
     file_operator = None
     if files:
         operator = tokens[files[0]]
-        end = len(suffix[: tokens[-1].end + 1].removesuffix(delimiter).rstrip())
+        end = len(strip_delimiter(suffix[: tokens[-1].end + 1], delimiter))
         last_token = next(token for token in reversed(tokens) if token.start < end)
         operand = suffix[operator.end + 1 : min(last_token.end + 1, end)].strip()
         file_operator = '>'
@@ -156,7 +165,7 @@ def find_sql_part(
     true_dollar_indices: list[int],
 ):
     leftmost_dollar_pos = tokens[true_dollar_indices[0]].start
-    sql_part = command[0:leftmost_dollar_pos].strip().removesuffix(get_current_delimiter()).rstrip()
+    sql_part = strip_delimiter(command[0:leftmost_dollar_pos].strip())
     if SOURCE_COMMAND_PATTERN.match(sql_part):
         source_arg_str = SOURCE_COMMAND_PATTERN.sub('', sql_part)
         try:
@@ -229,7 +238,7 @@ def assemble_tokens(tokens: list[sqlglot.Token]) -> str:
             text = tok.text
             offset = 0
         assembled_string = assembled_string[0 : tok.start] + text + assembled_string[tok.end + offset :]
-    return assembled_string.strip().removesuffix(get_current_delimiter()).rstrip()
+    return strip_delimiter(assembled_string.strip())
 
 
 def invalid_shell_part(
