@@ -251,10 +251,10 @@ def handle_llm(
     if "-c" in parts:
         capture_output = True
         use_context = False
-    elif "prompt" in parts:
+    elif parts and parts[0] == "prompt":
         capture_output = True
         use_context = True
-    elif "install" in parts or "uninstall" in parts:
+    elif parts and parts[0] in ("install", "uninstall"):
         capture_output = False
         use_context = False
         restart = True
