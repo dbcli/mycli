@@ -14,6 +14,7 @@ import pymysql
 from yaspin import yaspin
 
 from mycli.compat import tty_path
+from mycli.packages.sql_result.sql_result import QueryError
 from mycli.packages.utils.batch_utils import statements_from_filehandle
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
 from mycli.packages.utils.sql_utils import is_destructive
@@ -155,7 +156,8 @@ def dispatch_batch_statements(
     if execution_confirmed:
         if cli_args.throttle > 0 and batch_counter >= 1:
             time.sleep(cli_args.throttle)
-        mycli.run_query(statements, checkpoint=cli_args.checkpoint, new_line=True)
+        # Stop before a failed /source command is recorded in the checkpoint.
+        mycli.run_query(statements, checkpoint=cli_args.checkpoint, new_line=True, raise_on_error=True)
 
 
 def main_batch_with_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
@@ -206,7 +208,7 @@ def main_batch_with_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
                     if statement_counter < completed_statement_count:
                         continue
                     dispatch_batch_statements(mycli, cli_args, statement, statement_counter)
-    except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error) as e:
+    except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error, QueryError) as e:
         click.secho(str(e), err=True, fg='red')
         return 1
     finally:
@@ -234,7 +236,7 @@ def main_batch_without_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
             if counter < completed_statement_count:
                 continue
             dispatch_batch_statements(mycli, cli_args, statement, counter)
-    except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error) as e:
+    except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error, QueryError) as e:
         click.secho(str(e), err=True, fg='red')
         return 1
     finally:
@@ -246,7 +248,7 @@ def main_batch_from_stdin(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
     try:
         for statement, counter in statements_from_filehandle(sys.stdin):
             dispatch_batch_statements(mycli, cli_args, statement, counter)
-    except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error) as e:
+    except (ValueError, StopIteration, IOError, OSError, pymysql.err.Error, QueryError) as e:
         click.secho(str(e), err=True, fg='red')
         return 1
     return 0

@@ -7,13 +7,12 @@ import shlex
 import sqlglot
 
 from mycli.compat import WIN
-from mycli.packages.special_commands.delimiter_command import DelimiterCommand
+from mycli.packages.special_commands.io_commands import get_current_delimiter
 from mycli.packages.special_commands.source import (
     parse_source_arguments,
 )
 
 logger = logging.getLogger(__name__)
-delimiter_command = DelimiterCommand()
 SOURCE_COMMAND_PATTERN = re.compile(r'^([/]?source|[/\\]\.)\s+', re.IGNORECASE)
 SOURCE_OPTION_PATTERN = re.compile(r'(?<!\S)--(?:special|show|page|help|throttle)(?==|\s|$)', re.IGNORECASE)
 SOURCE_OPTION_TERMINATOR_PATTERN = re.compile(r'(?<!\S)--(?=\s|$)')
@@ -44,9 +43,19 @@ def tokenize_shell_suffix(suffix: str) -> list[sqlglot.Token]:
     return sqlglot.tokenize(re.sub(r'--(?=\S)', '__', suffix))
 
 
+def strip_delimiter(text: str, delimiter: str | None = None) -> str:
+    """Strip trailing whitespace, the active delimiter, and a fallback semicolon."""
+    active = get_current_delimiter() if delimiter is None else delimiter
+    stripped = text.rstrip().removesuffix(active).rstrip()
+    if active != ';':
+        stripped = stripped.removesuffix(';').rstrip()
+    return stripped
+
+
 def parse_shell_redirect(suffix: str) -> ShellRedirect:
     """Parse a final shell suffix independently of the SQL or transform preceding it."""
-    suffix = suffix.strip().removesuffix(delimiter_command.current).rstrip()
+    delimiter = get_current_delimiter()
+    suffix = strip_delimiter(suffix.strip(), delimiter)
     tokens = tokenize_shell_suffix(suffix)
     indices = find_token_indices(tokens)
     dollars = indices['true_dollar']
@@ -64,7 +73,7 @@ def parse_shell_redirect(suffix: str) -> ShellRedirect:
         operator = tokens[dollar + 1]
         next_dollar = dollars[position + 1] if position + 1 < len(dollars) else len(tokens)
         if operator.token_type == sqlglot.TokenType.PIPE:
-            end = len(suffix[: tokens[next_dollar - 1].end + 1].removesuffix(delimiter_command.current).rstrip())
+            end = len(strip_delimiter(suffix[: tokens[next_dollar - 1].end + 1], delimiter))
             last_token = next(token for token in reversed(tokens[:next_dollar]) if token.start < end)
             part = suffix[operator.end + 1 : min(last_token.end + 1, end)].strip()
             if not part:
@@ -75,7 +84,7 @@ def parse_shell_redirect(suffix: str) -> ShellRedirect:
     file_operator = None
     if files:
         operator = tokens[files[0]]
-        end = len(suffix[: tokens[-1].end + 1].removesuffix(delimiter_command.current).rstrip())
+        end = len(strip_delimiter(suffix[: tokens[-1].end + 1], delimiter))
         last_token = next(token for token in reversed(tokens) if token.start < end)
         operand = suffix[operator.end + 1 : min(last_token.end + 1, end)].strip()
         file_operator = '>'
@@ -156,7 +165,7 @@ def find_sql_part(
     true_dollar_indices: list[int],
 ):
     leftmost_dollar_pos = tokens[true_dollar_indices[0]].start
-    sql_part = command[0:leftmost_dollar_pos].strip().removesuffix(delimiter_command.current).rstrip()
+    sql_part = strip_delimiter(command[0:leftmost_dollar_pos].strip())
     if SOURCE_COMMAND_PATTERN.match(sql_part):
         source_arg_str = SOURCE_COMMAND_PATTERN.sub('', sql_part)
         try:
@@ -229,7 +238,7 @@ def assemble_tokens(tokens: list[sqlglot.Token]) -> str:
             text = tok.text
             offset = 0
         assembled_string = assembled_string[0 : tok.start] + text + assembled_string[tok.end + offset :]
-    return assembled_string.strip().removesuffix(delimiter_command.current).rstrip()
+    return strip_delimiter(assembled_string.strip())
 
 
 def invalid_shell_part(
@@ -258,10 +267,11 @@ def parse_redirect_filename(file_part: str | None) -> str | None:
     return parts[0] if len(parts) == 1 else None
 
 
-# todo there are still corner cases combining custom delimiters, caching, and redirection
 @functools.lru_cache(maxsize=1)
-def get_redirect_components(command: str) -> tuple[str | None, str | None, str | None, str | None]:
-    """Get the parts of a hybrid shell-style redirect command."""
+def _get_redirect_components(
+    command: str,
+    _delimiter: str,
+) -> tuple[str | None, str | None, str | None, str | None]:
     if not POSSIBLE_REDIRECT_PATTERN.search(command):
         return None, None, None, None
 
@@ -306,6 +316,11 @@ def get_redirect_components(command: str) -> tuple[str | None, str | None, str |
     logger.debug('redirect parse file_part: "{}"'.format(file_part))
 
     return sql_part, command_part, file_operator_part, file_part
+
+
+def get_redirect_components(command: str) -> tuple[str | None, str | None, str | None, str | None]:
+    """Get the parts of a hybrid shell-style redirect command."""
+    return _get_redirect_components(command, get_current_delimiter())
 
 
 def is_redirect_command(command: str) -> bool:

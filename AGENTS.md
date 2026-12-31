@@ -54,6 +54,7 @@ Rich MySQL terminal client with auto-completion, syntax highlighting, and datafr
     ├── mycli/packages/prompt_toolkit/toolbar.py          # prompt_toolkit bottom toolbar
     ├── mycli/packages/prompt_toolkit/utils.py            # general utility functions for prompt_toolkit
     ├── mycli/packages/pygments/mycli_lexer.py            # extends `MySqlLexer` from Pygments
+    ├── mycli/packages/pygments/preview_formatter.py      # `pygmentize` formatter for history search previews
     ├── mycli/packages/redirection/                       # implementation of shell-style redirects
     ├── mycli/packages/special_commands/                  # implementation of mycli special commands
     ├── mycli/packages/sql_result/sql_result.py           # the `SQLResult` dataclass for holding responses
@@ -148,10 +149,15 @@ Motivation: the `sqlparse` library is no longer maintained.
 
 When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.md`:
 
+ * Run any suggested commands in the list with checkboxes.
  * Add new author names to `mycli/AUTHORS.txt`.
  * Add a new entry to `changelog.md`, keeping the entry under 100 characters,
    appending each new entry to the _end_ of the relevant section.  Avoid
    prepending new entries to the start of a section.
+
+When opening a PR via automation, do not generate agentic text for the
+"Motivation" section in the pull request template.  Leave that empty for a
+human to write.
 
 ### Code Comments
 
