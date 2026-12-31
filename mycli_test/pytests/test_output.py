@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from contextlib import nullcontext
-from io import StringIO
 import itertools
 import json
 import shutil
@@ -402,27 +400,27 @@ def test_output_preserves_formatted_status(monkeypatch: pytest.MonkeyPatch) -> N
     assert to_plain_text(printed_status[0]) == 'formatted'
 
 
-def test_output_sends_buffer_to_pager_when_pager_is_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_output_sends_buffer_to_pager_when_pager_is_explicit(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     cli = make_bare_mycli()
     cli.prompt_session = None
     cli.explicit_pager = True
     cli.log_output = lambda value: None  # type: ignore[assignment]
     cli.get_output_margin = lambda status=None: 1  # type: ignore[assignment]
-    paged_lines: list[str] = []
     monkeypatch.setattr(output_module.special_commands, 'write_tee', lambda value: None)
     monkeypatch.setattr(output_module.special_commands, 'write_once', lambda value: None)
     monkeypatch.setattr(output_module.special_commands, 'write_pipe_once', lambda value: None)
     monkeypatch.setattr(output_module.special_commands, 'is_redirected', lambda: False)
     monkeypatch.setattr(output_module.special_commands, 'is_pager_enabled', lambda: True)
-    monkeypatch.setattr(click, 'echo_via_pager', lambda values: paged_lines.extend(list(values)))
     monkeypatch.setattr(prompt_toolkit, 'print_formatted_text', lambda text, style=None: None)
 
     OutputMixin.output(cli, itertools.chain(['row 1', 'row 2']), SQLResult())
 
-    assert paged_lines == ['row 1\n', 'row 2']
+    assert capsys.readouterr().out == 'row 1\nrow 2\n'
 
 
-def test_output_sends_buffer_to_explorer_and_clears_temporary_pager(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_output_sends_buffer_to_explorer_and_clears_temporary_pager(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     cli = make_bare_mycli()
     cli.prompt_session = None
     cli.explicit_pager = False
@@ -430,19 +428,17 @@ def test_output_sends_buffer_to_explorer_and_clears_temporary_pager(monkeypatch:
     cli.explorer_exists = lambda: True  # type: ignore[method-assign]
     cli.log_output = lambda value: None  # type: ignore[assignment]
     cli.get_output_margin = lambda status=None: 1  # type: ignore[assignment]
-    pager = StringIO()
     monkeypatch.delenv('PAGER', raising=False)
     monkeypatch.setattr(output_module.special_commands, 'write_tee', lambda value: None)
     monkeypatch.setattr(output_module.special_commands, 'write_once', lambda value: None)
     monkeypatch.setattr(output_module.special_commands, 'write_pipe_once', lambda value: None)
     monkeypatch.setattr(output_module.special_commands, 'is_redirected', lambda: False)
     monkeypatch.setattr(output_module.special_commands, 'is_explorer_output', lambda: True)
-    monkeypatch.setattr(click.termui, 'get_pager_file', lambda **kwargs: nullcontext(pager))
     monkeypatch.setattr(prompt_toolkit, 'print_formatted_text', lambda text, style=None: None)
 
     OutputMixin.output(cli, itertools.chain(['row 1', 'row 2']), SQLResult())
 
-    assert pager.getvalue() == 'row 1\nrow 2\n'
+    assert capsys.readouterr().out == 'row 1\nrow 2\n'
     assert 'PAGER' not in output_module.os.environ
 
 
@@ -468,6 +464,42 @@ def test_output_sends_buffer_to_explorer_and_restores_existing_pager(monkeypatch
 
     assert paged_lines == ['row']
     assert output_module.os.environ['PAGER'] == 'original-pager'
+
+
+@pytest.mark.parametrize('original_pager', [None, '', 'original-pager'])
+@pytest.mark.parametrize('fails', [False, True])
+def test_explorer_restores_pager_even_on_error(monkeypatch: pytest.MonkeyPatch, original_pager: str | None, fails: bool) -> None:
+    cli = make_bare_mycli()
+    cli.prompt_session = None
+    cli.explicit_pager = False
+    cli.explorer_command = 'explorer-cmd'
+    cli.explorer_exists = lambda: True  # type: ignore[method-assign]
+    cli.log_output = lambda value: None  # type: ignore[assignment]
+    cli.get_output_margin = lambda status=None: 1  # type: ignore[assignment]
+    if original_pager is None:
+        monkeypatch.delenv('PAGER', raising=False)
+    else:
+        monkeypatch.setenv('PAGER', original_pager)
+    monkeypatch.setattr(output_module.special_commands, 'write_tee', lambda value: None)
+    monkeypatch.setattr(output_module.special_commands, 'write_once', lambda value: None)
+    monkeypatch.setattr(output_module.special_commands, 'write_pipe_once', lambda value: None)
+    monkeypatch.setattr(output_module.special_commands, 'is_redirected', lambda: False)
+    monkeypatch.setattr(output_module.special_commands, 'is_explorer_output', lambda: True)
+
+    def run_pager(values: Any) -> None:
+        assert output_module.os.environ['PAGER'] == 'explorer-cmd'
+        assert list(values) == ['row']
+        if fails:
+            raise OSError('unable to start explorer')
+
+    monkeypatch.setattr(click, 'echo_via_pager', run_pager)
+    if fails:
+        with pytest.raises(OSError, match='unable to start explorer'):
+            OutputMixin.output(cli, itertools.chain(['row']), SQLResult())
+    else:
+        OutputMixin.output(cli, itertools.chain(['row']), SQLResult())
+
+    assert output_module.os.environ.get('PAGER') == original_pager
 
 
 def test_output_reports_missing_configured_explorer(monkeypatch: pytest.MonkeyPatch) -> None:
