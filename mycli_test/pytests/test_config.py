@@ -888,4 +888,3 @@ def test_escaped_triple_quote_with_comment_extra_quotes_and_idempotency(tmp_path
     assert list(reader2['favorite_queries'].keys()) == list(cases.keys())
     for k, v in cases.items():
         assert reader2['favorite_queries'][k] == v
-
