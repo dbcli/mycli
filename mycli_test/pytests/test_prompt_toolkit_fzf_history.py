@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import shlex
 import subprocess
 import sys
@@ -157,22 +158,24 @@ def test_highlight_command_without_sql_colors_uses_the_named_style() -> None:
         ('xterm', '', ['34m']),
     ],
 )
-def test_highlight_command_applies_sql_colors(term: str, colorterm: str, expected_codes: list[str]) -> None:
+def test_highlight_command_applies_sql_colors(tmp_path: Path, term: str, colorterm: str, expected_codes: list[str]) -> None:
     cli_style = {'sql.keyword': '#123456', 'sql.number.integer': 'bg:#ffffff #654321'}
     command = shlex.split(fzf_history_module.highlight_command('native', cli_style))
     assert command[0] == 'pygmentize'
 
-    result = subprocess.run(
-        [sys.executable, '-m', 'pygments', *command[1:]],
+    # On Windows, Pygments removes the codes from captured output, but not from a file.
+    preview = tmp_path / 'preview'
+    subprocess.run(
+        [sys.executable, '-m', 'pygments', *command[1:], '-o', str(preview)],
         input='SELECT 1',
-        capture_output=True,
         encoding='utf-8',
         env={**os.environ, 'TERM': term, 'COLORTERM': colorterm},
         check=True,
     )
 
+    output = preview.read_text(encoding='utf-8')
     for code in expected_codes:
-        assert code in result.stdout
+        assert code in output
 
 
 @pytest.mark.parametrize(
