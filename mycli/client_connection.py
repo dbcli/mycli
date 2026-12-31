@@ -60,7 +60,7 @@ class ClientConnectionMixin:
         port: str | int | None = "",
         socket: str | None = "",
         character_set: str | None = "",
-        local_infile: bool | None = False,
+        local_infile: bool | None = None,
         ssl: dict[str, Any] | None = None,
         init_command: str | None = "",
         unbuffered: bool | None = None,
@@ -248,8 +248,10 @@ class ClientConnectionMixin:
             user_connection_config.get('default_local_infile'),
             False,
         ):
+            if local_infile_option is None:
+                continue
             try:
-                use_local_infile = str_to_bool(local_infile_option or '')
+                use_local_infile = str_to_bool(local_infile_option)
                 break
             except (TypeError, ValueError):
                 pass
