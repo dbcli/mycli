@@ -166,6 +166,7 @@ Contributors:
   * Atishay Jain
   * Sangram More
   * daTuzzo
+  * Malek Khalifa
 
 
 Created by:

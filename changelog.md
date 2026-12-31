@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.
+* Rank completions faster on large schemas when using query history.
 
 
 Bug Fixes
@@ -12,12 +13,15 @@ Bug Fixes
 * Restore the pager setting even if explorer output fails.
 * Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
+* Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
 * Keep CSV and TSV headers in batch output when a script starts with `USE` or `SET`.
 
 
 Internal
 --------
 * Add "Motivation" prompt to the pull request template.
+* Add an "AI Policy" section to `CONTRIBUTING.md`.
+* Update the `cli_helpers` dependency to v3.2.0.
 
 
 v2.36.0 (2026/12/28)
