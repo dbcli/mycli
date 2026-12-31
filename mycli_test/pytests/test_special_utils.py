@@ -303,7 +303,7 @@ def test_compute_current_dsn_for_tcp_connection() -> None:
 
 
 @pytest.mark.parametrize('display_dsn', [None, 'mysql://alice@db.example.com:3307/prod?ssh_jump=bastion'])
-@pytest.mark.parametrize(('current_database', 'path'), [('my db', '/my%20db'), (None, '')])
+@pytest.mark.parametrize(('current_database', 'path'), [('my db', '/my%20db'), ('/lead', '//lead'), (None, '')])
 def test_compute_current_dsn_uses_database_selected_after_connecting(
     display_dsn: str | None,
     current_database: str | None,

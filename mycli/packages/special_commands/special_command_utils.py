@@ -212,7 +212,8 @@ def compute_current_dsn(cur: Cursor) -> str:
     # The connection only knows the database it started with, not one selected by USE.
     database = get_current_database(cur)
     if display_dsn := getattr(conn, '_mycli_display_dsn', None):
-        return urlunsplit(urlsplit(display_dsn)._replace(path=urlquote(database or '')))
+        path = f'/{urlquote(database)}' if database else ''
+        return urlunsplit(urlsplit(display_dsn)._replace(path=path))
     return format_connection_dsn(
         user=conn.user.decode() if isinstance(conn.user, bytes) else conn.user,
         host=conn.host,
