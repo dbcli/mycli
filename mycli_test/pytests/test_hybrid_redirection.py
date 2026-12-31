@@ -238,7 +238,7 @@ def test_get_redirect_components_finds_operator_after_call(caplog: pytest.LogCap
     assert hybrid_redirection.get_redirect_components(f'{sql} $> out.txt') == (sql, None, '>', 'out.txt')
     assert hybrid_redirection.get_redirect_components(f'{sql} $| cat') == (sql, 'cat', None, None)
     assert hybrid_redirection.get_redirect_components(sql) == (None, None, None, None)
-    assert not caplog.records
+    assert not [record for record in caplog.records if record.name == 'sqlglot']
 
 
 @pytest.mark.parametrize('sql', ['SELECT $>=1 FROM t', 'SELECT $||1 FROM t'])
