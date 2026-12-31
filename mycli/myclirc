@@ -367,8 +367,8 @@ plot_theme = carbong90
 # Whether to apply syntax highlighting to the preview window in fuzzy history
 # search.  There is a small performance penalty to enabling this.  The "pygmentize"
 # CLI tool must also be available.  The syntax style from the "syntax_style"
-# option will be respected, though additional customizations from [colors] will
-# not be applied.
+# option and the "sql.*" customizations from [colors] will be respected in
+# terminals with at least 256 colors.
 highlight_preview = False
 
 [connection]

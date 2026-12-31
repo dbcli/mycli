@@ -106,6 +106,7 @@ class DummyMyCli:
     key_bindings_mode: str = 'vi'
     highlight_preview: bool = True
     syntax_style: str = 'native'
+    cli_style: dict[str, str] = field(default_factory=lambda: {'sql.keyword': 'bold'})
     emacs_ttimeoutlen: float = 1.5
     vi_ttimeoutlen: float = 0.5
     sql_execute: object = field(default_factory=object)
@@ -663,6 +664,7 @@ def test_control_r_and_alt_r_use_fzf_search_options(monkeypatch) -> None:
             'kwargs': {
                 'highlight_preview': True,
                 'highlight_style': 'native',
+                'cli_style': {'sql.keyword': 'bold'},
             },
         },
         {
@@ -670,6 +672,7 @@ def test_control_r_and_alt_r_use_fzf_search_options(monkeypatch) -> None:
             'kwargs': {
                 'highlight_preview': True,
                 'highlight_style': 'native',
+                'cli_style': {'sql.keyword': 'bold'},
             },
         },
         {
@@ -677,6 +680,7 @@ def test_control_r_and_alt_r_use_fzf_search_options(monkeypatch) -> None:
             'kwargs': {
                 'highlight_preview': True,
                 'highlight_style': 'native',
+                'cli_style': {'sql.keyword': 'bold'},
             },
         },
     ]
