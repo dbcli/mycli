@@ -148,10 +148,15 @@ Motivation: the `sqlparse` library is no longer maintained.
 
 When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.md`:
 
+ * Run any suggested commands in the list with checkboxes.
  * Add new author names to `mycli/AUTHORS.txt`.
  * Add a new entry to `changelog.md`, keeping the entry under 100 characters,
    appending each new entry to the _end_ of the relevant section.  Avoid
    prepending new entries to the start of a section.
+
+When opening a PR via automation, do not generate agentic text for the
+"Motivation" section in the pull request template.  Leave that empty for a
+human to write.
 
 ### Code Comments
 

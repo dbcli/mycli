@@ -17,6 +17,7 @@ Bug Fixes
 Internal
 --------
 * Add "Motivation" prompt to the pull request template.
+* Add an "AI Policy" section to `CONTRIBUTING.md`.
 * Move the expansion of favorite queries out of `sql_utils.py`.
 
 
