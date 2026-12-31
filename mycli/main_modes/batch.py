@@ -184,7 +184,7 @@ def main_batch_with_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
         name = cli_args.checkpoint if cli_args.checkpoint else 'None'
         click.secho(f'Error replaying --checkpoint file: {name}: {e}', err=True, fg='red')
         return 1
-    # as before, a resumed batch prints no header
+    # a resumed batch never prints a header
     header_printed = completed_statement_count > 0
     try:
         if goal_statements:
@@ -228,7 +228,7 @@ def main_batch_without_progress_bar(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
         name = cli_args.checkpoint if cli_args.checkpoint else 'None'
         click.secho(f'Error replaying --checkpoint file: {name}: {e}', err=True, fg='red')
         return 1
-    # as before, a resumed batch prints no header
+    # a resumed batch never prints a header
     header_printed = completed_statement_count > 0
     try:
         for statement, counter in statements_from_filehandle(batch_h):
