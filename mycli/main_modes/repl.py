@@ -546,7 +546,8 @@ def _output_results(
         try:
             runner = runner_for(mycli)
             with runner.suspend_display() if runner else nullcontext():
-                click.echo_via_pager(paged_output)
+                # Click adds the final newline. Separate lines without fetching the next result early.
+                click.echo_via_pager(('\n' if index else '') + line.removesuffix('\n') for index, line in enumerate(paged_output))
         except KeyboardInterrupt:
             pass
         finally:

@@ -1598,12 +1598,27 @@ def test_output_results_moves_set_buffer_command_to_repl_state() -> None:
     assert cli.output_calls == []
 
 
+@pytest.mark.parametrize('rows', [['first', 'second'], ['first', '', 'last'], ['first', '']])
+def test_source_pager_preserves_only_requested_line_breaks(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], rows: list[str]
+) -> None:
+    cli = make_repl_cli(SimpleNamespace())
+    patch_single_paged_output_runtime(monkeypatch)
+    monkeypatch.setattr(repl_mode.special_commands, 'is_redirected', lambda: False)
+    cli.format_sqlresult = lambda result, **kwargs: iter(rows)
+    results = sqlresult_generator(SQLResult(command={'name': 'source_page'}), SQLResult())
+
+    repl_mode._output_results(cli, repl_mode.ReplState(), results, start=0.0)
+
+    assert capsys.readouterr().out == '\n'.join(rows) + '\n'
+
+
 def test_output_results_pages_entire_source_with_show_and_timing(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_repl_cli(SimpleNamespace())
     cli.format_sqlresult = lambda result, **kwargs: iter([f'table:{result.status_plain}'])
     state = repl_mode.ReplState()
-    pager_calls: list[list[str]] = []
-    monkeypatch.setattr(repl_mode.click, 'echo_via_pager', lambda output: pager_calls.append(list(output)))
+    pager_calls: list[str] = []
+    monkeypatch.setattr(repl_mode.click, 'echo_via_pager', lambda output: pager_calls.append(''.join(output)))
     monkeypatch.setattr(repl_mode.special_commands, 'is_redirected', lambda: False)
     monkeypatch.setattr(repl_mode.special_commands, 'is_expanded_output', lambda: False)
     monkeypatch.setattr(repl_mode.special_commands, 'is_timing_enabled', lambda: True)
@@ -1625,19 +1640,7 @@ def test_output_results_pages_entire_source_with_show_and_timing(monkeypatch: py
     )
     repl_mode._output_results(cli, state, results, start=0.0)
 
-    assert pager_calls == [
-        [
-            '> select 1;\n',
-            'table:first\n',
-            'first\n',
-            'Time: 1.000s\n',
-            '> select 2;\n',
-            '\n',
-            'table:second\n',
-            'second\n',
-            'Time: 1.000s\n',
-        ]
-    ]
+    assert pager_calls == ['> select 1;\ntable:first\nfirst\nTime: 1.000s\n> select 2;\n\ntable:second\nsecond\nTime: 1.000s']
     assert state.mutating is True
     assert cli.output_calls == []
 
@@ -1659,7 +1662,7 @@ def test_output_results_stops_source_when_pager_exits_early(monkeypatch: pytest.
             closed.append(True)
 
     def stop_pager(output: Generator[str, None, None]) -> None:
-        assert next(output) == 'first\n'
+        assert next(output) == 'first'
 
     monkeypatch.setattr(repl_mode.click, 'echo_via_pager', stop_pager)
     monkeypatch.setattr(repl_mode.special_commands, 'is_redirected', lambda: False)
