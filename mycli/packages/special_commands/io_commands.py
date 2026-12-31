@@ -530,7 +530,7 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
     for sql in statements:
         preamble = f"> {sql}" if is_show_favorite_query() else None
         # A terminator applies to its own statement only, as at the prompt.
-        sql, terminator = split_terminator(sql.rstrip())
+        sql, terminator = split_terminator(sql.rstrip(), before_comment=not is_favorite_save_command(sql))
         set_expanded_output(terminator.expanded if terminator else outer_expanded)
         set_forced_horizontal_output(terminator.forced_horizontal if terminator else outer_forced_horizontal)
         set_explorer_output(terminator.explorer if terminator else outer_explorer)
