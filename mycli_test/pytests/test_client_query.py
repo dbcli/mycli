@@ -292,10 +292,10 @@ def test_run_query_executes_query(monkeypatch, tmp_path) -> None:
     assert state['run_calls'] == ['select 1;\n']
 
 
-def test_run_query_returns_its_results_without_the_warnings(monkeypatch, tmp_path) -> None:
+def test_run_query_returns_what_it_printed_without_the_rows(monkeypatch, tmp_path) -> None:
     state = run_query_with_state(monkeypatch, tmp_path)
 
-    assert [result.status for result in state['returned']] == ['ok']
+    assert [(result.status, result.rows) for result in state['returned']] == [('ok', None), ('warnings', None)]
 
 
 def test_run_query_logs_query(monkeypatch, tmp_path) -> None:
