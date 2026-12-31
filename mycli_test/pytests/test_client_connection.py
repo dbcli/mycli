@@ -1339,6 +1339,7 @@ def test_connect_does_not_apply_ssl_defaults_when_ssl_is_disabled() -> None:
             'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
             'connection': {
                 'default_ssl_ca': '/certs/ca.pem',
+                'default_ssl_ca_path': '/legacy/capath',
                 'default_ssl_cert': '/certs/client.pem',
                 'default_ssl_key': '/certs/client.key',
                 'default_ssl_cipher': 'AES128-SHA',
