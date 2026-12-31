@@ -14,6 +14,7 @@ Bug Fixes
 * Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
 * Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
+* Honor custom delimiters in shell redirections and Polars transforms.
 * Keep CSV and TSV headers in batch output when a script starts with `USE` or `SET`.
 
 
