@@ -7,11 +7,8 @@ from pymysql.cursors import Cursor
 
 from mycli.packages import special_commands
 from mycli.packages.completion.sql_completer import SQLCompleter
+from mycli.packages.sql_result.sql_result import QueryError as QueryError
 from mycli.packages.sql_result.sql_result import SQLResult
-
-
-class QueryError(Exception):
-    """An error reported while consuming query results."""
 
 
 class ClientQueryMixin:
