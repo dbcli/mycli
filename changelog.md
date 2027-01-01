@@ -26,6 +26,7 @@ Internal
 * Add an "AI Policy" section to `CONTRIBUTING.md`.
 * Update the `cli_helpers` dependency to v3.2.0.
 * Move the expansion of favorite queries out of `sql_utils.py`.
+* Add a security policy in `SECURITY.md`.
 
 
 v2.36.0 (2026/12/28)
