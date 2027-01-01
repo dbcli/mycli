@@ -51,8 +51,3 @@ There is a trailing blank line in the explorer choices.
 ## prompt efficiency
 
 The prompt and toolbar are updated more often than needed, even with caching.
-
-## history search preview highlighting
-
-When syntax highlighting with `pygmentize` is enabled for history search previews,
-the colors do not match the user's preferences in `~/.myclirc`.

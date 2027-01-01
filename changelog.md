@@ -4,6 +4,7 @@ Upcoming (TBD)
 Features
 --------
 * Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.
+* Rank completions faster on large schemas when using query history.
 
 
 Bug Fixes
@@ -12,12 +13,20 @@ Bug Fixes
 * Restore the pager setting even if explorer output fails.
 * Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
+* Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
+* Honor custom delimiters in shell redirections and Polars transforms.
+* Honor `null_string` when switching from CSV, TSV or JSON Lines to vertical output.
+* Stop batch input on `/source` and favorite query errors; keep them out of the checkpoint.
+* Read redirected input as UTF-8, not in the encoding of the system.
 * Allow saving and reading triple-quoted config values that contain both `'''` and `"""`.
 
 
 Internal
 --------
 * Add "Motivation" prompt to the pull request template.
+* Add an "AI Policy" section to `CONTRIBUTING.md`.
+* Update the `cli_helpers` dependency to v3.2.0.
+* Move the expansion of favorite queries out of `sql_utils.py`.
 
 
 v2.36.0 (2026/12/28)

@@ -1220,9 +1220,11 @@ def test_execute_favorite_query_list_missing_and_bad_args(monkeypatch) -> None:
 
     missing = list(io_commands.execute_favorite_query(FakeCursor(), 'unknown'))
     assert missing[0].status == 'No favorite query: unknown'
+    assert missing[0].is_error
 
     bad_args = list(io_commands.execute_favorite_query(FakeCursor(), 'demo'))
     assert bad_args[0].status == 'missing substitution for $1 in query:\n  select $1'
+    assert bad_args[0].is_error
 
 
 @pytest.mark.parametrize('arg', ['', 'help', 'HELP', 'unknown', 'list extra'])
