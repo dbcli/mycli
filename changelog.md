@@ -17,6 +17,7 @@ Bug Fixes
 * Honor custom delimiters in shell redirections and Polars transforms.
 * Honor `null_string` when switching from CSV, TSV or JSON Lines to vertical output.
 * Stop batch input on `/source` and favorite query errors; keep them out of the checkpoint.
+* Read redirected input as UTF-8, not in the encoding of the system.
 
 
 Internal
