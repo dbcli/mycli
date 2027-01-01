@@ -14,11 +14,20 @@ Bug Fixes
 * Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
 * Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
+* Complete backticked names which contain spaces, replacing the whole unfinished name.
 * Honor custom delimiters in shell redirections and Polars transforms.
 * Honor `null_string` when switching from CSV, TSV or JSON Lines to vertical output.
 * Stop batch input on `/source` and favorite query errors; keep them out of the checkpoint.
 * Read redirected input as UTF-8, not in the encoding of the system.
+* Let `--local-infile=false` override `default_local_infile = True` in `~/.myclirc`.
+* Keep variables like `@end` and `@case` from splitting stored procedures incorrectly.
+* Report invalid `default_local_infile`, `use_keyring`, and `expand_dsn_alias_env_vars` values in `~/.myclirc` cleanly instead of ignoring them or crashing.
 * Refuse special commands with a terminator in `/source` files too, such as `quit\G`.
+
+
+Documentation
+--------
+* Document limitations of the destructive query warning, which remains "best effort".
 
 
 Internal
@@ -27,6 +36,8 @@ Internal
 * Add an "AI Policy" section to `CONTRIBUTING.md`.
 * Update the `cli_helpers` dependency to v3.2.0.
 * Move the expansion of favorite queries out of `sql_utils.py`.
+* Add a security policy in `SECURITY.md`.
+* Discourage agents from crediting themselves in `AGENTS.md`, syncing with `cli_helpers`.
 
 
 v2.36.0 (2026/12/28)

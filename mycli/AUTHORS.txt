@@ -26,6 +26,7 @@ Contributors:
   * Angelo Lupo
   * Artem Bezsmertnyi
   * Arvin Wang
+  * Bakul Ahmed
   * bitkeen
   * bjarnagin
   * BuonOmo
@@ -169,7 +170,7 @@ Contributors:
   * kaustubh-dot
   * wycoding
   * Mort1d
-
+  * volkan-creator
 
 Created by:
 -----------
