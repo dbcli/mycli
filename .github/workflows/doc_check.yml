@@ -1,0 +1,21 @@
+name: Doc Check
+
+on:
+  pull_request
+  # unlike other workflows, Doc Check doesn't exclude doc files, and will
+  # run on documentation-only pull requests.
+
+jobs:
+  typecheck:
+    name: Doc Check
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Check out Git Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # "towncrier check" needs every branch for its analysis
+          fetch-depth: 0
+
+      - name: Doc Check Action
+        uses: ./.github/actions/doc_check
