@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -8,6 +9,7 @@ from configobj import ConfigObj
 import pytest
 
 from mycli import cli_runner, main
+from mycli.main_modes import batch as batch_mode
 from mycli.packages.credentials.password_sources import (
     KNOWN_PASSWORD_SOURCES,
 )
@@ -1720,6 +1722,28 @@ def test_run_from_cli_args_stdin_batch_exits_with_mode_result(monkeypatch: pytes
     assert excinfo.value.code == 14
     assert batch_calls == [(client, cli_args)]
     assert client.close_called is True
+
+
+@pytest.mark.parametrize('batch', [None, '-'])
+def test_run_from_cli_args_keeps_sql_after_a_password_from_stdin(monkeypatch: pytest.MonkeyPatch, batch: str | None) -> None:
+    cli_args = make_cli_args()
+    cli_args.batch = batch
+    client = DummyMyCli()
+    passwords: list[str] = []
+    statements: list[str] = []
+    stdin = TextIOWrapper(BytesIO("secret\nselect 'é';\nselect 2;\n".encode()), encoding='cp1252')
+    monkeypatch.setattr(main, 'preprocess_cli_args', lambda args, scheme_validator: 0)
+    monkeypatch.setattr(cli_runner.sys, 'stdin', stdin)
+    # Without a terminal, a password prompt reads from standard input.
+    monkeypatch.setattr(client, 'connect', lambda **_kwargs: passwords.append(stdin.readline()))
+    monkeypatch.setattr(batch_mode, 'dispatch_batch_statements', lambda _mycli, _args, statement, _counter: statements.append(statement))
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli_runner.run_from_cli_args(cli_args, lambda **_kwargs: client)
+
+    assert excinfo.value.code == 0
+    assert passwords == ['secret\n']
+    assert statements == ["select 'é';", 'select 2;']
 
 
 def test_run_from_cli_args_passes_boundary_target_id(monkeypatch: pytest.MonkeyPatch) -> None:

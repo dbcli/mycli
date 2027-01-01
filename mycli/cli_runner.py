@@ -18,6 +18,7 @@ __lazy_modules__ = [
     'mycli.packages.utils.cli_utils',
 ]
 
+from io import TextIOWrapper
 import os
 import re
 import sys
@@ -27,8 +28,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 import click
 
 from mycli.config import str_to_bool
-from mycli.constants import EMPTY_PASSWORD_FLAG_SENTINEL, KNOWN_DSN_QUERY_PARAMS
-from mycli.main_modes.batch import main_batch_from_stdin, main_batch_with_progress_bar, main_batch_without_progress_bar
+from mycli.constants import EMPTY_PASSWORD_FLAG_SENTINEL, KNOWN_DSN_QUERY_PARAMS, SQL_FILE_ENCODING
+from mycli.main_modes.batch import (
+    main_batch_from_stdin,
+    main_batch_with_progress_bar,
+    main_batch_without_progress_bar,
+)
 from mycli.main_modes.checkup import main_checkup
 from mycli.main_modes.completions import main_completions
 from mycli.main_modes.execute import main_execute_from_cli
@@ -122,6 +127,13 @@ def expand_dsn_alias_env_vars(
     )
 
 
+def read_stdin_as_utf8() -> None:
+    # This can't wait until batch mode.  Without a terminal, a password prompt reads
+    # from standard input too, and Python then already holds the SQL after the password.
+    if isinstance(sys.stdin, TextIOWrapper) and not sys.stdin.isatty():
+        sys.stdin.reconfigure(encoding=SQL_FILE_ENCODING)
+
+
 def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None = None) -> None:
     from mycli import main as main_module
 
@@ -151,6 +163,8 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             config = load_list_dsn_config(cli_args.myclirc)
             verbosity = cli_verbosity or (-1 if config['main'].as_bool('less_chatty') else 0)
             sys.exit(main_list_dsn(config, verbosity))
+
+    read_stdin_as_utf8()
 
     if client_factory is None:
         import mycli.client as mycli_client
