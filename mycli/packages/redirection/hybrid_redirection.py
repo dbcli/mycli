@@ -3,8 +3,10 @@ import functools
 import logging
 import re
 import shlex
+from typing import ClassVar
 
 import sqlglot
+from sqlglot.dialects.mysql import MySQL
 
 from mycli.compat import WIN
 from mycli.packages.special_commands.io_commands import get_current_delimiter
@@ -13,11 +15,23 @@ from mycli.packages.special_commands.source import (
 )
 
 logger = logging.getLogger(__name__)
+# sqlglot warns about each statement which it can't fully parse, such as CALL.  Don't show that at the prompt.
+logging.getLogger('sqlglot').setLevel(logging.ERROR)
 SOURCE_COMMAND_PATTERN = re.compile(r'^([/]?source|[/\\]\.)\s+', re.IGNORECASE)
 SOURCE_OPTION_PATTERN = re.compile(r'(?<!\S)--(?:special|show|page|help|throttle)(?==|\s|$)', re.IGNORECASE)
 SOURCE_OPTION_TERMINATOR_PATTERN = re.compile(r'(?<!\S)--(?=\s|$)')
 HYBRID_OPERATOR_PATTERN = re.compile(r'\$(?:>>?|\|)')
 POSSIBLE_REDIRECT_PATTERN = re.compile(r'\$\s*(?:[>|]|/\*|--|#|\{#)')
+
+
+class RedirectDialect(MySQL):
+    """MySQL with a token for each word of CALL, EXECUTE and similar statements.
+
+    sqlglot reads everything after these keywords as a single string, with any operator in it.
+    """
+
+    class Tokenizer(MySQL.Tokenizer):
+        COMMANDS: ClassVar[set[sqlglot.TokenType]] = set()
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,7 +131,7 @@ def tokenize_command(command: str) -> list[sqlglot.Token]:
     starts: set[int] | None = None
     if matches:
         try:
-            tokens = sqlglot.tokenize(command, read='mysql')
+            tokens = sqlglot.tokenize(command, read=RedirectDialect)
             starts = {token.start for token in tokens}
         except sqlglot.errors.TokenError:
             pass
@@ -125,12 +139,12 @@ def tokenize_command(command: str) -> list[sqlglot.Token]:
         if starts is not None and match.start() not in starts:
             continue
         try:
-            prefix_tokens = sqlglot.tokenize(command[: match.end()], read='mysql')
+            prefix_tokens = sqlglot.tokenize(command[: match.end()], read=RedirectDialect)
         except sqlglot.errors.TokenError:
             continue
         if find_token_indices(prefix_tokens)['true_dollar']:
             return prefix_tokens
-    return tokens if tokens is not None else sqlglot.tokenize(command, read='mysql')
+    return tokens if tokens is not None else sqlglot.tokenize(command, read=RedirectDialect)
 
 
 def find_token_indices(tokens: list[sqlglot.Token]) -> dict[str, list[int]]:

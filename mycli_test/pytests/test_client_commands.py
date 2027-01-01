@@ -1127,6 +1127,7 @@ def test_initialize_logging_uses_null_handler_for_none_level(monkeypatch: pytest
     monkeypatch.setattr(client_commands.logging, 'captureWarnings', lambda value: capture_warning_calls.append(value))
     logger = logging.getLogger('mycli')
     original_handlers = list(logger.handlers)
+    original_level = logger.level
     try:
         client.initialize_logging()
 
@@ -1139,6 +1140,7 @@ def test_initialize_logging_uses_null_handler_for_none_level(monkeypatch: pytest
         for handler in logger.handlers:
             if handler not in original_handlers:
                 logger.removeHandler(handler)
+        logger.setLevel(original_level)
 
 
 def test_initialize_logging_uses_file_handler(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -1149,6 +1151,7 @@ def test_initialize_logging_uses_file_handler(monkeypatch: pytest.MonkeyPatch, t
     monkeypatch.setattr(client_commands.logging, 'captureWarnings', lambda value: capture_warning_calls.append(value))
     logger = logging.getLogger('mycli')
     original_handlers = list(logger.handlers)
+    original_level = logger.level
     try:
         client.initialize_logging()
 
@@ -1162,6 +1165,7 @@ def test_initialize_logging_uses_file_handler(monkeypatch: pytest.MonkeyPatch, t
             if handler not in original_handlers:
                 logger.removeHandler(handler)
                 handler.close()
+        logger.setLevel(original_level)
 
 
 def test_initialize_logging_file_handler_uses_utf8(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -1171,6 +1175,7 @@ def test_initialize_logging_file_handler_uses_utf8(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(client_commands.logging, 'captureWarnings', lambda value: None)
     logger = logging.getLogger('mycli')
     original_handlers = list(logger.handlers)
+    original_level = logger.level
     try:
         client.initialize_logging()
 
@@ -1183,6 +1188,7 @@ def test_initialize_logging_file_handler_uses_utf8(monkeypatch: pytest.MonkeyPat
             if handler not in original_handlers:
                 logger.removeHandler(handler)
                 handler.close()
+        logger.setLevel(original_level)
 
 
 def test_initialize_logging_reports_invalid_log_path() -> None:

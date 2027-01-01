@@ -15,7 +15,7 @@ from typing import Any, Union, cast, get_args, get_origin
 import sqlglot
 
 from mycli.packages.dataframes.transform import _pipeline_operator_indexes
-from mycli.packages.redirection.hybrid_redirection import find_token_indices
+from mycli.packages.redirection.hybrid_redirection import RedirectDialect, find_token_indices
 
 _ATTRIBUTE_PATTERN = re.compile(r'(?s)(.*)\.([A-Za-z_][A-Za-z0-9_]*)?\s*$')
 _ANNOTATION_NAME_PATTERN = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
@@ -35,7 +35,7 @@ class PolarsCompletion:
 def complete_polars_transform(command: str) -> list[PolarsCompletion] | None:
     """Return safe attribute completions for a Polars transform expression."""
     try:
-        tokens = sqlglot.tokenize(command, read='mysql')
+        tokens = sqlglot.tokenize(command, read=RedirectDialect)
         pipe_index, output_index = _pipeline_operator_indexes(command, tokens, require_operands=False)
     except sqlglot.errors.TokenError:
         return None

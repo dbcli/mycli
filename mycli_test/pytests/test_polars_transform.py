@@ -215,6 +215,12 @@ def test_parse_polars_transform_splits_sql_and_preserves_expression() -> None:
     )
 
 
+def test_parse_polars_transform_finds_operators_after_call() -> None:
+    assert parse_polars_transform('CALL p() .| df.head(2)') == PolarsPipeline('CALL p()', 'df.head(2)', None, 'tabular')
+    assert parse_polars_transform('CALL p() .> out.parquet') == PolarsPipeline('CALL p()', None, 'out.parquet', 'tabular')
+    assert parse_polars_transform('CALL p()') is None
+
+
 @pytest.mark.parametrize(
     ('suffix', 'redirect'),
     [
@@ -811,6 +817,26 @@ def test_run_polars_transform_numbers_repeated_columns(
     result = run_polars_transform(transform, [SQLResult(header=header, rows=cursor if from_cursor else rows)])
 
     assert result == SQLResult(header=expected, rows=rows)
+
+
+def test_run_polars_transform_reads_rows_before_the_cursor_moves_on() -> None:
+    pl = pytest.importorskip('polars')
+    cursor = MagicMock(spec=Cursor)
+    cursor.description = [('id', FIELD_TYPE.LONG)]
+    cursor.__iter__.return_value = [(1,), (2,)]
+
+    def results() -> Iterator[SQLResult]:
+        yield SQLResult(header=['id'], rows=cursor)
+        # A CALL ends with an empty result, which SQLExecute.run() skips.
+        cursor.description = None
+        cursor.__iter__.return_value = []
+
+    transform = PolarsTransform('CALL p()', 'df', compile('df', '<test>', 'eval'), pl, None)
+    result = run_polars_transform(transform, results())
+
+    assert result.header == ['id']
+    assert result.rows is not None
+    assert [tuple(row) for row in result.rows] == [(1,), (2,)]
 
 
 def test_run_polars_transform_infers_bigint_without_field_metadata() -> None:
