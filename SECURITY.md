@@ -12,9 +12,9 @@ That's the sole purpose of the tool!
 We make the assumption that the user is entirely responsible for vetting the
 code the client sends or invokes, and that the user is responsible for safety
 in every dimension.  The one feature which might be considered an exception to
-that is the destructive query warning configured here
+that is the destructive query warning configured in `~/.myclirc`:
 
- * https://github.com/dbcli/mycli/blob/36ae73235c4adda533b73e12a62b45b1f6a97776/mycli/myclirc#L87
+ * https://github.com/dbcli/mycli/blob/fb073b79dbdeb3dc74ba958d0fcd9f2d4a41b907/mycli/myclirc#L79-L90
 
 While improvements to the destructive query warning are welcome, that feature
 is only a best-effort backstop to catch such cases as a legitimately
