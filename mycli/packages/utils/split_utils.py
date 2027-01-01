@@ -83,8 +83,11 @@ def _statement_ends(tokens: list[Token], sql: str, blocks: bool) -> list[int]:
             ends.append(token.start)
             words = []
             continue
-        word = '' if token.token_type in QUOTED_TOKEN_TYPES or sql[token.start] == '`' else token.text.upper()
         previous = words[-1] if words else ''
+        if token.token_type in QUOTED_TOKEN_TYPES or sql[token.start] == '`' or previous in ('@', '@@'):
+            word = ''
+        else:
+            word = token.text.upper()
         if not blocks_open:
             if word == 'BEGIN' and previous != '.' and _can_have_block(words):
                 following = tokens[index + 1].text.upper() if index + 1 < len(tokens) else ';'
