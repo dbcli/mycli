@@ -35,6 +35,9 @@ DEFAULT_USER = 'root'
 
 TEST_DATABASE = 'mycli_test_db'
 
+# Drops a leading byte order mark, as the vendor client does.
+SQL_FILE_ENCODING = 'utf-8-sig'
+
 DEFAULT_WIDTH = 80
 DEFAULT_HEIGHT = 25
 

@@ -69,6 +69,20 @@ def test_is_valid_prompt_toolkit_returns_true_and_false(monkeypatch) -> None:
     assert style_module.is_valid_prompt_toolkit('invalid') is False
 
 
+def test_sql_color_overrides_returns_valid_sql_colors() -> None:
+    cli_style = {
+        'sql.keyword': 'bold #008000',
+        'sql.string.escape': '',
+        'sql.number': 'not-a-color',
+        'prompt': '#ff0000',
+    }
+
+    assert style_module.sql_color_overrides(cli_style) == {
+        'Token.Keyword': 'bold #008000',
+        'Token.Literal.String.Escape': '',
+    }
+
+
 def test_style_factory_prompt_toolkit_builds_styles_and_falls_back(monkeypatch, caplog) -> None:
     calls: list[str] = []
     native_style = object()

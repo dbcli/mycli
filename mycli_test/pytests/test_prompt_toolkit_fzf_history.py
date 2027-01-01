@@ -1,3 +1,8 @@
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -6,6 +11,7 @@ import pytest
 from mycli.packages.integrations.fzf import fzf as fzf_module
 from mycli.packages.prompt_toolkit import fzf_history as fzf_history_module
 from mycli.packages.prompt_toolkit.history import FileHistoryWithTimestamp
+from mycli.packages.pygments import preview_formatter
 
 
 class DummyHistory(FileHistoryWithTimestamp):
@@ -111,8 +117,10 @@ def test_search_history_formats_preview_updates_buffer_and_deduplicates(monkeypa
         cast(Any, event),
         highlight_preview=True,
         highlight_style='monokai style',
+        cli_style={'sql.keyword': 'bold'},
     )
 
+    formatter = shlex.quote(f'{preview_formatter.__file__}:preview_formatter')
     assert prompt_calls == [
         {
             'items': [
@@ -126,13 +134,48 @@ def test_search_history_formats_preview_updates_buffer_and_deduplicates(monkeypa
                 '--bind=ctrl-r:up,alt-r:up',
                 '--preview-window=down:wrap:nohidden',
                 '--no-height',
-                "--preview=printf '%s' {} | pygmentize -l mysql -P style='monokai style'",
+                f"--preview=printf '%s' {{}} | pygmentize -l mysql -P 'style=monokai style' -x -f {formatter} -P Token.Keyword=bold",
             ],
         }
     ]
     assert invalidated_apps == [event.app]
     assert event.current_buffer.text == 'SELECT  1\nFROM dual'
     assert event.current_buffer.cursor_position == len('SELECT  1\nFROM dual')
+
+
+def test_highlight_command_without_sql_colors_uses_the_named_style() -> None:
+    command = fzf_history_module.highlight_command('monokai style', {'prompt': '#ff0000'})
+
+    assert command == "pygmentize -l mysql -P 'style=monokai style'"
+
+
+@pytest.mark.parametrize(
+    ('term', 'colorterm', 'expected_codes'),
+    [
+        ('xterm-256color', 'truecolor', ['38;2;18;52;86', '38;2;101;67;33']),
+        ('xterm-256color', '', ['38;5;23', '38;5;58']),
+        # The basic formatter has fixed colors.
+        ('xterm', '', ['34m']),
+    ],
+)
+def test_highlight_command_applies_sql_colors(tmp_path: Path, term: str, colorterm: str, expected_codes: list[str]) -> None:
+    cli_style = {'sql.keyword': '#123456', 'sql.number.integer': 'bg:#ffffff #654321'}
+    command = shlex.split(fzf_history_module.highlight_command('native', cli_style))
+    assert command[0] == 'pygmentize'
+
+    # On Windows, Pygments removes the codes from captured output, but not from a file.
+    preview = tmp_path / 'preview'
+    subprocess.run(
+        [sys.executable, '-m', 'pygments', *command[1:], '-o', str(preview)],
+        input='SELECT 1',
+        encoding='utf-8',
+        env={**os.environ, 'TERM': term, 'COLORTERM': colorterm},
+        check=True,
+    )
+
+    output = preview.read_text(encoding='utf-8')
+    for code in expected_codes:
+        assert code in output
 
 
 @pytest.mark.parametrize(
