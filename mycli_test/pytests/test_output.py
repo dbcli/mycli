@@ -781,6 +781,22 @@ def test_format_sqlresult_uses_null_string_when_default_missing_value_is_configu
     assert kwargs['missing_value'] == '<null>'
 
 
+@pytest.mark.parametrize(('format_name', 'regular'), [('csv', ['"value"', '""']), ('tsv', ['value', '']), ('jsonl', ['{"value":null}'])])
+@pytest.mark.parametrize(('expanded', 'max_width'), [(True, None), (False, 4)])
+def test_vertical_output_uses_null_string_for_export_formats(
+    format_name: str, regular: list[str], expanded: bool, max_width: int | None
+) -> None:
+    cli = make_bare_mycli()
+    cli.helpers_style = None
+    cli.main_formatter = TabularOutputFormatter(format_name=format_name)
+    result = SQLResult(header=['value'], rows=[(None,)])
+
+    output = list(OutputMixin.format_sqlresult(cli, result, is_expanded=expanded, max_width=max_width, null_string='NULL'))
+
+    assert output[0].endswith('value | NULL')
+    assert list(OutputMixin.format_sqlresult(cli, result, null_string='NULL')) == regular
+
+
 def test_format_sqlresult_for_cursor_sets_column_types_and_alignment(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_bare_mycli()
     cli.main_formatter = DummyFormatter()

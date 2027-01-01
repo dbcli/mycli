@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, cast
 import click
 
 from mycli.config import write_default_config
+from mycli.constants import SQL_FILE_ENCODING
 from mycli.main_modes.repl import set_all_external_titles
 from mycli.packages import special_commands
 from mycli.packages.execution.sql_execute import SQLExecute
@@ -304,7 +305,7 @@ class ClientCommandsMixin:
             return
 
         try:
-            file_h = open(os.path.expanduser(filename), encoding='utf-8-sig')
+            file_h = open(os.path.expanduser(filename), encoding=SQL_FILE_ENCODING)
         except OSError as error:
             yield SQLResult(status=str(error), is_error=True)
             return

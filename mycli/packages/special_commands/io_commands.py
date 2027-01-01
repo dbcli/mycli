@@ -39,7 +39,7 @@ from mycli.packages.special_commands.special_command_utils import compute_curren
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
 from mycli.packages.utils.split_utils import split_statements
-from mycli.packages.utils.sql_utils import normalize_use
+from mycli.packages.utils.sql_utils import normalize_use, split_at_delimiters
 from mycli.packages.utils.terminator import find_terminator, split_terminator
 
 TIMING_ENABLED = False
@@ -517,7 +517,7 @@ def execute_favorite_query(cur: Cursor, arg: str, **_) -> Generator[SQLResult, N
 
     query, error = expand_favorite_query(arg)
     if query is None:
-        yield SQLResult(status=error)
+        yield SQLResult(status=error, is_error=True)
         return
 
     statements = [sql.rstrip(';') for sql in split_statements(query)]
@@ -779,6 +779,17 @@ def expand_favorite_run_command(statement: str) -> str | None:
         # Running the favorite query gives the same error.
         return None
     return query
+
+
+def split_and_expand_favorites(text: str) -> list[str]:
+    """Split the text into queries, with the queries of a favorite in place of the command which runs it."""
+    if is_favorite_save_command(text):
+        return []  # The whole text is saved, and nothing runs.
+    queries = []
+    for query in split_at_delimiters(text):
+        favorite_query = expand_favorite_run_command(query)
+        queries += [query] if favorite_query is None else split_at_delimiters(favorite_query)
+    return queries
 
 
 @special_command(
