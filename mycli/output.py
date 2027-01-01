@@ -293,16 +293,18 @@ class OutputMixin(MyCliState):
             "preserve_whitespace": True,
             "style": self.helpers_warnings_style if is_warnings_style else self.helpers_style,
         }
-        default_kwargs = use_formatter._output_formats[use_formatter.format_name].formatter_args
-
-        if null_string is not None and default_kwargs.get('missing_value') == DEFAULT_MISSING_VALUE:
-            output_kwargs['missing_value'] = null_string
 
         if binary_display != 'utf8':
             if use_formatter.format_name in ('jsonl', 'jsonl_escaped'):
                 output_kwargs['preprocessors'] = (_bytes_to_hex_preprocessor,)
             elif use_formatter.format_name not in sql_format.supported_formats:
                 output_kwargs["preprocessors"] = (preprocessors.convert_to_undecoded_string,)
+
+        def format_options(format_name: str) -> dict[str, Any]:
+            defaults = use_formatter._output_formats[format_name].formatter_args
+            if null_string is not None and defaults.get('missing_value') == DEFAULT_MISSING_VALUE:
+                return {**output_kwargs, 'missing_value': null_string}
+            return output_kwargs
 
         if result.preamble:
             output = itertools.chain(output, [result.preamble])
@@ -327,13 +329,14 @@ class OutputMixin(MyCliState):
             else:
                 result_rows = result.rows
 
+            format_name = 'vertical' if is_expanded else None
             formatted = use_formatter.format_output(
                 result_rows,
                 result.header or [],
-                format_name="vertical" if is_expanded else None,
+                format_name=format_name,
                 column_types=column_types,
                 colalign=colalign,
-                **output_kwargs,
+                **format_options(format_name or use_formatter.format_name),
             )
 
             if isinstance(formatted, str):
@@ -354,7 +357,7 @@ class OutputMixin(MyCliState):
                         result.header,
                         format_name="vertical",
                         column_types=column_types,
-                        **output_kwargs,
+                        **format_options('vertical'),
                     )
                     if isinstance(formatted, str):
                         formatted = iter(formatted.splitlines())

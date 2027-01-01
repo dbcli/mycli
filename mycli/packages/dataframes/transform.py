@@ -19,9 +19,10 @@ from mycli.packages.redirection.hybrid_redirection import (
     ShellRedirect,
     find_token_indices,
     parse_shell_redirect,
+    strip_delimiter,
     tokenize_shell_suffix,
 )
-from mycli.packages.special_commands.delimiter_command import DelimiterCommand
+from mycli.packages.special_commands.io_commands import get_current_delimiter
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.terminator import HORIZONTAL, find_terminator, split_terminator
 from mycli.types import ImageProtocol, OutputMode
@@ -29,7 +30,6 @@ from mycli.types import ImageProtocol, OutputMode
 if TYPE_CHECKING:
     from polars.datatypes import DataType
 
-delimiter_command = DelimiterCommand()
 PLOT_FORMATS = ('png', 'pdf', 'svg', 'html')
 PARQUET_QUERY_METADATA_KEY = 'mycli_query'
 # todo what about temporal intervals?
@@ -169,19 +169,19 @@ def parse_polars_transform(command: str) -> PolarsPipeline | None:
     if parquet_index is not None and pipe_index is not None and parquet_index < pipe_index:
         raise PolarsTransformError('The ".>" operator must follow the ".|" operator.')
 
+    delimiter = get_current_delimiter()
     first_index = pipe_index if pipe_index is not None else parquet_index
     assert first_index is not None
-    sql = command[: tokens[first_index].start].strip().removesuffix(delimiter_command.current).rstrip()
+    sql = strip_delimiter(command[: tokens[first_index].start].strip(), delimiter)
     expression: str | None = None
     output_path: str | None = None
     if pipe_index is not None:
         pipe_operator = tokens[pipe_index + 1]
         expression_end = tokens[parquet_index].start if parquet_index is not None else len(command)
-        expression = command[pipe_operator.end + 1 : expression_end].strip().removesuffix(delimiter_command.current).rstrip()
+        expression = strip_delimiter(command[pipe_operator.end + 1 : expression_end].strip(), delimiter)
     if parquet_index is not None:
         parquet_operator = tokens[parquet_index + 1]
-        output_path = command[parquet_operator.end + 1 :].strip()
-        output_path = output_path.removesuffix(delimiter_command.current).rstrip()
+        output_path = strip_delimiter(command[parquet_operator.end + 1 :].strip(), delimiter)
         output_path = output_path.removesuffix(HORIZONTAL.text).rstrip()
 
     found = [terminator for value in (sql, expression, output_path) if value is not None and (terminator := find_terminator(value))]

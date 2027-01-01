@@ -22,6 +22,7 @@ from mycli.packages.dataframes.transform import (
     run_polars_transform,
 )
 from mycli.packages.redirection.hybrid_redirection import ShellRedirect
+from mycli.packages.special_commands import io_commands
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.types import ImageProtocol, OutputMode
 
@@ -316,6 +317,37 @@ def test_parse_polars_transform_returns_output_mode(command: str, output_mode: O
 def test_parse_polars_transform_takes_off_one_terminator() -> None:
     pipeline = parse_polars_transform(r'SELECT 1 .| df\x\G')
     assert pipeline == PolarsPipeline('SELECT 1', r'df\x', None, 'expanded')
+
+
+@pytest.mark.parametrize('delimiter', ['//', '$$', ';;'])
+def test_parse_polars_transform_uses_active_delimiter(monkeypatch: pytest.MonkeyPatch, delimiter: str) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', ';')
+    io_commands.set_delimiter(delimiter)
+
+    assert parse_polars_transform(f'SELECT 1 .| df.head(2) {delimiter}') == PolarsPipeline('SELECT 1', 'df.head(2)', None, 'tabular')
+    assert parse_polars_transform(f'SELECT 1 .> orders.parquet {delimiter}') == PolarsPipeline(
+        'SELECT 1', None, 'orders.parquet', 'tabular'
+    )
+    assert parse_polars_transform(f'SELECT 1 .| df $| cat {delimiter}') == PolarsPipeline(
+        'SELECT 1', 'df', None, 'tabular', ShellRedirect('cat', None, None)
+    )
+    assert parse_polars_transform(f'SELECT 1 {delimiter} .| df') == PolarsPipeline('SELECT 1', 'df', None, 'tabular')
+
+    io_commands.set_delimiter(';')
+    assert parse_polars_transform('SELECT 1 .| df;') == PolarsPipeline('SELECT 1', 'df', None, 'tabular')
+    assert parse_polars_transform('SELECT 1 .> orders.parquet;') == PolarsPipeline('SELECT 1', None, 'orders.parquet', 'tabular')
+
+
+def test_parse_polars_transform_still_strips_semicolon_with_custom_delimiter(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(io_commands.delimiter_command, '_delimiter', ';')
+    io_commands.set_delimiter('//')
+
+    assert parse_polars_transform('SELECT 1 .| df.head(2);') == PolarsPipeline('SELECT 1', 'df.head(2)', None, 'tabular')
+    assert parse_polars_transform('SELECT 1 .> orders.parquet;') == PolarsPipeline('SELECT 1', None, 'orders.parquet', 'tabular')
+    assert parse_polars_transform('SELECT 1; .| df.head(2) //') == PolarsPipeline('SELECT 1', 'df.head(2)', None, 'tabular')
+    assert parse_polars_transform('SELECT 1 .| df.head(2) $| cat;') == PolarsPipeline(
+        'SELECT 1', 'df.head(2)', None, 'tabular', ShellRedirect('cat', None, None)
+    )
 
 
 @pytest.mark.parametrize(
