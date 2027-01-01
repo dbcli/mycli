@@ -21,6 +21,7 @@ from mycli.packages.special_commands.source import (
     is_sql_use_statement,
     parse_source_arguments,
     source_special_command_is_safe,
+    split_commands,
 )
 from mycli.packages.sql_result.sql_result import SQLResult
 from mycli.packages.utils.batch_utils import statements_from_filehandle
@@ -323,22 +324,23 @@ class ClientCommandsMixin:
                     yield SQLResult(status=str(error), is_error=True)
                     return
 
-                special_query = query.rstrip(';')
-                if special_commands.is_special_command(special_query):
-                    if not source_arguments.allow_special and not is_sql_use_statement(special_query):
+                for command_text in split_commands(query):
+                    if not special_commands.is_special_command(command_text):
+                        continue
+                    if not source_arguments.allow_special and not is_sql_use_statement(command_text):
                         yield SQLResult(
                             status='Special commands are not supported without /source --special.',
                             is_error=True,
                         )
                         return
-                    if not source_special_command_is_safe(special_query):
-                        command, _verbosity, _arg = special_commands.parse_special_command(special_query)
+                    if not source_special_command_is_safe(command_text):
+                        command, _verbosity, _arg = special_commands.parse_special_command(command_text)
                         yield SQLResult(
                             status=f'Special command is never permitted in source files: {command}.',
                             is_error=True,
                         )
                         return
-                    query = special_query
+                    query = query.rstrip(';')
 
                 if self.destructive_warning and confirm_destructive_query(self.destructive_keywords, query) is False:
                     continue
