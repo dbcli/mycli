@@ -52,11 +52,6 @@ There is a trailing blank line in the explorer choices.
 
 The prompt and toolbar are updated more often than needed, even with caching.
 
-## history search preview highlighting
-
-When syntax highlighting with `pygmentize` is enabled for history search previews,
-the colors do not match the user's preferences in `~/.myclirc`.
-
 ## favorite queries
 
 Favorite queries are triple-quoted on save in `~/.myclirc`.  If the text of the SQL
