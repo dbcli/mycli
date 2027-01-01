@@ -138,6 +138,15 @@ def is_valid_prompt_toolkit(name: str) -> bool:
         return False
 
 
+def sql_color_overrides(cli_style: dict[str, str]) -> dict[str, str]:
+    """Return the valid "sql.*" colors, with the names of their Pygments tokens as keys."""
+    return {
+        str(OVERRIDE_STYLE_TO_TOKEN[name]): value
+        for name, value in cli_style.items()
+        if name in OVERRIDE_STYLE_TO_TOKEN and is_valid_pygments(value)
+    }
+
+
 def style_factory_prompt_toolkit(name: str, cli_style: dict[str, str]) -> _MergedStyle:
     try:
         style: PygmentsStyle = pygments.styles.get_style_by_name(name)
