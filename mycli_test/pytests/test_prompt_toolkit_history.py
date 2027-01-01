@@ -68,6 +68,17 @@ def test_frecency_score_normalizes_and_averages_candidate_tokens(candidate: str,
     assert frecency_score(candidate, frecency) == expected
 
 
+def test_frecency_score_skips_tokenizing_plain_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unexpected_tokenization(text: str) -> None:
+        pytest.fail(f'Unexpected tokenization of {text!r}')
+
+    monkeypatch.setattr(history_module, '_frecency_tokens', unexpected_tokenization)
+    scores = {'order_id2': 3.0, 'select': 1.0}
+    assert frecency_score('Order_ID2', scores) == 3.0
+    assert frecency_score('SELECT', scores) == 1.0
+    assert frecency_score('_missing', scores) == 0.0
+
+
 def test_history_frecency_uses_only_newest_thousand_entries(tmp_path: Path) -> None:
     history_path = tmp_path / 'history.txt'
     history_path.write_text(

@@ -5,6 +5,24 @@ This is a guide for developers who would like to contribute to the project.
 If you're interested in contributing to mycli, thank you. We'd love your help!
 You'll always get credit and appreciation for your work.
 
+## AI Policy
+
+Agent-assisted code is welcome!
+
+We do request:
+
+ * Contributions should reflect improvements which help you in your own
+   workflows.  Bugfixes and new features are best addressed with the
+   real-world wisdom that only comes from experience.
+ * The "Motivation" section of the PR description provided in the PR
+   template should be written by a human, not an agent.  It need not
+   be long!  Just a single clear sentence, from the heart, is all we
+   ask.
+
+Based on the above principles and data, the project will priortize PRs
+which address human motivations over PRs deriving from agentic bughunts.
+Agentic bughunting is not banned, but let humans come first!
+
 ## GitHub Workflow
 
 1. [Fork the repository](https://github.com/dbcli/mycli) on GitHub.

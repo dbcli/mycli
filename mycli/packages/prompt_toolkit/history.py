@@ -68,6 +68,9 @@ def _frecency_tokens(text: str) -> tuple[str, ...]:
 
 
 def frecency_score(text: str, frecency: Mapping[str, float]) -> float:
+    # A plain ASCII identifier is one token, even when it is a keyword.
+    if text.isascii() and text.isidentifier():
+        return frecency.get(text.lower(), 0.0)
     normalized_tokens = _frecency_tokens(text)
     if not normalized_tokens:
         return 0.0
