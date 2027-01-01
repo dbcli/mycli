@@ -20,6 +20,11 @@ Bug Fixes
 * Read redirected input as UTF-8, not in the encoding of the system.
 
 
+Documentation
+--------
+* Document limitations of the destructive query warning, which remains "best effort".
+
+
 Internal
 --------
 * Add "Motivation" prompt to the pull request template.
