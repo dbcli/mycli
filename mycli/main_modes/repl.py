@@ -543,13 +543,25 @@ def _output_results(
             _output_results(mycli, state, result_iterator, start, raise_interrupts=raise_interrupts)
             return
         paged_output = _single_paged_output_results(mycli, state, result_iterator, start)
+        started = False
+
+        def chunks() -> Iterator[str]:
+            nonlocal started
+            for line in paged_output:
+                prefix = '\n' if started else ''
+                started = True
+                yield prefix + line.removesuffix('\n')
+
         try:
             runner = runner_for(mycli)
             with runner.suspend_display() if runner else nullcontext():
-                # Click adds the final newline. Separate lines without fetching the next result early.
-                click.echo_via_pager(('\n' if index else '') + line.removesuffix('\n') for index, line in enumerate(paged_output))
-        except KeyboardInterrupt:
-            pass
+                click.echo_via_pager(chunks())
+        except (KeyboardInterrupt, Exception) as error:
+            # Click adds the final newline only when iteration completes.
+            if started:
+                click.echo()
+            if not isinstance(error, KeyboardInterrupt):
+                raise
         finally:
             paged_output.close()
         return

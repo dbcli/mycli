@@ -1613,6 +1613,31 @@ def test_source_pager_preserves_only_requested_line_breaks(
     assert capsys.readouterr().out == '\n'.join(rows) + '\n'
 
 
+@pytest.mark.parametrize('error', [ValueError('query failed'), KeyboardInterrupt()])
+@pytest.mark.parametrize('started', [True, False])
+def test_source_pager_finishes_partial_output_on_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], error: BaseException, started: bool
+) -> None:
+    cli = make_repl_cli(SimpleNamespace())
+    patch_single_paged_output_runtime(monkeypatch)
+    monkeypatch.setattr(repl_mode.special_commands, 'is_redirected', lambda: False)
+    cli.format_sqlresult = lambda result, **kwargs: iter(['a', 'b'])
+
+    def results() -> Iterator[SQLResult]:
+        yield SQLResult(command={'name': 'source_page'})
+        if started:
+            yield SQLResult()
+        raise error
+
+    if isinstance(error, KeyboardInterrupt):
+        repl_mode._output_results(cli, repl_mode.ReplState(), results(), start=0.0)
+    else:
+        with pytest.raises(ValueError, match='query failed'):
+            repl_mode._output_results(cli, repl_mode.ReplState(), results(), start=0.0)
+
+    assert capsys.readouterr().out == ('a\nb\n' if started else '')
+
+
 def test_output_results_pages_entire_source_with_show_and_timing(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = make_repl_cli(SimpleNamespace())
     cli.format_sqlresult = lambda result, **kwargs: iter([f'table:{result.status_plain}'])
