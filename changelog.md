@@ -21,6 +21,7 @@ Bug Fixes
 * Read redirected input as UTF-8, not in the encoding of the system.
 * Let `--local-infile=false` override `default_local_infile = True` in `~/.myclirc`.
 * Keep variables like `@end` and `@case` from splitting stored procedures incorrectly.
+* Report invalid `default_local_infile`, `use_keyring`, and `expand_dsn_alias_env_vars` values in `~/.myclirc` cleanly instead of ignoring them or crashing.
 * Accept `$>`, `$|`, `.|` and `.>` after `CALL`, `EXECUTE` and `OPTIMIZE` statements.
 
 

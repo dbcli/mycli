@@ -1478,6 +1478,65 @@ def test_run_from_cli_args_uses_auto_keyring_config(
     assert client.connect_calls[-1]['reset_keyring'] is False
 
 
+def test_run_from_cli_args_rejects_invalid_use_keyring_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    config = default_config()
+    config['main'] = {**config['main'], 'use_keyring': 'yes'}
+    client = DummyMyCli(config=config)
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, client)
+
+    assert excinfo.value.code == 1
+    assert client.connect_calls == []
+    assert secho_calls == [('Error: Invalid config option: use_keyring must be auto or a boolean.', {'err': True, 'fg': 'red'})]
+
+
+def test_run_from_cli_args_ignores_blank_use_keyring_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    config = default_config()
+    config['main'] = {**config['main'], 'use_keyring': ''}
+    client = DummyMyCli(config=config)
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['use_keyring'] is False
+    assert client.connect_calls[-1]['reset_keyring'] is False
+
+
+def test_run_from_cli_args_rejects_invalid_expand_dsn_alias_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = 'prod'
+    config = default_config()
+    config['main'] = {**config['main'], 'expand_dsn_alias_env_vars': 'yes'}
+    config['alias_dsn'] = {'prod': 'mysql://user:pass@host/db'}
+    client = DummyMyCli(config=config)
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, client)
+
+    assert excinfo.value.code == 1
+    assert client.connect_calls == []
+    assert secho_calls == [('Error: Invalid config option: expand_dsn_alias_env_vars must be a boolean.', {'err': True, 'fg': 'red'})]
+
+
+def test_run_from_cli_args_ignores_blank_expand_dsn_alias_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = 'prod'
+    config = default_config()
+    config['main'] = {**config['main'], 'expand_dsn_alias_env_vars': ''}
+    config['alias_dsn'] = {'prod': 'mysql://user:pass@host/db'}
+    client = DummyMyCli(config=config)
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['host'] == 'host'
+
+
 @pytest.mark.parametrize(
     ('flag_name', 'expected_format'),
     (
