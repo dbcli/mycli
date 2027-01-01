@@ -25,6 +25,8 @@ _ENUM_VALUE_RE = re.compile(
 _QUOTED_ENUM_TOKENS = re.compile(r"""--(?=\s|$)[^\n]*|\#[^\n]*|/\*[\s\S]*?(?:\*/|$)|`(?:``|[^`])*`|['"]""")
 # The body of an executable comment such as /*!80000 ... */ is SQL, so it is not skipped.
 _COMMENT_RE = re.compile(r'--(?=\s|$)[^\n]*|#[^\n]*|/\*(?!!)[\s\S]*?(?:\*/|$)')
+# The filename typed so far after `tee` or `\o`, if only `-o` comes before it.
+_OUTPUT_FILENAME_RE = re.compile(r"""\s*(?:-o\s+)*('[^']*'?|"(?:\\"|[^"])*"?|[^\s'"-]\S*|)""")
 _ON_DUPLICATE_KEY_UPDATE_RE = re.compile(r"\bon\s+duplicate\s+key\s+update\s*$", re.IGNORECASE)
 _WINDOW_PARTITION_BY_RE = re.compile(r"\(\s*partition\s+by\s*$", re.IGNORECASE)
 _ALTER_TABLE_COLUMN_RE = re.compile(
@@ -1032,7 +1034,8 @@ def suggest_type(full_text: str, text_before_cursor: str) -> list[dict[str, Any]
         if tok1 and tok1.value.startswith(('\\', '/')) and not tok1.value.startswith('/*'):
             return suggest_special(text_before_cursor)
         elif tok1:
-            if tok1.value.lower() in SPECIAL_COMMANDS:
+            # sqlparse reads `tee -o` as a subtraction.
+            if tok1.value.lower() in SPECIAL_COMMANDS or tok1.value.lower().startswith('tee '):
                 return suggest_special(text_before_cursor)
 
     last_token = statement and statement.token_prev(len(statement.tokens))[1] or ""
@@ -1179,7 +1182,10 @@ def suggest_special(text: str) -> list[dict[str, Any]]:
         'tee',
         '/tee',
     ]:
-        return [{'type': 'file_name', 'all_files': True}]
+        filename_match = _OUTPUT_FILENAME_RE.fullmatch(text.partition(' ')[2])
+        if filename_match is None:
+            return []
+        return [{'type': 'file_name', 'all_files': True, 'quote_spaces': True, 'source_filename': filename_match[1]}]
 
     # todo: why is \edit case-sensitive?
     if cmd in [

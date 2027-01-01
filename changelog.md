@@ -1,6 +1,11 @@
 Upcoming (TBD)
 ==============
 
+Breaking Changes
+--------
+* Use shell quoting for file names in `tee` and `\o`, as in `/source`: quote names with spaces or quotes, and write `-x` as `./-x`. Completion does both.
+
+
 Features
 --------
 * Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.

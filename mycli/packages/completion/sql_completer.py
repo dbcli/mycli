@@ -1841,7 +1841,7 @@ class SQLCompleter(Completer):
                             self._quote_source_path(path, quote),
                             fuzziness,
                         )
-                        for path, fuzziness in self.find_files(partial_path)
+                        for path, fuzziness in self.find_files(partial_path, sql_only=not suggestion.get('all_files', False))
                     )
                 completions.extend([(*x, rank) for x in file_names_m])
                 # for filenames we _really_ want directories to go last
@@ -1999,7 +1999,11 @@ class SQLCompleter(Completer):
     @staticmethod
     def _quote_source_path(path: str, quote: str | None) -> str:
         is_directory = path.endswith(('/', os.sep))
-        if is_directory and any(character.isspace() for character in path) and not path.startswith(('/', '~', './')):
+        if path.startswith('-'):
+            # Otherwise the name would be read as an option.
+            path = f'./{path}'
+        is_relative = not path.startswith(('/', '~', './')) and not os.path.splitdrive(path)[0]
+        if is_directory and is_relative and any(character.isspace() for character in path):
             path = f'./{path}'
         if quote is None:
             needs_quotes = any(character.isspace() or character in "'\"" for character in path) or (not WIN and '\\' in path)

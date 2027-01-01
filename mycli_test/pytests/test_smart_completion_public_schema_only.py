@@ -1,5 +1,6 @@
 # type: ignore
 
+import ntpath
 import os.path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -1081,6 +1082,26 @@ def test_editor_completion_quotes_paths_with_spaces(completer, complete_event, t
     assert result == [Completion(text='"spaced dir/file.sql"', start_position=-14)]
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX quoting expectations')
+def test_tee_and_once_completion_quotes_paths(completer, complete_event, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'spaced dir').mkdir()
+    (tmp_path / 'spaced dir' / 'file.csv').touch()
+    (tmp_path / '-old.csv').touch()
+
+    text = 'tee spaced'
+    result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
+    assert result == [Completion(text="'./spaced dir/", start_position=-6)]
+
+    text = r'\o -o "spaced dir/fi'
+    result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
+    assert result == [Completion(text='"spaced dir/file.csv"', start_position=-14)]
+
+    text = "tee '-o"
+    result = list(completer.get_completions(Document(text=text, cursor_position=len(text)), complete_event))
+    assert result == [Completion(text="'./-old.csv'", start_position=-3)]
+
+
 def test_non_source_file_completion_uses_current_path_token(completer, complete_event, monkeypatch):
     from mycli.packages.completion import sql_completer
 
@@ -1096,9 +1117,11 @@ def test_source_path_completion_uses_windows_quotes(monkeypatch: pytest.MonkeyPa
     from mycli.packages.completion import sql_completer
 
     monkeypatch.setattr(sql_completer, 'WIN', True)
+    monkeypatch.setattr(os.path, 'splitdrive', ntpath.splitdrive)
 
     assert sql_completer.SQLCompleter._quote_source_path(r'C:\my queries\query.sql', None) == r'"C:\my queries\query.sql"'
     assert sql_completer.SQLCompleter._quote_source_path('my directory/', None) == '"./my directory/'
+    assert sql_completer.SQLCompleter._quote_source_path('C:/my directory/', None) == '"C:/my directory/'
 
 
 def test_source_leading_dot_suggestions_completion(completer, complete_event, tmp_path, monkeypatch):
