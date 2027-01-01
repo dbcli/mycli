@@ -145,6 +145,11 @@ Motivation: the `sqlparse` library is no longer maintained.
  * Keep all other lines under 72 characters in length.
  * Reference issue numbers when available.
 
+Never add the AI coding agent as a Git commit author or coauthor. Do not add
+an agent attribution, assistant attribution, `Co-authored-by`, or similar
+trailer naming the agent in commit messages.  Agentic assistance is welcome!
+But the responsibility for any code lies solely with the human contributor.
+
 #### Generating PRs
 
 When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.md`:
@@ -158,6 +163,10 @@ When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.
 When opening a PR via automation, do not generate agentic text for the
 "Motivation" section in the pull request template.  Leave that empty for a
 human to write.
+
+Never include agent attribution, assistant attribution, `Co-authored-by`, or
+similar text naming the agent in PR descriptions.  Agentic assistance is welcome!
+But the responsibility for any code lies solely with the human contributor.
 
 ### Code Comments
 

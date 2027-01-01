@@ -18,6 +18,12 @@ Bug Fixes
 * Honor `null_string` when switching from CSV, TSV or JSON Lines to vertical output.
 * Stop batch input on `/source` and favorite query errors; keep them out of the checkpoint.
 * Read redirected input as UTF-8, not in the encoding of the system.
+* Let `--local-infile=false` override `default_local_infile = True` in `~/.myclirc`.
+
+
+Documentation
+--------
+* Document limitations of the destructive query warning, which remains "best effort".
 * Keep CSV and TSV headers in batch output when a script starts with `USE` or `SET`.
 
 
@@ -27,6 +33,8 @@ Internal
 * Add an "AI Policy" section to `CONTRIBUTING.md`.
 * Update the `cli_helpers` dependency to v3.2.0.
 * Move the expansion of favorite queries out of `sql_utils.py`.
+* Add a security policy in `SECURITY.md`.
+* Discourage agents from crediting themselves in `AGENTS.md`, syncing with `cli_helpers`.
 
 
 v2.36.0 (2026/12/28)
