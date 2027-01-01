@@ -313,8 +313,15 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             sys.exit(1)
         env_var_alias_name = None
         dsn_alias = getattr(mycli, 'dsn_alias', None)
-        if dsn_alias and str_to_bool(mycli.config['main'].get('expand_dsn_alias_env_vars', 'False')):
-            env_var_alias_name = dsn_alias
+        if dsn_alias:
+            expand_env_option = mycli.config['main'].get('expand_dsn_alias_env_vars', 'False')
+            if expand_env_option not in (None, ''):
+                try:
+                    if str_to_bool(expand_env_option):
+                        env_var_alias_name = dsn_alias
+                except (TypeError, ValueError):
+                    click.secho('Error: Invalid config option: expand_dsn_alias_env_vars must be a boolean.', err=True, fg='red')
+                    sys.exit(1)
 
         if env_var_alias_name:
             try:
@@ -481,16 +488,18 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             use_keyring = True
             reset_keyring = False
     elif cli_args.use_keyring is None:
-        if mycli.config['main'].get('use_keyring', 'False').lower() == 'auto':
-            if os.environ.get('SSH_CONNECTION'):
-                use_keyring = False
-                reset_keyring = False
-            else:
-                use_keyring = True
-                reset_keyring = False
+        keyring_option = mycli.config['main'].get('use_keyring', 'False')
+        if isinstance(keyring_option, str) and keyring_option.lower() == 'auto':
+            use_keyring = not bool(os.environ.get('SSH_CONNECTION'))
+        elif keyring_option in (None, ''):
+            use_keyring = False
         else:
-            use_keyring = str_to_bool(mycli.config['main'].get('use_keyring', 'False'))
-            reset_keyring = False
+            try:
+                use_keyring = str_to_bool(keyring_option)
+            except (TypeError, ValueError):
+                click.secho('Error: Invalid config option: use_keyring must be auto or a boolean.', err=True, fg='red')
+                sys.exit(1)
+        reset_keyring = False
     else:
         use_keyring = str_to_bool(cli_args.use_keyring)
         reset_keyring = False

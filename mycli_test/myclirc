@@ -76,14 +76,17 @@ expand_dsn_alias_env_vars = False
 # When True, saving a favorite query requires pressing Return twice.
 multi_line = False
 
-# Destructive warning mode will alert you before executing a sql statement
+# Destructive warning mode can alert you before executing a SQL statement
 # that may cause harm to the database such as "drop table", "drop database"
-# or "shutdown".
+# or "shutdown".  NOTE that the destructive warning feature is best-effort
+# only!  It is difficult to cover every case for complex statements.
 destructive_warning = True
 
 # Queries starting with these keywords will activate the destructive warning.
 # UPDATE will not activate the warning if the statement includes a WHERE
-# clause.
+# clause.  NOTE that the destructive warning feature is best-effort only!
+# It is difficult to cover every case for complex statements, and the
+# WHERE clause exception is especially tricky.
 destructive_keywords = DROP SHUTDOWN DELETE TRUNCATE ALTER UPDATE
 
 # interactive query history location.
