@@ -14,12 +14,14 @@ Bug Fixes
 * Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
 * Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
+* Complete backticked names which contain spaces, replacing the whole unfinished name.
 * Honor custom delimiters in shell redirections and Polars transforms.
 * Honor `null_string` when switching from CSV, TSV or JSON Lines to vertical output.
 * Stop batch input on `/source` and favorite query errors; keep them out of the checkpoint.
 * Read redirected input as UTF-8, not in the encoding of the system.
-* Accept `$>`, `$|`, `.|` and `.>` after `CALL`, `EXECUTE` and `OPTIMIZE` statements.
 * Let `--local-infile=false` override `default_local_infile = True` in `~/.myclirc`.
+* Keep variables like `@end` and `@case` from splitting stored procedures incorrectly.
+* Accept `$>`, `$|`, `.|` and `.>` after `CALL`, `EXECUTE` and `OPTIMIZE` statements.
 
 
 Documentation

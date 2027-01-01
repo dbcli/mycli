@@ -2751,3 +2751,40 @@ def test_suggest_type_after_long_unbroken_token() -> None:
     no_equals = f'SELECT * FROM orders WHERE hash = {blob} AND '
     no_equals_suggestions = suggest_type(no_equals, no_equals)
     assert all(item['type'] != 'enum_value' for item in no_equals_suggestions)
+
+
+@pytest.mark.parametrize('name', ['`order d', '`from ', '`a (', '`a.b, c'])
+@pytest.mark.parametrize('text', ['select * from `my db`.', 'select * from foo f where f.', 'insert into foo ('])
+def test_backticked_name_with_spaces_keeps_context(text: str, name: str) -> None:
+    assert suggest_type(text + name, text + name) == suggest_type(text + '`other', text + '`other')
+
+
+@pytest.mark.parametrize(
+    'line',
+    [
+        # The name is closed after the cursor.
+        'SELECT o.`uni|t price` FROM `orders` o',
+        'SELECT o.`uni|t`` price` FROM `orders` o',
+        "SELECT o.`uni|t's price` FROM `orders` o",
+        'SELECT o.`uni|t price` FROM `orders` o -- `',
+        'SELECT o.`uni|t #1` FROM `orders` o',
+        'SELECT o.`uni|t price` FROM `orders` o; SELECT `open',
+        # The name is not closed.
+        'SELECT o.`uni| FROM `orders` o',
+        'SELECT o.`uni| FROM`orders` o',
+        'SELECT o.`uni| FROM `orders` o -- `',
+        'SELECT o.`uni| FROM orders o -- don`t',
+        "SELECT o.`uni| FROM orders o WHERE x = '`'",
+    ],
+)
+def test_backticked_column_keeps_table_scope(line: str) -> None:
+    before, after = line.split('|')
+    assert {'type': 'column', 'tables': [(None, 'orders', 'o')]} in suggest_type(before + after, before)
+
+
+@pytest.mark.parametrize('after', ['t price` FROM `orders` o', ' FROM `orders` o'])
+def test_unqualified_backticked_column_keeps_tables_and_aliases(after: str) -> None:
+    before = 'SELECT `uni'
+    suggestions = suggest_type(before + after, before)
+    assert {'type': 'column', 'tables': [(None, 'orders', 'o')]} in suggestions
+    assert {'type': 'alias', 'aliases': ['o']} in suggestions
