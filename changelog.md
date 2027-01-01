@@ -27,6 +27,7 @@ Internal
 * Update the `cli_helpers` dependency to v3.2.0.
 * Move the expansion of favorite queries out of `sql_utils.py`.
 * Add a security policy in `SECURITY.md`.
+* Discourage agents from crediting themselves in `AGENTS.md`, syncing with `cli_helpers`.
 
 
 v2.36.0 (2026/12/28)
