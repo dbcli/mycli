@@ -1016,6 +1016,14 @@ def test_need_completion_refresh(queries, expected):
     assert need_completion_refresh(queries) is expected
 
 
+def test_need_completion_refresh_skips_formatting_after_leading_comments(monkeypatch):
+    def unexpected_format(query):
+        pytest.fail('A leading comment and a plain keyword need no full SQL formatting')
+
+    monkeypatch.setattr(sql_utils, 'strip_comments', unexpected_format)
+    assert need_completion_refresh('/* note */ -- more\nCREATE TABLE foo (id int);')
+
+
 def test_need_completion_refresh_ignores_queries_that_fail_to_split(monkeypatch):
     class BrokenQuery:
         def split(self):
