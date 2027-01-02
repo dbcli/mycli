@@ -162,7 +162,8 @@ When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.
     uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
     ```
    where:
-    * the `--content` argument is concise, preferably under 100 characters
+    * the `--content` argument is concise, preferably under 100 characters, beginning with a
+      capital letter and ending with a period.
     * the filename argument determines the category of the contribution, with the possible values
         * `+.01_breaking_changes`
         * `+.02_features`
@@ -170,6 +171,9 @@ When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.
         * `+.04_documentation`
         * `+.05_internal`
  * Do not alter the toplevel file `changelog.md`.
+
+The content of the new changelog entry may use Markdown conventions such as
+backticks.
 
 When opening a PR via automation, do not generate agentic text for the
 "Motivation" section in the pull request template.  Leave that empty for a
