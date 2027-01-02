@@ -2590,10 +2590,29 @@ def test_pipe_once_undecodable_output(monkeypatch: pytest.MonkeyPatch) -> None:
     assert io_commands.PIPE_ONCE['process'] is None
 
 
+@pytest.mark.parametrize(
+    ('arg', 'expected'),
+    [
+        (r'C:\tools\jq.exe -r .name', [r'C:\tools\jq.exe', '-r', '.name']),
+        (r'"C:\Program Files\Git\usr\bin\wc.exe" -l', [r'C:\Program Files\Git\usr\bin\wc.exe', '-l']),
+        ('findstr "foo"', ['findstr', 'foo']),
+    ],
+)
+def test_set_pipe_once_keeps_windows_paths(monkeypatch: pytest.MonkeyPatch, arg: str, expected: list[str]) -> None:
+    monkeypatch.setattr(io_commands, 'WIN', True)
+    popen = Mock()
+    monkeypatch.setattr(io_commands.subprocess, 'Popen', popen)
+
+    io_commands.set_pipe_once(arg)
+
+    assert popen.call_args.args[0] == expected
+    io_commands.PIPE_ONCE['process'] = None
+
+
 def test_set_pipe_once_and_flush_short_circuits(monkeypatch) -> None:
     popen_calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
     monkeypatch.setattr(io_commands, 'WIN', True)
-    monkeypatch.setattr(io_commands.shlex, 'split', lambda arg: ['cmd', '/c', arg])
+    monkeypatch.setattr(io_commands.shlex, 'split', lambda arg, posix: ['cmd', '/c', arg])
 
     def fake_popen(*args, **kwargs) -> SimpleNamespace:
         popen_calls.append((args, kwargs))

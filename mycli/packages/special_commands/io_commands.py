@@ -1133,7 +1133,7 @@ def set_pipe_once(arg: str, *, start_new_session: bool | None = None, **_) -> li
         start_new_session = not WIN
     if WIN:
         # best effort, no chaining
-        pipe_once_cmd = shlex.split(arg)
+        pipe_once_cmd = [_strip_matching_quotes(token) for token in shlex.split(arg, posix=False)]
     else:
         # to support chaining
         pipe_once_cmd = ['sh', '-c', arg]
