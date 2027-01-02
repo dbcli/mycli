@@ -27,6 +27,7 @@ CLOSING_DELIMITERS = {
     '/*': '*/',
     '{#': '#}',
 }
+EXECUTABLE_COMMENT_RE = re.compile(r'/\*M?!')
 
 
 def set_max_statement_lines(lines: int) -> None:
@@ -59,6 +60,15 @@ def _ends_with_custom_delimiter(statement: str, delimiter: str) -> bool:
     except sqlglot.errors.TokenError:
         return False
     return bool(tokens) and tokens[-1].token_type == TokenType.SEMICOLON and tokens[-1].start == len(body)
+
+
+def _is_statement(text: str) -> bool:
+    # sqlglot reads an executable comment such as /*!50003 ... */ or
+    # /*M!100616 ... */ as a plain comment, but the server runs it
+    if not text.lstrip().startswith(('--', '#', '/*')):
+        # don't tokenize a long statement again
+        return True
+    return _has_tokens(text) or EXECUTABLE_COMMENT_RE.search(text) is not None
 
 
 def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, None]:
@@ -137,6 +147,8 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
                 continue
             if tokens[-1].token_type == TokenType.SEMICOLON:
                 for statement in split_statements(statements, tokens if scanned == 0 else None):
+                    if not _is_statement(statement):
+                        continue
                     yield (statement, batch_counter)
                     batch_counter += 1
                 statements = ''
@@ -163,5 +175,7 @@ def statements_from_filehandle(file_h: IO) -> Generator[tuple[str, int], None, N
             continue
     if statements:
         for statement in split_statements(statements):
+            if not _is_statement(statement):
+                continue
             yield (statement, batch_counter)
             batch_counter += 1
