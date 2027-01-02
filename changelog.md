@@ -15,6 +15,7 @@
 * Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
 * Complete backticked names which contain spaces, replacing the whole unfinished name.
 * Honor custom delimiters in shell redirections and Polars transforms.
+* Keep Unicode text next to semicolons and custom delimiters intact when splitting queries.
 * Honor `null_string` when switching from CSV, TSV or JSON Lines to vertical output.
 * Stop batch input on `/source` and favorite query errors; keep them out of the checkpoint.
 * Read redirected input as UTF-8, not in the encoding of the system.

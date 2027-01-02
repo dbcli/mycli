@@ -75,10 +75,9 @@ def test_split_handles_placeholder_collision_in_original_sql() -> None:
         '\ufffb\ufffb',
         '\ufffb\ufffb\ufffb',
         '\ufffb\ufffb\ufffc\ufffc text',
-        pytest.param(
-            '\ufffb\ufffb\ufffc\ufffc',
-            marks=pytest.mark.xfail(strict=True, reason='Adjacent original and generated placeholders are restored at the wrong offset.'),
-        ),
+        '\ufffb\ufffb\ufffc\ufffc',
+        '\ufffc\ufffa\ufffc',
+        '\ufffb\ufffa\ufffb$$',
     ],
 )
 def test_split_preserves_colliding_delimiter_placeholders(literal: str) -> None:
