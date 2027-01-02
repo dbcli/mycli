@@ -36,30 +36,34 @@ def read_user_config(myclirc: str | None) -> ConfigObj:
 
 
 _TRIPLE_QUOTE_COMMENT_TAIL = re.compile(r'^\s*(#.*)?$')
+_QUOTED_ENTRY_WITH_COMMENT = re.compile(r'^(?:"[^"]*"|\'[^\']*\')\s+#.*$')
 
 
 def _escape_triple_quoted(value: str, quote: str) -> str:
-    """Wrap *value* in *quote*, backslash-escaping embedded triple double-quote delimiters only when needed."""
-    if quote != '"""' or quote not in value:
+    """Wrap *value* in *quote*, backslash-escaping embedded triple double-quote delimiters and trailing backslashes."""
+    if quote != '"""':
         return f'{quote}{value}{quote}'
     qchar = quote[0]
-    # Double backslashes before embedded delimiters and add one escape backslash (odd count).
-    parts: list[str] = []
-    i = 0
-    n = len(value)
-    while i < n:
-        pos = value.find(quote, i)
-        if pos == -1:
-            parts.append(value[i:])
-            break
-        backslashes = 0
-        while pos - 1 - backslashes >= i and value[pos - 1 - backslashes] == '\\':
-            backslashes += 1
-        parts.append(value[i : pos - backslashes])
-        parts.append('\\' * (backslashes * 2 + 1))
-        parts.append(quote)
-        i = pos + 3
-    escaped = ''.join(parts)
+    if quote in value:
+        # Double backslashes before embedded delimiters and add one escape backslash (odd count).
+        parts: list[str] = []
+        i = 0
+        n = len(value)
+        while i < n:
+            pos = value.find(quote, i)
+            if pos == -1:
+                parts.append(value[i:])
+                break
+            backslashes = 0
+            while pos - 1 - backslashes >= i and value[pos - 1 - backslashes] == '\\':
+                backslashes += 1
+            parts.append(value[i : pos - backslashes])
+            parts.append('\\' * (backslashes * 2 + 1))
+            parts.append(quote)
+            i = pos + 3
+        escaped = ''.join(parts)
+    else:
+        escaped = value
     # Double trailing backslashes before 0-2 quote chars so they cannot escape the closing delimiter.
     end = len(escaped)
     tail_start = end
@@ -101,6 +105,8 @@ def _scan_triple_quoted_line(text: str, quote: str) -> tuple[bool, str, str | No
             end_q += 1
         match = _TRIPLE_QUOTE_COMMENT_TAIL.match(text[end_q:])
         if match is not None:
+            if backslashes > 0:
+                had_escape = True
             parts.append(text[i : pos - backslashes])
             parts.append('\\' * (backslashes // 2))
             parts.append(qchar * (end_q - pos - 3))
@@ -133,44 +139,53 @@ class _TripleQuoteEscapingConfigObj(ConfigObj):
                 return '\n'.join(parts), comment, cur_index, had_escape
         raise SyntaxError()
 
-    def _is_separate_triple_quoted_entry(
-        self, infile: list[str], idx: int, maxline: int, quote: str, min_end_idx: int | None = None
-    ) -> bool:
-        entry = self._keyword.match(infile[idx])
-        if entry is None:
-            return False
-        entry_val = entry.group(3)
-        if not entry_val.startswith(('"""', "'''")):
-            return False
-        entry_quote = entry_val[:3]
-        comment: str | None = None
-        try:
-            _, comment, end_idx = super()._multiline(entry_val, infile, idx, maxline)
-        except SyntaxError:
-            if entry_quote != '"""':
+    def _has_separate_entries(self, infile: list[str], start_idx: int, target_idx: int, maxline: int, quote: str) -> bool:
+        """Return True if lines ``start_idx..target_idx`` parse as independent config entries/comments/sections."""
+        pos = start_idx
+        while pos <= target_idx:
+            line = infile[pos]
+            stripped = line.strip()
+            if not stripped:
+                pos += 1
+                continue
+            if pos < target_idx and (stripped.startswith('#') or self._sectionmarker.match(line) is not None):
+                pos += 1
+                continue
+            entry = self._keyword.match(line)
+            if entry is None:
                 return False
-            try:
-                _, comment, end_idx, _ = self._scan_escaped_multiline(entry_val, infile, idx, maxline)
-            except SyntaxError:
+            entry_val = entry.group(3)
+            if entry_val.startswith(('"""', "'''")):
+                entry_quote = entry_val[:3]
+                try:
+                    _, entry_comment, entry_end = super()._multiline(entry_val, infile, pos, maxline)
+                except SyntaxError:
+                    if entry_quote != '"""':
+                        return False
+                    try:
+                        _, entry_comment, entry_end, _ = self._scan_escaped_multiline(entry_val, infile, pos, maxline)
+                    except SyntaxError:
+                        return False
+                if entry_quote != quote:
+                    if entry_end == target_idx and entry_comment is not None and quote in entry_comment:
+                        end_line = infile[entry_end]
+                        comment_pos = end_line.rfind(entry_comment)
+                        if comment_pos <= 0 or not end_line[comment_pos - 1].isspace():
+                            return False
+                    if entry_end > target_idx:
+                        for span_line in infile[target_idx + 1 : entry_end + 1]:
+                            nested = self._keyword.match(span_line)
+                            if nested is not None and nested.group(3).startswith(quote):
+                                return False
+                if entry_end > pos:
+                    close_entry = self._keyword.match(infile[entry_end])
+                    if close_entry is not None and close_entry.group(3).startswith(entry_quote):
+                        return False
+                pos = entry_end + 1
+                continue
+            if pos == target_idx and entry_val.rstrip().endswith(quote) and _QUOTED_ENTRY_WITH_COMMENT.match(entry_val.rstrip()) is None:
                 return False
-        if entry_quote != quote:
-            # For a single-triple-quoted entry, require either a self-contained line at idx
-            # (with """ inside the value, not its comment) or a span reaching min_end_idx
-            # without crossing a later """ entry opener.
-            if comment is not None and quote in comment:
-                return False
-            if min_end_idx is None:
-                return end_idx == idx
-            if end_idx < min_end_idx:
-                return False
-            for line in infile[min_end_idx + 1 : end_idx + 1]:
-                nested = self._keyword.match(line)
-                if nested is not None and nested.group(3).startswith(quote):
-                    return False
-        if end_idx > idx:
-            close_entry = self._keyword.match(infile[end_idx])
-            if close_entry is not None and close_entry.group(3).startswith(entry_quote):
-                return False
+            pos += 1
         return True
 
     def _multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int]:
@@ -191,13 +206,7 @@ class _TripleQuoteEscapingConfigObj(ConfigObj):
             except SyntaxError:
                 pass
             else:
-                if had_escape and (
-                    idx == end_idx
-                    or (
-                        not self._is_separate_triple_quoted_entry(infile, idx, maxline, quote)
-                        and not self._is_separate_triple_quoted_entry(infile, end_idx + 1, maxline, quote, min_end_idx=idx)
-                    )
-                ):
+                if had_escape and (idx == end_idx or not self._has_separate_entries(infile, end_idx + 1, idx, maxline, quote)):
                     return part, esc_comment, idx
 
         return raw_val, comment, end_idx
