@@ -142,3 +142,21 @@ def test_posix_double_quoted_directory_can_continue_to_a_file(
     arguments = source.parse_source_arguments(completed.removeprefix('/source '))
 
     assert Path(arguments.filename).resolve() == query
+
+
+@pytest.mark.parametrize(
+    'prefix, expected',
+    [
+        ('rep/../exa', 'reports/../example.sql'),
+        ('rep/./exa', 'reports/./example.sql'),
+    ],
+)
+def test_source_completes_explicit_dot_path_components(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, prefix: str, expected: str) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'reports').mkdir()
+    (tmp_path / 'reports' / 'example.sql').touch()
+    (tmp_path / 'example.sql').touch()
+    completed, _completion = complete_filename(f'/source {prefix}')
+    arguments = source.parse_source_arguments(completed.removeprefix('/source '))
+    assert arguments.filename == expected
+    assert Path(arguments.filename).is_file()
