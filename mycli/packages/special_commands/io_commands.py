@@ -1073,7 +1073,7 @@ def is_redirected() -> bool:
 
 def write_once(output: str) -> None:
     global once_file, written_to_once_file
-    if output and once_file:
+    if once_file:
         click.echo(output, file=once_file, nl=False)
         click.echo("\n", file=once_file, nl=False)
         once_file.flush()
@@ -1155,7 +1155,7 @@ def set_pipe_once(arg: str, *, start_new_session: bool | None = None, **_) -> li
 
 
 def write_pipe_once(line: str) -> None:
-    if line and PIPE_ONCE['process']:
+    if PIPE_ONCE['process']:
         PIPE_ONCE['stdin'].append(line)
 
 

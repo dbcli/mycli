@@ -324,9 +324,16 @@ class OutputMixin(MyCliState):
                     column_types, colalign = [], []
 
             if max_width is not None and isinstance(result.rows, Cursor):
-                result_rows = list(result.rows)
+                result_rows: Iterable[Any] | None = list(result.rows)
             else:
                 result_rows = result.rows
+
+            has_rows = True
+            if is_redirected and use_formatter.format_name == 'minimal' and result_rows is not None:
+                row_iterator = iter(result_rows)
+                first_rows = list(itertools.islice(row_iterator, 1))
+                has_rows = bool(first_rows)
+                result_rows = itertools.chain(first_rows, row_iterator)
 
             format_name = 'vertical' if is_expanded else None
             formatted = use_formatter.format_output(
@@ -340,6 +347,9 @@ class OutputMixin(MyCliState):
 
             if isinstance(formatted, str):
                 formatted = formatted.splitlines()
+            if not has_rows:
+                # The format gives an empty line for no rows, which would look like a row in a file.
+                formatted = []
 
             if special_commands.is_explorer_output() and self.explorer_trim_footer:
                 formatted = list(formatted)

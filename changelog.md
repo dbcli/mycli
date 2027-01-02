@@ -26,6 +26,7 @@
 ## Documentation
 
 * Document limitations of the destructive query warning, which remains "best effort".
+* Keep empty rows when results are redirected, such as an empty string in `tsv` format.
 
 
 ## Internal

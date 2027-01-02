@@ -406,6 +406,29 @@ def test_pipe_once_command():
             assert f.read() == b"hello world\n"
 
 
+def test_once_keeps_empty_lines(tmp_path: Path) -> None:
+    once_path = tmp_path / 'once.tsv'
+    io_commands.set_once(arg=f'-o {once_path}')
+    # The rows of a single column in tsv format, where two of the values are ''.
+    for line in ['name', '', 'x', '']:
+        io_commands.write_once(line)
+    io_commands.unset_once_if_written('')
+
+    assert once_path.read_text(encoding='utf-8') == 'name\n\nx\n\n'
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='needs cat')
+@pytest.mark.parametrize('lines', [['name', '', 'x', ''], ['']])
+def test_pipe_once_keeps_empty_lines(tmp_path: Path, lines: list[str]) -> None:
+    pipe_path = tmp_path / 'pipe.tsv'
+    io_commands.set_redirect('cat', '>', str(pipe_path))
+    for line in lines:
+        io_commands.write_pipe_once(line)
+    io_commands.flush_pipe_once_if_written(None)
+
+    assert pipe_path.read_text(encoding='utf-8') == '\n'.join(lines) + '\n'
+
+
 def test_parseargfile():
     """Test that parseargfile expands the user directory."""
     expected = (os.path.join(os.path.expanduser("~"), "filename"), "a")
@@ -2389,11 +2412,10 @@ def test_unset_once_preserves_unwritten_file(monkeypatch: pytest.MonkeyPatch) ->
     hook.assert_not_called()
 
 
-@pytest.mark.parametrize(('line', 'process'), [('', Mock()), ('row', None)])
-def test_write_pipe_once_ignores_inactive_output(monkeypatch: pytest.MonkeyPatch, line: str, process: Mock | None) -> None:
-    monkeypatch.setattr(io_commands, 'PIPE_ONCE', {'process': process, 'stdin': []})
+def test_write_pipe_once_ignores_inactive_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(io_commands, 'PIPE_ONCE', {'process': None, 'stdin': []})
 
-    io_commands.write_pipe_once(line)
+    io_commands.write_pipe_once('row')
 
     assert io_commands.PIPE_ONCE['stdin'] == []
 
