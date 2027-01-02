@@ -6,6 +6,7 @@ DOCS_URL = f'{HOME_URL}/docs'
 ISSUES_URL = f'{REPO_URL}/issues'
 
 DEFAULT_CHARSET = 'utf8mb4'
+VALID_TLS_VERSIONS = ('TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3')
 KNOWN_DSN_QUERY_PARAMS = {
     'boundary_id',
     'character_set',
