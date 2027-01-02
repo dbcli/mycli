@@ -1029,3 +1029,141 @@ def test_double_triple_quoted_comment_and_boundary_cases() -> None:
     assert list(cfg2['favorite_queries'].keys()) == ['one', 'two']
     assert cfg2['favorite_queries']['one'] == 'select \\'
     assert cfg2['favorite_queries']['two'] == "select 1\nwhere a = '''\nand id = 2"
+
+
+def test_favorite_queries_save_trailing_backslash_before_later_triple_quoted_entries(tmp_path) -> None:
+    from mycli.packages.special_commands.favorite_queries import FavoriteQueries
+
+    config_file = tmp_path / 'myclirc'
+    config_file.write_text('[favorite_queries]\n', encoding='utf-8')
+    queries = {
+        'a': "SELECT '''x'''\\",
+        'b': 'SELECT 1',
+        'c': 'SELECT\n"""\nFROM t',
+        'trail_one_quote': "SELECT '''x'''\\\"",
+        'trail_two_quotes': "SELECT '''x'''\\\"\"",
+        'trail_three_bs': "SELECT '''x'''\\\\\\",
+        'trail_even_bs': "SELECT '''x'''\\\\",
+        'trail_even_one_quote': "SELECT '''x'''\\\\\"",
+        'trail_even_two_quotes': "SELECT '''x'''\\\\\"\"",
+    }
+    config = read_config_file(str(config_file), raise_errors=True)
+    assert config is not None
+    favorites = FavoriteQueries(config, str(config_file))
+    for name, query in queries.items():
+        favorites.save(name, query)
+
+    reloaded = read_config_file(str(config_file), raise_errors=True)
+    assert reloaded is not None
+    reloaded_favorites = FavoriteQueries(reloaded, str(config_file))
+    for name, query in queries.items():
+        assert reloaded_favorites.get(name) == query
+    reloaded_favorites.save('after_reload', 'SELECT 2')
+    final = read_config_file(str(config_file), raise_errors=True)
+    assert final is not None
+    assert final['favorite_queries']['after_reload'] == 'SELECT 2'
+
+
+def test_legacy_trailing_backslash_double_quoted_before_intervening_entries_and_comments() -> None:
+    # Legacy hand-written """...\""" followed by a shorter ''' entry and a multiline ''' entry containing """.
+    shorter_between = (
+        '[favorite_queries]\na = """SELECT \'\'\'x\'\'\'\\"""\nb = \'\'\'SELECT 1\'\'\'\nc = \'\'\'SELECT\n"""\nFROM t\'\'\'\n'
+    )
+    cfg1 = read_config_file(StringIO(shorter_between), raise_errors=True)
+    assert cfg1 is not None
+    assert list(cfg1['favorite_queries'].keys()) == ['a', 'b', 'c']
+    assert cfg1['favorite_queries']['a'] == "SELECT '''x'''\\"
+    assert cfg1['favorite_queries']['b'] == 'SELECT 1'
+    assert cfg1['favorite_queries']['c'] == 'SELECT\n"""\nFROM t'
+
+    # Legacy """...\""" followed by a ''' entry whose inline comment contains """.
+    inline_comment = '[favorite_queries]\na = """SELECT \'\'\'x\'\'\'\\"""\nb = \'\'\'SELECT 1\'\'\' # note about """\n'
+    cfg2 = read_config_file(StringIO(inline_comment), raise_errors=True)
+    assert cfg2 is not None
+    assert list(cfg2['favorite_queries'].keys()) == ['a', 'b']
+    assert cfg2['favorite_queries']['a'] == "SELECT '''x'''\\"
+    assert cfg2['favorite_queries']['b'] == 'SELECT 1'
+
+    # Legacy """...\""" followed by blank lines, comments, and a new section before a multiline ''' entry.
+    with_section = (
+        '[favorite_queries]\na = """SELECT \'\'\'x\'\'\'\\"""\n\n# comment between entries\n[other]\nc = \'\'\'SELECT\n"""\nFROM t\'\'\'\n'
+    )
+    cfg3 = read_config_file(StringIO(with_section), raise_errors=True)
+    assert cfg3 is not None
+    assert cfg3['favorite_queries']['a'] == "SELECT '''x'''\\"
+    assert cfg3['other']['c'] == 'SELECT\n"""\nFROM t'
+
+
+def test_legacy_trailing_backslash_additional_boundary_cases() -> None:
+    # ''' entry containing literal \""" AND inline # comment with """ stays separate.
+    escaped_in_single_with_comment = '[favorite_queries]\na = """SELECT \'\'\'x\'\'\'\\"""\nb = \'\'\'SELECT \\"""\'\'\' # note """\n'
+    cfg1 = read_config_file(StringIO(escaped_in_single_with_comment), raise_errors=True)
+    assert cfg1 is not None
+    assert list(cfg1['favorite_queries'].keys()) == ['a', 'b']
+    assert cfg1['favorite_queries']['a'] == "SELECT '''x'''\\"
+    assert cfg1['favorite_queries']['b'] == 'SELECT \\"""'
+
+    # Single- and double-quoted entries with inline # comment containing """ stay separate.
+    quoted_with_comment = (
+        '[favorite_queries]\n'
+        'a = """SELECT \'\'\'x\'\'\'\\"""\n'
+        'b = "SELECT 1" # note """\n'
+        'c = """SELECT \'\'\'y\'\'\'\\"""\n'
+        "d = 'SELECT 2' # \"\"\"\n"
+    )
+    cfg2 = read_config_file(StringIO(quoted_with_comment), raise_errors=True)
+    assert cfg2 is not None
+    assert list(cfg2['favorite_queries'].keys()) == ['a', 'b', 'c', 'd']
+    assert cfg2['favorite_queries']['b'] == 'SELECT 1'
+    assert cfg2['favorite_queries']['d'] == 'SELECT 2'
+
+    # Intervening unquoted entry and intervening escaped """ entry before a multiline ''' entry stay separate.
+    intervening_entries = (
+        '[favorite_queries]\n'
+        'a = """SELECT \'\'\'x\'\'\'\\"""\n'
+        'b = SELECT 1\n'
+        'c = """has \\""" inside"""\n'
+        "d = '''SELECT\n"
+        '"""\n'
+        "FROM t'''\n"
+    )
+    cfg3 = read_config_file(StringIO(intervening_entries), raise_errors=True)
+    assert cfg3 is not None
+    assert list(cfg3['favorite_queries'].keys()) == ['a', 'b', 'c', 'd']
+    assert cfg3['favorite_queries']['a'] == "SELECT '''x'''\\"
+    assert cfg3['favorite_queries']['b'] == 'SELECT 1'
+    assert cfg3['favorite_queries']['c'] == 'has """ inside'
+    assert cfg3['favorite_queries']['d'] == 'SELECT\n"""\nFROM t'
+
+    # An escaped """ multiline value containing an unquoted key=value ending in """ stays one entry.
+    unquoted_close = '[favorite_queries]\na = """foo \\"""\nbar = baz"""\n'
+    cfg4 = read_config_file(StringIO(unquoted_close), raise_errors=True)
+    assert cfg4 is not None
+    assert list(cfg4['favorite_queries'].keys()) == ['a']
+    assert cfg4['favorite_queries']['a'] == 'foo """\nbar = baz'
+
+    # An escaped """ multiline value containing an unterminated ''' or """ line before closing stays one entry.
+    unterminated_single = '[favorite_queries]\na = """foo \\"""\nb = \'\'\'unterminated\nend"""\n'
+    cfg5 = read_config_file(StringIO(unterminated_single), raise_errors=True)
+    assert cfg5 is not None
+    assert list(cfg5['favorite_queries'].keys()) == ['a']
+
+    # Intervening escaped multiline """ entry (opening line b = """ + escaped \""" on continuation) stays separate.
+    escaped_multiline_double = '[favorite_queries]\na = """SELECT \'\'\'x\'\'\'\\"""\nb = """\nfoo \\""" bar\nbaz"""\n'
+    cfg6 = read_config_file(StringIO(escaped_multiline_double), raise_errors=True)
+    assert cfg6 is not None
+    assert list(cfg6['favorite_queries'].keys()) == ['a', 'b']
+    assert cfg6['favorite_queries']['a'] == "SELECT '''x'''\\"
+    assert cfg6['favorite_queries']['b'] == '\nfoo """ bar\nbaz'
+
+    # An escaped """ multiline value ending at a line that looks like an unterminated b = """ stays one entry.
+    unterminated_double = '[favorite_queries]\na = """foo \\"""\nb = """\n'
+    cfg6b = read_config_file(StringIO(unterminated_double), raise_errors=True)
+    assert cfg6b is not None
+    assert list(cfg6b['favorite_queries'].keys()) == ['a']
+
+    # Isolated no-whitespace #""" after ''' inside an escaped multiline """ value stays one entry.
+    no_space_comment = '[favorite_queries]\na = """foo \\"""\nb = \'\'\'SELECT 1\'\'\'#"""\n'
+    cfg7 = read_config_file(StringIO(no_space_comment), raise_errors=True)
+    assert cfg7 is not None
+    assert list(cfg7['favorite_queries'].keys()) == ['a']
