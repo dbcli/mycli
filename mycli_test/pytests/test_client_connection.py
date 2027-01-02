@@ -1266,8 +1266,11 @@ def test_connect_does_not_retry_without_ssl_when_server_is_verified(verify_defau
     client = DummyClient(config={'connection': {'default_ssl_verify_server_cert': verify_default}})
     FakeSQLExecute.effects = [op_error(client_connection.HANDSHAKE_ERROR), None]
 
+    ssl_arg: dict[str, Any] = {'mode': 'auto'}
+    if verify_default == 'False':
+        ssl_arg['check_hostname'] = True
     with pytest.raises(SystemExit) as excinfo:
-        client.connect(host='db', port=3307, ssl={'mode': 'auto', 'check_hostname': verify_default == 'False'})
+        client.connect(host='db', port=3307, ssl=ssl_arg)
 
     assert excinfo.value.code == 1
     assert [call['ssl'] for call in FakeSQLExecute.calls] == [{'mode': 'auto', 'check_hostname': True}]
@@ -1335,8 +1338,8 @@ def test_connect_applies_documented_ssl_defaults(monkeypatch: pytest.MonkeyPatch
         }
     )
 
-    # False is what the CLI passes when --ssl-verify-server-cert was omitted.
-    client.connect(host='db', port=3307, ssl={'mode': 'on', 'check_hostname': False})
+    # Omitting check_hostname lets default_ssl_verify_server_cert apply.
+    client.connect(host='db', port=3307, ssl={'mode': 'on'})
 
     assert FakeSQLExecute.calls[-1]['ssl'] == {
         'mode': 'on',
@@ -1415,7 +1418,7 @@ def test_connect_rejects_unknown_default_ssl_verify_server_cert() -> None:
     )
 
     with pytest.raises(SystemExit):
-        client.connect(host='db', port=3307, ssl={'mode': 'on', 'check_hostname': False})
+        client.connect(host='db', port=3307, ssl={'mode': 'on'})
 
     assert FakeSQLExecute.calls == []
     assert client.echo_calls[-1][0][0] == 'Error: Invalid config option: default_ssl_verify_server_cert must be a boolean.'
@@ -1445,6 +1448,36 @@ def test_connect_ignores_blank_ssl_defaults() -> None:
     client.connect(host='db', port=3307, ssl={'mode': 'auto', 'check_hostname': False})
 
     assert FakeSQLExecute.calls[-1]['ssl'] == {'mode': 'auto', 'capath': '/legacy/capath', 'check_hostname': False}
+
+
+@pytest.mark.parametrize('default_verify', ['True', 'yes'])
+def test_connect_allows_explicit_check_hostname_false_to_override_config_default(default_verify: str) -> None:
+    client = DummyClient(
+        config={
+            'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
+            'connection': {'default_ssl_verify_server_cert': default_verify},
+        }
+    )
+
+    client.connect(host='db', port=3307, ssl={'mode': 'on', 'check_hostname': False})
+
+    assert FakeSQLExecute.calls[-1]['ssl'] == {'mode': 'on', 'check_hostname': False}
+
+
+def test_connect_treats_blank_default_ssl_verify_server_cert_as_false() -> None:
+    client = DummyClient(
+        config={
+            'main': {'password_sources': KNOWN_PASSWORD_SOURCES},
+            'connection': {
+                'default_ssl_ca': '/ca.pem',
+                'default_ssl_verify_server_cert': '',
+            },
+        }
+    )
+
+    client.connect(host='db', port=3307, ssl={'mode': 'on'})
+
+    assert FakeSQLExecute.calls[-1]['ssl'] == {'mode': 'on', 'ca': '/ca.pem', 'check_hostname': False}
 
 
 def test_connect_exits_when_ssl_retry_also_fails() -> None:

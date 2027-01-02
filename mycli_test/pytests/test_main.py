@@ -2768,3 +2768,37 @@ def test_preprocess_cli_args_returns_cli_verbosity(verbose: int, quiet: bool, ex
     cli_args.quiet = quiet
 
     assert preprocess_cli_args(cli_args, valid_connection_scheme) == expected
+
+
+@pytest.mark.parametrize(('value', 'expected'), [('AUTO', 'auto'), ('On', 'on'), ('OFF', 'off'), ('on', 'on')])
+def test_cli_accepts_ssl_mode_case_insensitively(monkeypatch: pytest.MonkeyPatch, value: str, expected: str) -> None:
+    captured: list[CliArgs] = []
+    monkeypatch.setattr(mycli.main, 'run_from_cli_args', lambda cli_args, **_kwargs: captured.append(cli_args))
+
+    result = CliRunner().invoke(click_entrypoint, ['--ssl-mode', value])
+
+    assert result.exit_code == 0
+    assert captured[-1].ssl_mode == expected
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [('AUTO', 'auto'), ('True', 'true'), ('FALSE', 'false'), ('Reset', 'reset'), ('auto', 'auto')],
+)
+def test_cli_accepts_use_keyring_case_insensitively(monkeypatch: pytest.MonkeyPatch, value: str, expected: str) -> None:
+    captured: list[CliArgs] = []
+    monkeypatch.setattr(mycli.main, 'run_from_cli_args', lambda cli_args, **_kwargs: captured.append(cli_args))
+
+    result = CliRunner().invoke(click_entrypoint, ['--use-keyring', value])
+
+    assert result.exit_code == 0
+    assert captured[-1].use_keyring == expected
+
+
+@pytest.mark.parametrize('args', [['--ssl-mode', 'REQUIRED'], ['--use-keyring', 'YES']])
+def test_cli_rejects_invalid_ssl_mode_and_use_keyring(monkeypatch: pytest.MonkeyPatch, args: list[str]) -> None:
+    monkeypatch.setattr(mycli.main, 'run_from_cli_args', lambda _cli_args, **_kwargs: pytest.fail('Should fail during CLI parsing.'))
+
+    result = CliRunner().invoke(click_entrypoint, args)
+
+    assert result.exit_code == 2
