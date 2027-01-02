@@ -183,10 +183,10 @@ source = ['mycli']
 
 [tool.towncrier]
 name = 'mycli'
-directory = 'changelog.d'
+directory = 'doc/changelog.d'
 filename = 'changelog.md'
 title_format = '# v{version} ({project_date})'
-template = 'changelog.d/asterisk_bullets_template.md'
+template = 'doc/changelog.d/asterisk_bullets_template.md'
 ignore = ['asterisk_bullets_template.md', '*~']
 
 # The leading numbers are an annoying hack.

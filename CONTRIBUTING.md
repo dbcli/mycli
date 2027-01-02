@@ -152,7 +152,7 @@ answer is always "yes".
 # GitHub PR checklist
 
  * add your name to the `mycli/AUTHORS.txt` file (or make sure it is already there)
- * include a changelog entry file under `changelog.d/`, created by running a command like
+ * include a changelog entry file under `doc/changelog.d/`, created by running a command like
     ```bash
     uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
     ```
@@ -202,12 +202,12 @@ We create a new [release](https://github.com/dbcli/mycli/releases) in GitHub. Th
 
 Steps to create a release:
 
- * Choose a new version number.  Bump the feature version if there are new features pending in `changelog.d/`, otherwise only bump the patch version.
+ * Choose a new version number.  Bump the feature version if there are new features pending in `doc/changelog.d/`, otherwise only bump the patch version.
  * Generate a new section at the top of `changelog.md` by running the command
    ```bash
    uv run towncrier build --version <new-version-without-leading-v>
    ```
-   which will also clean up pending files in `changelog.d/`, and stage changes with git.  The `towncrier` command requires a numeric version with no leading `v`.
+   which will also clean up pending files in `doc/changelog.d/`, and stage changes with git.  The `towncrier` command requires a numeric version with no leading `v`.
  * PR and merge those changes.
  * Navigate to https://github.com/dbcli/mycli/releases/new .
  * Press "Select Tag" and enter the new version number.  It should be the same as in `changelog.md`, WITH a leading `v`.  It should not already exist as a tag.

@@ -7,8 +7,8 @@ Rich MySQL terminal client with auto-completion, syntax highlighting, and datafr
     /                                                     # repository root
     ├── .github/                                          # GitHub Actions and configuration
     ├── pyproject.toml                                    # project configuration
-    ├── changelog.d/                                      # descriptions of individual changes which are still unreleased
     ├── doc/                                              # documentation
+    ├── doc/changelog.d/                                  # descriptions of individual changes which are still unreleased
     ├── doc/cookbook.md                                   # recipes for how to configure and use mycli
     ├── doc/key_bindings.md                               # documentation of key binding behaviors
     ├── doc/known_bugs.md                                 # documentation of known bugs and limitations
@@ -157,7 +157,7 @@ When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.
 
  * Run any suggested commands in the list with checkboxes.
  * Add new author names to `mycli/AUTHORS.txt`.
- * Include a changelog entry file under `changelog.d/`, created by running a command like
+ * Include a changelog entry file under `doc/changelog.d/`, created by running a command like
     ```bash
     uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
     ```
