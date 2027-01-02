@@ -96,6 +96,14 @@ def test_normalize_ssl_mode_accepts_known_values(ssl_mode: str) -> None:
     assert normalize_ssl_mode(config, config_wo) == (ssl_mode, None)
 
 
+@pytest.mark.parametrize(('raw', 'expected'), [('AUTO', 'auto'), ('On', 'on'), ('ON', 'on'), ('OFF', 'off')])
+def test_normalize_ssl_mode_accepts_known_values_case_insensitively(raw: str, expected: str) -> None:
+    config = ConfigObj({'main': {}, 'connection': {'default_ssl_mode': raw}})
+    config_wo = ConfigObj({'main': {}, 'connection': {}})
+
+    assert normalize_ssl_mode(config, config_wo) == (expected, None)
+
+
 def test_normalize_ssl_mode_falls_back_to_connection_default() -> None:
     config = ConfigObj({'main': {'ssl_mode': ''}, 'connection': {'default_ssl_mode': 'on'}})
     config_wo = ConfigObj({'main': {}, 'connection': {}})

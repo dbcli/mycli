@@ -1028,7 +1028,7 @@ def test_boundary_option_reaches_connect(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
             self.destructive_keywords = []
 
@@ -1078,7 +1078,7 @@ def test_dsn(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = "auto"
+            self.default_ssl_mode = "auto"
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1340,7 +1340,7 @@ def test_mysql_dsn_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1395,7 +1395,7 @@ def test_password_option_uses_cleartext_value(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1474,7 +1474,7 @@ def test_password_option_overrides_password_file_and_mysql_pwd(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1545,7 +1545,7 @@ def test_password_file_option_reads_password(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1629,7 +1629,7 @@ def test_username_option_and_mysql_user_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1704,7 +1704,7 @@ def test_host_option_and_mysql_host_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1775,7 +1775,7 @@ def test_hostname_option_alias(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1832,7 +1832,7 @@ def test_port_option_and_mysql_tcp_port_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1903,7 +1903,7 @@ def test_socket_option_and_mysql_unix_socket_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1972,7 +1972,7 @@ def test_mysql_user_envvar_overrides_dsn_resolution(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -2117,7 +2117,7 @@ def noninteractive_mock_mycli(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
             self.config_without_package_defaults = {'connection': {}}
 
@@ -2768,3 +2768,37 @@ def test_preprocess_cli_args_returns_cli_verbosity(verbose: int, quiet: bool, ex
     cli_args.quiet = quiet
 
     assert preprocess_cli_args(cli_args, valid_connection_scheme) == expected
+
+
+@pytest.mark.parametrize(('value', 'expected'), [('AUTO', 'auto'), ('On', 'on'), ('OFF', 'off'), ('on', 'on')])
+def test_cli_accepts_ssl_mode_case_insensitively(monkeypatch: pytest.MonkeyPatch, value: str, expected: str) -> None:
+    captured: list[CliArgs] = []
+    monkeypatch.setattr(mycli.main, 'run_from_cli_args', lambda cli_args, **_kwargs: captured.append(cli_args))
+
+    result = CliRunner().invoke(click_entrypoint, ['--ssl-mode', value])
+
+    assert result.exit_code == 0
+    assert captured[-1].ssl_mode == expected
+
+
+@pytest.mark.parametrize(
+    ('value', 'expected'),
+    [('AUTO', 'auto'), ('True', 'true'), ('FALSE', 'false'), ('Reset', 'reset'), ('auto', 'auto')],
+)
+def test_cli_accepts_use_keyring_case_insensitively(monkeypatch: pytest.MonkeyPatch, value: str, expected: str) -> None:
+    captured: list[CliArgs] = []
+    monkeypatch.setattr(mycli.main, 'run_from_cli_args', lambda cli_args, **_kwargs: captured.append(cli_args))
+
+    result = CliRunner().invoke(click_entrypoint, ['--use-keyring', value])
+
+    assert result.exit_code == 0
+    assert captured[-1].use_keyring == expected
+
+
+@pytest.mark.parametrize('args', [['--ssl-mode', 'REQUIRED'], ['--use-keyring', 'YES']])
+def test_cli_rejects_invalid_ssl_mode_and_use_keyring(monkeypatch: pytest.MonkeyPatch, args: list[str]) -> None:
+    monkeypatch.setattr(mycli.main, 'run_from_cli_args', lambda _cli_args, **_kwargs: pytest.fail('Should fail during CLI parsing.'))
+
+    result = CliRunner().invoke(click_entrypoint, args)
+
+    assert result.exit_code == 2

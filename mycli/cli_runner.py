@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import click
 
 from mycli.config import str_to_bool
-from mycli.constants import EMPTY_PASSWORD_FLAG_SENTINEL, KNOWN_DSN_QUERY_PARAMS, SQL_FILE_ENCODING
+from mycli.constants import EMPTY_PASSWORD_FLAG_SENTINEL, KNOWN_DSN_QUERY_PARAMS, SQL_FILE_ENCODING, VALID_TLS_VERSIONS
 from mycli.main_modes.batch import (
     main_batch_from_stdin,
     main_batch_with_progress_bar,
@@ -380,8 +380,13 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
         if params := dsn_params.get('ssl_cipher'):
             cli_args.ssl_cipher = cli_args.ssl_cipher or params[0]
             cli_args.ssl_mode = cli_args.ssl_mode or 'on'
-        if params := dsn_params.get('tls_version'):
-            cli_args.tls_version = cli_args.tls_version or params[0]
+        if (params := dsn_params.get('tls_version')) and params[0]:
+            if not cli_args.tls_version:
+                tls_version = next((v for v in VALID_TLS_VERSIONS if v.lower() == params[0].lower()), None)
+                if tls_version is None:
+                    click.secho('Error: Invalid DSN URI: tls_version must be TLSv1, TLSv1.1, TLSv1.2 or TLSv1.3', err=True, fg='red')
+                    sys.exit(1)
+                cli_args.tls_version = tls_version
             cli_args.ssl_mode = cli_args.ssl_mode or 'on'
         if params := dsn_params.get('ssl_verify_server_cert'):
             if not cli_args.ssl_verify_server_cert and params[0]:
@@ -430,7 +435,8 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
         sys.exit(1)
 
     keepalive_ticks = cli_args.keepalive_ticks if cli_args.keepalive_ticks is not None else mycli.default_keepalive_ticks
-    ssl_mode = cli_args.ssl_mode or mycli.ssl_mode
+    ssl_mode = cli_args.ssl_mode or mycli.default_ssl_mode
+    mycli.requested_ssl_mode = ssl_mode
 
     if ssl_mode in ("auto", "on"):
         if cli_args.socket and ssl_mode == 'auto':

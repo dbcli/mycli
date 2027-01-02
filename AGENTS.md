@@ -7,6 +7,7 @@ Rich MySQL terminal client with auto-completion, syntax highlighting, and datafr
     /                                                     # repository root
     ├── .github/                                          # GitHub Actions and configuration
     ├── pyproject.toml                                    # project configuration
+    ├── changelog.d/                                      # descriptions of individual changes which are still unreleased
     ├── doc/                                              # documentation
     ├── doc/cookbook.md                                   # recipes for how to configure and use mycli
     ├── doc/key_bindings.md                               # documentation of key binding behaviors
@@ -156,9 +157,23 @@ When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.
 
  * Run any suggested commands in the list with checkboxes.
  * Add new author names to `mycli/AUTHORS.txt`.
- * Add a new entry to `changelog.md`, keeping the entry under 100 characters,
-   appending each new entry to the _end_ of the relevant section.  Avoid
-   prepending new entries to the start of a section.
+ * Include a changelog entry file under `changelog.d/`, created by running a command like
+    ```bash
+    uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
+    ```
+   where:
+    * the `--content` argument is concise, preferably under 100 characters, beginning with a
+      capital letter and ending with a period.
+    * the filename argument determines the category of the contribution, with the possible values
+        * `+.01_breaking_changes`
+        * `+.02_features`
+        * `+.03_bug_fixes`
+        * `+.04_documentation`
+        * `+.05_internal`
+ * Do not alter the toplevel file `changelog.md`.
+
+The content of the new changelog entry may use Markdown conventions such as
+backticks.
 
 When opening a PR via automation, do not generate agentic text for the
 "Motivation" section in the pull request template.  Leave that empty for a
