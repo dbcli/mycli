@@ -1,9 +1,15 @@
 name: Doc Check
 
 on:
-  pull_request
-  # unlike other workflows, Doc Check doesn't exclude doc files, and will
-  # run on documentation-only pull requests.
+  pull_request:
+    # Doc Check has different paths-ignore than other workflows.
+    # Though the "towncrier check" mechanism will already skip testing PRs which
+    # touch the toplevel changelog.md, ignoring it here should speed up CI for
+    # the changelog-only PRs made to prepare for a release.  And the only
+    # purpose for this setting is to speed up that case.
+    paths-ignore:
+      - 'changelog.md'
+      - 'changelog.d/*.md'
 
 jobs:
   typecheck:
