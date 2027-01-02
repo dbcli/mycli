@@ -1853,7 +1853,7 @@ def test_run_from_cli_args_rejects_malformed_dsn_uri(monkeypatch: pytest.MonkeyP
 
 @pytest.mark.parametrize(
     ('value', 'expected'),
-    [('true', True), ('True', True), ('1', True), ('on', True), ('false', False), ('0', False), ('off', False), ('', False)],
+    [('true', True), ('True', True), ('1', True), ('on', True), ('false', False), ('0', False), ('off', False)],
 )
 def test_run_from_cli_args_reads_dsn_ssl_verify_server_cert(monkeypatch: pytest.MonkeyPatch, value: str, expected: bool) -> None:
     cli_args = make_cli_args()
@@ -1940,7 +1940,7 @@ def test_run_from_cli_args_normalizes_dsn_tls_version_case(monkeypatch: pytest.M
 
     run_with_client(monkeypatch, cli_args, client)
 
-    assert client.connect_calls[-1]['ssl'] == {'mode': 'on', 'tls_version': expected, 'check_hostname': False}
+    assert client.connect_calls[-1]['ssl'] == {'mode': 'on', 'tls_version': expected}
 
 
 @pytest.mark.parametrize('value', ['SSLv3', 'TLSv1.4', '1.3', 'invalid'])
@@ -1978,4 +1978,36 @@ def test_run_from_cli_args_prefers_cli_tls_version_over_dsn(monkeypatch: pytest.
 
     run_with_client(monkeypatch, cli_args, client)
 
-    assert client.connect_calls[-1]['ssl'] == {'mode': 'on', 'tls_version': 'TLSv1.3', 'check_hostname': False}
+    assert client.connect_calls[-1]['ssl'] == {'mode': 'on', 'tls_version': 'TLSv1.3'}
+
+
+def test_run_from_cli_args_omits_check_hostname_when_ssl_verify_server_cert_is_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.ssl_mode = 'on'
+    client = DummyMyCli()
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['ssl'] == {'mode': 'on'}
+
+
+def test_run_from_cli_args_prefers_cli_ssl_verify_server_cert_over_dsn_false(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.ssl_verify_server_cert = True
+    cli_args.dsn = 'mysql://user:pass@host/db?ssl_verify_server_cert=false'
+    client = DummyMyCli()
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['ssl'] == {'mode': 'on', 'check_hostname': True}
+
+
+def test_run_from_cli_args_ignores_blank_dsn_ssl_verify_server_cert(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = 'mysql://user:pass@host/db?ssl_verify_server_cert='
+    client = DummyMyCli()
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert cli_args.ssl_verify_server_cert is None
+    assert client.connect_calls[-1]['ssl'] is None

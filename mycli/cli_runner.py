@@ -388,8 +388,8 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
                     sys.exit(1)
                 cli_args.tls_version = tls_version
             cli_args.ssl_mode = cli_args.ssl_mode or 'on'
-        if params := dsn_params.get('ssl_verify_server_cert'):
-            if not cli_args.ssl_verify_server_cert and params[0]:
+        if (params := dsn_params.get('ssl_verify_server_cert')) and params[0]:
+            if cli_args.ssl_verify_server_cert is None:
                 try:
                     cli_args.ssl_verify_server_cert = str_to_bool(params[0])
                 except ValueError:
