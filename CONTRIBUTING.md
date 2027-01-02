@@ -157,7 +157,7 @@ readlink -f $(which ex)
         * `+.04_documentation`
         * `+.05_internal`
 
-   The new changelog entry can also be created by hand, but must be a single file following the same
+   The new changelog entry can also be created by hand, but it must be a single file following the same
    conventions as the [towncrier](https://towncrier.readthedocs.io/en/stable/cli.html) command.
 
    Note that the `--content` argument is subject to the quoting rules of your shell: for instance,
@@ -173,6 +173,12 @@ readlink -f $(which ex)
     ```bash
     uv run ruff check && uv run ruff format && uv run mypy --install-types .
     ```
+
+
+### See Also
+
+See also the file `AGENTS.md`, which contains many guidelines for the repo.
+It may be useful reading for humans, too!
 
 
 ## Releasing a New Version of Mycli (For Maintainers)
