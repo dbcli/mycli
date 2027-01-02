@@ -149,7 +149,8 @@ readlink -f $(which ex)
     uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
     ```
    where:
-    * the `--content` argument is concise, preferably under 100 characters
+    * the `--content` argument is concise, preferably under 100 characters, beginning with a capital letter
+     and ending with a period
     * the filename template argument determines the category of the contribution, with the possible values
         * `+.01_breaking_changes`
         * `+.02_features`
@@ -159,6 +160,8 @@ readlink -f $(which ex)
 
    The new changelog entry can also be created by hand, but it must be a single file following the same
    conventions as the [towncrier](https://towncrier.readthedocs.io/en/stable/cli.html) command.
+
+   The content of the new changelog entry may use Markdown conventions such as backticks.
 
    Note that the `--content` argument is subject to the quoting rules of your shell: for instance,
    generally, single-quote characters can't be placed within the outer single-quote delimiters in
