@@ -27,6 +27,7 @@ from mycli.cli_runner import run_from_cli_args
 from mycli.constants import (
     DEFAULT_PROMPT,
     EMPTY_PASSWORD_FLAG_SENTINEL,
+    VALID_TLS_VERSIONS,
 )
 from mycli.packages.utils.cli_utils import filtered_sys_argv
 
@@ -123,7 +124,7 @@ class CliArgs:
         help='"vault kv get" integration: field containing the username.',
     )
     ssl_mode: str = clickdc.option(
-        type=click.Choice(['auto', 'on', 'off']),
+        type=click.Choice(['auto', 'on', 'off'], case_sensitive=False),
         help='Set desired SSL behavior. auto=preferred if TCP/IP, on=required, off=off.',
     )
     ssl_ca: str | None = clickdc.option(
@@ -147,11 +148,12 @@ class CliArgs:
         help='SSL cipher to use.',
     )
     tls_version: str | None = clickdc.option(
-        type=click.Choice(['TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3'], case_sensitive=False),
+        type=click.Choice(VALID_TLS_VERSIONS, case_sensitive=False),
         help='TLS protocol version for secure connection.',
     )
-    ssl_verify_server_cert: bool = clickdc.option(
+    ssl_verify_server_cert: bool | None = clickdc.option(
         is_flag=True,
+        default=None,
         help=("""Verify server's "Common Name" in its cert against hostname used when connecting."""),
     )
     verbose: int = clickdc.option(
@@ -300,7 +302,7 @@ class CliArgs:
         help='Show progress on the standard error with --batch.',
     )
     use_keyring: str | None = clickdc.option(
-        type=click.Choice(['auto', 'true', 'false', 'reset']),
+        type=click.Choice(['auto', 'true', 'false', 'reset'], case_sensitive=False),
         default=None,
         help='Store and retrieve passwords from the system keyring. auto means true, unless within an SSH connection.',
     )

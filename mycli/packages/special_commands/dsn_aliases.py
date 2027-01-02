@@ -38,9 +38,9 @@ def _query_value(value: Any) -> str:
     return str(value)
 
 
-def _is_unset_query_value(value: Any) -> bool:
+def _is_unset_query_value(value: Any, *, false_means_set: bool = False) -> bool:
     # Compare False by identity: 0 == False, but keepalive_ticks=0 is a real setting.
-    return value is None or value == '' or value is False
+    return value is None or value == '' or (not false_means_set and value is False)
 
 
 class DsnAliases:
@@ -165,12 +165,16 @@ Examples:
         })
         ssl = sql_execute.ssl or {}
         query_params.update({query_param: ssl.get(ssl_key) for query_param, ssl_key in SSL_QUERY_PARAMS.items()})
+        # Auto mode over a local socket turns check_hostname off without the user asking.
+        if getattr(sql_execute, 'socket', None) and ssl.get('mode') == 'auto' and query_params.get('ssl_verify_server_cert') is False:
+            query_params['ssl_verify_server_cert'] = None
 
         defaults = self._query_param_defaults()
         more_params = [
             (key, _query_value(query_params[key]))
             for key in sorted(KNOWN_DSN_QUERY_PARAMS)
-            if not _is_unset_query_value(query_params.get(key)) and _query_value(query_params[key]) != _query_value(defaults.get(key, ''))
+            if not _is_unset_query_value(query_params.get(key), false_means_set=key == 'ssl_verify_server_cert')
+            and _query_value(query_params[key]) != _query_value(defaults.get(key, ''))
         ]
         return urlunsplit(parsed._replace(query=urlencode(more_params)))
 

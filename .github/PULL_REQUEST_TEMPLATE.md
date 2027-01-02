@@ -10,7 +10,7 @@
 ## Checklist
 <!--- We appreciate your help and want to give you credit. Place an `x` in the boxes below as you complete them. -->
 - [ ] I included a Motivation above, written by hand.
-- [ ] I added a changelog entry file under `changelog.d/` by running a command like
+- [ ] I added a changelog entry file under `doc/changelog.d/` by running a command like
     ```bash
     uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
     ```
