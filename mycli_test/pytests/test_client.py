@@ -195,7 +195,7 @@ def test_init_reports_invalid_ssl_mode(monkeypatch: pytest.MonkeyPatch, tmp_path
 
     cli = MyCli(myclirc=myclirc)
 
-    assert cli.ssl_mode == 'auto'
+    assert cli.default_ssl_mode == 'auto'
     assert echo_calls == [('Invalid config option provided for ssl_mode (invalid); using auto.', {'err': True, 'fg': 'red'})]
 
 

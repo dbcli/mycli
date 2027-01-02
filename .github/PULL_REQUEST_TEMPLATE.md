@@ -10,7 +10,10 @@
 ## Checklist
 <!--- We appreciate your help and want to give you credit. Place an `x` in the boxes below as you complete them. -->
 - [ ] I included a Motivation above, written by hand.
-- [ ] I added this contribution to the `changelog.md` file.
+- [ ] I added a changelog entry file under `changelog.d/` by running a command like
+    ```bash
+    uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
+    ```
 - [ ] I added my name to the `mycli/AUTHORS.txt` file (or it's already there).
 - [ ] To lint and format the code, I ran
     ```bash

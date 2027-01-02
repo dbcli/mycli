@@ -1,0 +1,27 @@
+name: Doc Check
+
+on:
+  pull_request:
+    # Doc Check has different paths-ignore than other workflows.
+    # Though the "towncrier check" mechanism will already skip testing PRs which
+    # touch the toplevel changelog.md, ignoring it here should speed up CI for
+    # the changelog-only PRs made to prepare for a release.  And the only
+    # purpose for this setting is to speed up that case.
+    paths-ignore:
+      - 'changelog.md'
+      - 'changelog.d/*.md'
+
+jobs:
+  typecheck:
+    name: Doc Check
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Check out Git Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # "towncrier check" needs every branch for its analysis
+          fetch-depth: 0
+
+      - name: Doc Check Action
+        uses: ./.github/actions/doc_check

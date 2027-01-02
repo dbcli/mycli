@@ -1028,7 +1028,7 @@ def test_boundary_option_reaches_connect(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
             self.destructive_keywords = []
 
@@ -1078,7 +1078,7 @@ def test_dsn(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = "auto"
+            self.default_ssl_mode = "auto"
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1340,7 +1340,7 @@ def test_mysql_dsn_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1395,7 +1395,7 @@ def test_password_option_uses_cleartext_value(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1474,7 +1474,7 @@ def test_password_option_overrides_password_file_and_mysql_pwd(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1545,7 +1545,7 @@ def test_password_file_option_reads_password(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1629,7 +1629,7 @@ def test_username_option_and_mysql_user_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1704,7 +1704,7 @@ def test_host_option_and_mysql_host_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1775,7 +1775,7 @@ def test_hostname_option_alias(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1832,7 +1832,7 @@ def test_port_option_and_mysql_tcp_port_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1903,7 +1903,7 @@ def test_socket_option_and_mysql_unix_socket_envvar(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -1972,7 +1972,7 @@ def test_mysql_user_envvar_overrides_dsn_resolution(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
 
         def connect(self, **args):
@@ -2117,7 +2117,7 @@ def noninteractive_mock_mycli(monkeypatch):
             self.destructive_warning = False
             self.main_formatter = Formatter()
             self.redirect_formatter = Formatter()
-            self.ssl_mode = 'auto'
+            self.default_ssl_mode = 'auto'
             self.default_keepalive_ticks = 0
             self.config_without_package_defaults = {'connection': {}}
 
