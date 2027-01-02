@@ -640,6 +640,7 @@ def test_dsn_more_keeps_non_default_ssl_mode_without_ssl(
         ('True', {'mode': 'on', 'check_hostname': False}, None, [('ssl_mode', 'on'), ('ssl_verify_server_cert', 'false')]),
         ('True', {'mode': 'auto', 'check_hostname': False}, None, [('ssl_verify_server_cert', 'false')]),
         ('True', {'mode': 'auto', 'check_hostname': False}, '/tmp/mysql.sock', []),
+        ('False', {'mode': 'auto', 'check_hostname': True}, '/tmp/mysql.sock', [('ssl_verify_server_cert', 'true')]),
         ('True', {}, None, []),
         ('False', {'mode': 'on', 'check_hostname': False}, None, [('ssl_mode', 'on')]),
         ('True', {'mode': 'on', 'capath': False, 'check_hostname': False}, None, [('ssl_mode', 'on'), ('ssl_verify_server_cert', 'false')]),
