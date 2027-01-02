@@ -275,15 +275,17 @@ class ClientConnectionMixin:
                 cipher = connection.get('default_ssl_cipher')
                 if isinstance(cipher, str) and cipher.strip():
                     ssl_config['cipher'] = cipher
-            # --ssl-verify-server-cert is a flag, so False means it was omitted.
-            verify_server = connection.get('default_ssl_verify_server_cert')
-            if not ssl_config.get('check_hostname') and verify_server:
-                try:
-                    if str_to_bool(verify_server):
-                        ssl_config['check_hostname'] = True
-                except (TypeError, ValueError):
-                    self.echo('Error: Invalid config option: default_ssl_verify_server_cert must be a boolean.', err=True, fg='red')
-                    sys.exit(1)
+            # Apply config default only when neither CLI nor DSN set check_hostname.
+            if ssl_config.get('check_hostname') is None and 'default_ssl_verify_server_cert' in connection:
+                verify_server = connection['default_ssl_verify_server_cert']
+                if verify_server in (None, ''):
+                    ssl_config['check_hostname'] = False
+                else:
+                    try:
+                        ssl_config['check_hostname'] = str_to_bool(verify_server)
+                    except (TypeError, ValueError):
+                        self.echo('Error: Invalid config option: default_ssl_verify_server_cert must be a boolean.', err=True, fg='red')
+                        sys.exit(1)
             # Legacy key. default_ssl_capath above wins when both are set.
             if 'default_ssl_ca_path' in connection and not ssl_config.get('capath'):
                 legacy_ca_path = connection['default_ssl_ca_path']

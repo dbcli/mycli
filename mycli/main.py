@@ -151,8 +151,9 @@ class CliArgs:
         type=click.Choice(VALID_TLS_VERSIONS, case_sensitive=False),
         help='TLS protocol version for secure connection.',
     )
-    ssl_verify_server_cert: bool = clickdc.option(
+    ssl_verify_server_cert: bool | None = clickdc.option(
         is_flag=True,
+        default=None,
         help=("""Verify server's "Common Name" in its cert against hostname used when connecting."""),
     )
     verbose: int = clickdc.option(
