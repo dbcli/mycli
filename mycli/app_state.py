@@ -41,10 +41,12 @@ def normalize_ssl_mode(
 
     if not ssl_mode and 'default_ssl_mode' in config['connection']:
         ssl_mode = config['connection']['default_ssl_mode']
-    if ssl_mode not in ('auto', 'on', 'off', None):
+    if isinstance(ssl_mode, str) and (normalized := ssl_mode.lower()) in ('auto', 'on', 'off'):
+        return normalized, error_notice
+    if ssl_mode is not None:
         error_notice = f'Invalid config option provided for ssl_mode ({ssl_mode}); using auto.'
         return 'auto', error_notice
-    return ssl_mode, error_notice
+    return None, error_notice
 
 
 def normalize_image_protocol(image_protocol: str | None) -> tuple[ImageProtocol, str | None]:
