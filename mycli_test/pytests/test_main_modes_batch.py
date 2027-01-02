@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from io import BytesIO, TextIOWrapper
+from io import BytesIO, StringIO, TextIOWrapper
 import os
 from pathlib import Path
 import sys
@@ -14,6 +14,7 @@ import pytest
 
 import mycli.cli_runner as cli_runner
 import mycli.main_modes.batch as batch_mode
+from mycli.packages.sql_result.sql_result import SQLResult
 import mycli_test.pytests.test_main as test_main_module
 import mycli_test.utils as test_utils
 
@@ -52,13 +53,16 @@ class DummyMyCli:
         self.logger = DummyLogger()
         self.run_query_error = run_query_error
         self.ran_queries: list[tuple[str, str | TextIOWrapper | None, bool]] = []
+        self.used_formats: list[str | None] = []
 
     def run_query(
         self, query: str, checkpoint: str | TextIOWrapper | None = None, new_line: bool = True, raise_on_error: bool = False
-    ) -> None:
+    ) -> list[SQLResult]:
         if self.run_query_error is not None:
             raise self.run_query_error
         self.ran_queries.append((query, checkpoint, new_line))
+        self.used_formats.append(self.main_formatter.format_name)
+        return [SQLResult(header=['1'])] if query.startswith('select') else [SQLResult(status='Query OK')]
 
 
 class DummyFile:
@@ -136,8 +140,9 @@ def dispatch_batch_statements(
     cli_args: DummyCliArgs,
     statements: str,
     batch_counter: int,
-) -> None:
-    batch_mode.dispatch_batch_statements(cast(Any, mycli), cast(Any, cli_args), statements, batch_counter)
+    header_printed: bool = False,
+) -> bool:
+    return batch_mode.dispatch_batch_statements(cast(Any, mycli), cast(Any, cli_args), statements, batch_counter, header_printed)
 
 
 def main_batch_with_progress_bar(mycli: DummyMyCli, cli_args: DummyCliArgs) -> int:
@@ -408,30 +413,42 @@ def test_replay_checkpoint_file_marks_progress_failed_for_open_errors(monkeypatc
 
 
 @pytest.mark.parametrize(
-    ('format_name', 'batch_counter', 'expected'),
+    ('format_name', 'header_printed', 'expected'),
     (
-        ('csv', 1, 'csv-noheader'),
-        ('tsv', 1, 'tsv_noheader'),
-        ('table', 1, 'ascii'),
-        ('vertical', 1, 'tsv'),
-        ('csv', 0, 'csv'),
-        ('tsv', 0, 'tsv'),
-        ('table', 0, 'ascii'),
-        ('vertical', 0, 'tsv'),
+        ('csv', True, 'csv-noheader'),
+        ('tsv', True, 'tsv_noheader'),
+        ('table', True, 'ascii'),
+        ('vertical', True, 'tsv'),
+        ('csv', False, 'csv'),
+        ('tsv', False, 'tsv'),
+        ('table', False, 'ascii'),
+        ('vertical', False, 'tsv'),
     ),
 )
 def test_dispatch_batch_statements_sets_expected_output_format(
     format_name: str,
-    batch_counter: int,
+    header_printed: bool,
     expected: str,
 ) -> None:
     mycli = DummyMyCli()
     cli_args = DummyCliArgs(format=format_name, checkpoint='cp')
 
-    dispatch_batch_statements(mycli, cli_args, 'select 1;', batch_counter)
+    dispatch_batch_statements(mycli, cli_args, 'select 1;', 0, header_printed)
 
     assert mycli.main_formatter.format_name == expected
     assert mycli.ran_queries == [('select 1;', 'cp', True)]
+
+
+@pytest.mark.parametrize(
+    ('statement', 'header_printed', 'expected'),
+    (
+        ('use db;', False, False),
+        ('select 1;', False, True),
+        ('use db;', True, True),
+    ),
+)
+def test_dispatch_batch_statements_returns_whether_a_header_was_printed(statement: str, header_printed: bool, expected: bool) -> None:
+    assert dispatch_batch_statements(DummyMyCli(), DummyCliArgs(format='csv'), statement, 0, header_printed) is expected
 
 
 def test_dispatch_batch_statements_confirms_destructive_queries_before_running(monkeypatch) -> None:
@@ -572,7 +589,7 @@ def test_main_batch_with_progress_bar_processes_all_statements(monkeypatch) -> N
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'ProgressBar', DummyProgressBar)
     monkeypatch.setattr(batch_mode.prompt_toolkit.output, 'create_output', lambda **_kwargs: object())
@@ -614,7 +631,7 @@ def test_main_batch_with_progress_bar_returns_error_when_dispatch_fails(monkeypa
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, _statement, _counter: (_ for _ in ()).throw(OSError('dispatch failed')),
+        lambda _mycli, _cli_args, _statement, _counter, _header_printed: (_ for _ in ()).throw(OSError('dispatch failed')),
     )
     monkeypatch.setattr(batch_mode.click, 'secho', lambda message, err, fg: messages.append((message, err, fg)))
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
@@ -655,7 +672,7 @@ def test_main_batch_without_progress_bar_processes_statements(monkeypatch) -> No
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode.click, 'secho', lambda message, err, fg: messages.append((message, err, fg)))
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=False))
@@ -692,7 +709,7 @@ def test_main_batch_without_progress_bar_skips_checkpoint_prefix(monkeypatch, tm
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
 
@@ -712,7 +729,7 @@ def test_main_batch_without_progress_bar_reads_utf8_batch_and_checkpoint(monkeyp
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
 
@@ -733,7 +750,7 @@ def test_main_batch_without_progress_bar_ignores_leading_byte_order_mark(monkeyp
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
 
@@ -751,7 +768,7 @@ def test_main_batch_without_progress_bar_skips_only_matching_duplicate_prefix(mo
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
 
@@ -771,7 +788,7 @@ def test_main_batch_without_progress_bar_fails_on_mismatched_checkpoint(monkeypa
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
 
@@ -791,7 +808,7 @@ def test_main_batch_without_progress_bar_succeeds_when_checkpoint_skips_all(monk
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
 
@@ -814,7 +831,7 @@ def test_main_batch_with_progress_bar_skips_checkpoint_prefix_and_counts_all_sta
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
 
@@ -838,7 +855,7 @@ def test_main_batch_with_progress_bar_reads_utf8_batch(monkeypatch, tmp_path: Pa
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
     monkeypatch.setattr(batch_mode, 'sys', make_fake_sys(stdin_tty=True))
 
@@ -887,7 +904,7 @@ def test_main_batch_from_stdin_processes_statements(monkeypatch) -> None:
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, counter: dispatch_calls.append((statement, counter)),
+        lambda _mycli, _cli_args, statement, counter, _header_printed: dispatch_calls.append((statement, counter)),
     )
 
     result = main_batch_from_stdin(DummyMyCli(), DummyCliArgs())
@@ -902,7 +919,7 @@ def read_stdin_statements(monkeypatch, stdin: TextIOWrapper) -> list[str]:
     monkeypatch.setattr(
         batch_mode,
         'dispatch_batch_statements',
-        lambda _mycli, _cli_args, statement, _counter: statements.append(statement),
+        lambda _mycli, _cli_args, statement, _counter, _header_printed: statements.append(statement),
     )
 
     cli_runner.read_stdin_as_utf8()
@@ -925,6 +942,27 @@ def test_main_batch_from_stdin_keeps_line_endings_in_strings(monkeypatch) -> Non
     stdin = TextIOWrapper(BytesIO(b"select 'a\r\nb\rc';\n"), encoding='utf-8', newline='\n')
 
     assert read_stdin_statements(monkeypatch, stdin) == ["select 'a\r\nb\rc';"]
+
+
+@pytest.mark.parametrize(('format_name', 'later'), (('csv', 'csv-noheader'), ('tsv', 'tsv_noheader')))
+def test_batch_header_waits_for_the_first_result_set(monkeypatch, format_name: str, later: str) -> None:
+    mycli = DummyMyCli()
+    monkeypatch.setattr(batch_mode, 'sys', SimpleNamespace(stdin=StringIO('use db;\nset @a = 1;\nselect 1;\nselect 2;\n')))
+
+    assert main_batch_from_stdin(mycli, DummyCliArgs(format=format_name)) == 0
+    assert mycli.used_formats == [format_name, format_name, format_name, later]
+
+
+def test_resumed_batch_prints_no_header(tmp_path: Path) -> None:
+    batch_path = tmp_path / 'batch.sql'
+    batch_path.write_text('select 1;\nselect 2;\n', encoding='utf-8')
+    checkpoint_path = tmp_path / 'checkpoint.sql'
+    checkpoint_path.write_text('select 1;\n', encoding='utf-8')
+    mycli = DummyMyCli()
+
+    cli_args = DummyCliArgs(batch=str(batch_path), format='csv', checkpoint=str(checkpoint_path), resume=True)
+    assert main_batch_without_progress_bar(mycli, cli_args) == 0
+    assert mycli.used_formats == ['csv-noheader']
 
 
 def test_main_batch_from_stdin_returns_error_for_value_errors(monkeypatch) -> None:

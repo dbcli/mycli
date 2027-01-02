@@ -1795,7 +1795,11 @@ def test_run_from_cli_args_keeps_sql_after_a_password_from_stdin(monkeypatch: py
     monkeypatch.setattr(cli_runner.sys, 'stdin', stdin)
     # Without a terminal, a password prompt reads from standard input.
     monkeypatch.setattr(client, 'connect', lambda **_kwargs: passwords.append(stdin.readline()))
-    monkeypatch.setattr(batch_mode, 'dispatch_batch_statements', lambda _mycli, _args, statement, _counter: statements.append(statement))
+    monkeypatch.setattr(
+        batch_mode,
+        'dispatch_batch_statements',
+        lambda _mycli, _args, statement, _counter, _header_printed: statements.append(statement),
+    )
 
     with pytest.raises(SystemExit) as excinfo:
         cli_runner.run_from_cli_args(cli_args, lambda **_kwargs: client)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import IO, TYPE_CHECKING, Any
 
 import click
@@ -92,12 +93,13 @@ class ClientQueryMixin:
         checkpoint: str | None = None,
         new_line: bool = True,
         raise_on_error: bool = False,
-    ) -> None:
-        """Runs *query*."""
+    ) -> list[SQLResult]:
+        """Runs *query*, prints its results and warnings, and returns them without their rows."""
         assert self.sql_execute is not None
         self.log_query(query)
         if checkpoint and not self.checkpoint:
             self.checkpoint = click.open_file(checkpoint, mode='a', encoding='utf-8')
+        printed: list[SQLResult] = []
         results = self.sql_execute.run(query)
         for result in results:
             self.main_formatter.query = query
@@ -118,6 +120,7 @@ class ClientQueryMixin:
             for line in output:
                 self.log_output(line)
                 click.echo(line, nl=new_line)
+            printed.append(replace(result, rows=None))
 
             # get and display warnings if enabled
             if special_commands.is_show_warnings_enabled() and isinstance(result.rows, Cursor) and result.rows.warning_count > 0:
@@ -134,9 +137,11 @@ class ClientQueryMixin:
                     )
                     for line in output:
                         click.echo(line, nl=new_line)
+                    printed.append(replace(warning, rows=None))
         if self.checkpoint:
             self.checkpoint.write(query.rstrip('\n') + '\n')
             self.checkpoint.flush()
+        return printed
 
     def get_last_query(self) -> str | None:
         """Get the last query executed or None."""

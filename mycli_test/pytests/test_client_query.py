@@ -281,7 +281,7 @@ def run_query_with_state(monkeypatch, tmp_path, *, warnings_enabled: bool = True
     cli.log_query = lambda query: state['logged_queries'].append(query)
     cli.log_output = lambda line: state['logged_output'].append(line)
     cli.format_sqlresult = format_sqlresult
-    mycli_client.MyCli.run_query(cli, query, checkpoint=str(state['checkpoint_path']), new_line=False)
+    state['returned'] = mycli_client.MyCli.run_query(cli, query, checkpoint=str(state['checkpoint_path']), new_line=False)
     state['cli'] = cli
     return state
 
@@ -290,6 +290,12 @@ def test_run_query_executes_query(monkeypatch, tmp_path) -> None:
     state = run_query_with_state(monkeypatch, tmp_path, warnings_enabled=False)
 
     assert state['run_calls'] == ['select 1;\n']
+
+
+def test_run_query_returns_what_it_printed_without_the_rows(monkeypatch, tmp_path) -> None:
+    state = run_query_with_state(monkeypatch, tmp_path)
+
+    assert [(result.status, result.rows) for result in state['returned']] == [('ok', None), ('warnings', None)]
 
 
 def test_run_query_logs_query(monkeypatch, tmp_path) -> None:

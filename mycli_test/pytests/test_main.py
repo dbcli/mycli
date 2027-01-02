@@ -2126,6 +2126,7 @@ def noninteractive_mock_mycli(monkeypatch):
 
         def run_query(self, query, checkpoint=None, new_line=True, raise_on_error=False):
             MockMyCli.ran_queries.append(query)
+            return []
 
         def run_cli(self):
             raise AssertionError('should not enter interactive cli')
