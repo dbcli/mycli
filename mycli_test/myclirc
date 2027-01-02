@@ -76,14 +76,17 @@ expand_dsn_alias_env_vars = False
 # When True, saving a favorite query requires pressing Return twice.
 multi_line = False
 
-# Destructive warning mode will alert you before executing a sql statement
+# Destructive warning mode can alert you before executing a SQL statement
 # that may cause harm to the database such as "drop table", "drop database"
-# or "shutdown".
+# or "shutdown".  NOTE that the destructive warning feature is best-effort
+# only!  It is difficult to cover every case for complex statements.
 destructive_warning = True
 
 # Queries starting with these keywords will activate the destructive warning.
 # UPDATE will not activate the warning if the statement includes a WHERE
-# clause.
+# clause.  NOTE that the destructive warning feature is best-effort only!
+# It is difficult to cover every case for complex statements, and the
+# WHERE clause exception is especially tricky.
 destructive_keywords = DROP SHUTDOWN DELETE TRUNCATE ALTER UPDATE
 
 # interactive query history location.
@@ -367,8 +370,8 @@ plot_theme = carbong90
 # Whether to apply syntax highlighting to the preview window in fuzzy history
 # search.  There is a small performance penalty to enabling this.  The "pygmentize"
 # CLI tool must also be available.  The syntax style from the "syntax_style"
-# option will be respected, though additional customizations from [colors] will
-# not be applied.
+# option and the "sql.*" customizations from [colors] will be respected in
+# terminals with at least 256 colors.
 highlight_preview = False
 
 [connection]

@@ -18,6 +18,7 @@ __lazy_modules__ = [
     'mycli.packages.utils.cli_utils',
 ]
 
+from io import TextIOWrapper
 import os
 import re
 import sys
@@ -27,8 +28,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 import click
 
 from mycli.config import str_to_bool
-from mycli.constants import EMPTY_PASSWORD_FLAG_SENTINEL, KNOWN_DSN_QUERY_PARAMS
-from mycli.main_modes.batch import main_batch_from_stdin, main_batch_with_progress_bar, main_batch_without_progress_bar
+from mycli.constants import EMPTY_PASSWORD_FLAG_SENTINEL, KNOWN_DSN_QUERY_PARAMS, SQL_FILE_ENCODING
+from mycli.main_modes.batch import (
+    main_batch_from_stdin,
+    main_batch_with_progress_bar,
+    main_batch_without_progress_bar,
+)
 from mycli.main_modes.checkup import main_checkup
 from mycli.main_modes.completions import main_completions
 from mycli.main_modes.execute import main_execute_from_cli
@@ -122,6 +127,13 @@ def expand_dsn_alias_env_vars(
     )
 
 
+def read_stdin_as_utf8() -> None:
+    # This can't wait until batch mode.  Without a terminal, a password prompt reads
+    # from standard input too, and Python then already holds the SQL after the password.
+    if isinstance(sys.stdin, TextIOWrapper) and not sys.stdin.isatty():
+        sys.stdin.reconfigure(encoding=SQL_FILE_ENCODING)
+
+
 def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None = None) -> None:
     from mycli import main as main_module
 
@@ -151,6 +163,8 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             config = load_list_dsn_config(cli_args.myclirc)
             verbosity = cli_verbosity or (-1 if config['main'].as_bool('less_chatty') else 0)
             sys.exit(main_list_dsn(config, verbosity))
+
+    read_stdin_as_utf8()
 
     if client_factory is None:
         import mycli.client as mycli_client
@@ -299,8 +313,15 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             sys.exit(1)
         env_var_alias_name = None
         dsn_alias = getattr(mycli, 'dsn_alias', None)
-        if dsn_alias and str_to_bool(mycli.config['main'].get('expand_dsn_alias_env_vars', 'False')):
-            env_var_alias_name = dsn_alias
+        if dsn_alias:
+            expand_env_option = mycli.config['main'].get('expand_dsn_alias_env_vars', 'False')
+            if expand_env_option not in (None, ''):
+                try:
+                    if str_to_bool(expand_env_option):
+                        env_var_alias_name = dsn_alias
+                except (TypeError, ValueError):
+                    click.secho('Error: Invalid config option: expand_dsn_alias_env_vars must be a boolean.', err=True, fg='red')
+                    sys.exit(1)
 
         if env_var_alias_name:
             try:
@@ -467,16 +488,18 @@ def run_from_cli_args(cli_args: 'CliArgs', client_factory: ClientFactory | None 
             use_keyring = True
             reset_keyring = False
     elif cli_args.use_keyring is None:
-        if mycli.config['main'].get('use_keyring', 'False').lower() == 'auto':
-            if os.environ.get('SSH_CONNECTION'):
-                use_keyring = False
-                reset_keyring = False
-            else:
-                use_keyring = True
-                reset_keyring = False
+        keyring_option = mycli.config['main'].get('use_keyring', 'False')
+        if isinstance(keyring_option, str) and keyring_option.lower() == 'auto':
+            use_keyring = not bool(os.environ.get('SSH_CONNECTION'))
+        elif keyring_option in (None, ''):
+            use_keyring = False
         else:
-            use_keyring = str_to_bool(mycli.config['main'].get('use_keyring', 'False'))
-            reset_keyring = False
+            try:
+                use_keyring = str_to_bool(keyring_option)
+            except (TypeError, ValueError):
+                click.secho('Error: Invalid config option: use_keyring must be auto or a boolean.', err=True, fg='red')
+                sys.exit(1)
+        reset_keyring = False
     else:
         use_keyring = str_to_bool(cli_args.use_keyring)
         reset_keyring = False

@@ -1,27 +1,46 @@
-Upcoming (TBD)
-==============
+# v2.37.0 (2026-01-10)
 
-Features
---------
+## Features
+
 * Read long procedures faster for `--batch` and `/source` when a custom delimiter is used.
+* Rank completions faster on large schemas when using query history.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Name the first bad line of a config file with several, instead of "line None".
 * Restore the pager setting even if explorer output fails.
 * Complete file names after explicit `.` and `..` path components.
 * Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.
+* Use the `sql.*` colors from `~/.myclirc` in highlighted history search previews.
+* Complete backticked names which contain spaces, replacing the whole unfinished name.
+* Honor custom delimiters in shell redirections and Polars transforms.
+* Honor `null_string` when switching from CSV, TSV or JSON Lines to vertical output.
+* Stop batch input on `/source` and favorite query errors; keep them out of the checkpoint.
+* Read redirected input as UTF-8, not in the encoding of the system.
+* Let `--local-infile=false` override `default_local_infile = True` in `~/.myclirc`.
+* Keep variables like `@end` and `@case` from splitting stored procedures incorrectly.
+* Report invalid boolean values in `~/.myclirc` cleanly instead of ignoring them or crashing.
 
 
-Internal
---------
+## Documentation
+
+* Document limitations of the destructive query warning, which remains "best effort".
+
+
+## Internal
+
 * Add "Motivation" prompt to the pull request template.
+* Add an "AI Policy" section to `CONTRIBUTING.md`.
+* Update the `cli_helpers` dependency to v3.2.0.
+* Move the expansion of favorite queries out of `sql_utils.py`.
+* Add a security policy in `SECURITY.md`.
+* Discourage agents from crediting themselves in `AGENTS.md`, syncing with `cli_helpers`.
+* Adopt [towncrier](https://towncrier.readthedocs.io/en/stable/) to manage changelog entries.
 
 
-v2.36.0 (2026/12/28)
-==============
+# v2.36.0 (2026-12-28)
 
 ## Security Notice
 
@@ -35,8 +54,8 @@ settings and CLI arguments could interact in unexpected ways, resulting in
 scenarios such as mycli accepting any server certificate.
 
 
-Features
---------
+## Features
+
 * Support `--warn-batch` confirmation on Windows.
 * Show completions faster after long unbroken strings of text.
 * Process comments and multiline strings faster in batch input and `/source`.
@@ -49,8 +68,8 @@ Features
 * Accept quoted delimiters such as `DELIMITER "//"` in batch input and `/source` files.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Save, edit and delete favorites and DSN aliases with quoted names, or names such as `a=b`.
 * Accept only one of `\G`, `\g` and `\x` after a statement, not `\G\x`.
 * Keep binary output intact in `$| command $> file`, such as from `gzip`.
@@ -62,21 +81,20 @@ Bug Fixes
 * Use `auto` when `default_ssl_mode` is unknown, and reject an unknown `default_ssl_verify_server_cert`.
 
 
-Documentation
---------
+## Documentation
+
 * Add a page on SSL and on checking the certificate of the server.
 
 
-Internal
---------
+## Internal
+
 * Define the `\G`, `\g` and `\x` terminators in one place.
 
 
-v2.35.0 (2026/12/26)
-==============
+# v2.35.0 (2026-12-26)
 
-Features
---------
+## Features
+
 * Complete only names of the current query in a `UNION`, and of a sub-select in `WHERE` too.
 * Check long statements such as a multi-row `INSERT` for destructive commands much faster.
 * Run SQL with many `DELIMITER` commands at the prompt or `--execute` without a long delay.
@@ -89,8 +107,8 @@ Features
 * Ability to apply `\G`, `\g` or `\x` after a statement inside a favorite query.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Continue startup with an error message when the log file cannot be opened.
 * Don't add a blank line to the file in `$| command $> file`.
 * Name the table of each statement in `sql-insert` and `sql-update` output.
@@ -126,17 +144,16 @@ Bug Fixes
 * Save a favorite query which starts on the line after its name, as in `/fs name<Return>`.
 
 
-Internal
---------
+## Internal
+
 * Tell agents to prefer using `sqlglot` over `sqlparse`.
 * Update `cli_helpers` dependency to v3.1.0.
 
 
-v2.34.0 (2026/12/23)
-==============
+# v2.34.0 (2026-12-23)
 
-Features
---------
+## Features
+
 * Exit non-zero when `/source` cannot open or read its file under `--execute`.
 * Complete columns after expressions with keywords, such as `id AS x,` or `type = 1 AND`.
 * Suggest names after `IF EXISTS` and `IF NOT EXISTS`, `DROP SCHEMA` and `DROP PROCEDURE`.
@@ -149,8 +166,8 @@ Features
 * Complete databases after `SHOW TABLES FROM` or `IN`, and users after `REVOKE ... FROM`.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Keep completing quoted enum values after a space in `WHERE` and `HAVING` clauses.
 * Expand `~` in legacy `default_ssl_ca_path` from `~/.myclirc`.
 * Find shell redirects and offer Polars completions after MySQL escapes, backticks and `#` comments.
@@ -168,16 +185,15 @@ Bug Fixes
 * More leniently accept `/llm` text with an unmatched quote or apostrophe in the question.
 
 
-Internal
---------
+## Internal
+
 * Update `cli_helpers` dependency to v3.0.1.
 
 
-v2.33.3 (2026/12/19)
-==============
+# v2.33.3 (2026-12-19)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Expand `~` in the CA directory from a DSN `ssl_capath`.
 * Restore DSN alias and option completion in Zsh when command is a shell builtin.
 * Keep custom delimiters inside quoted text and comments in batch input.
@@ -187,17 +203,16 @@ Bug Fixes
 * Don't crash the destructive-statement check on input made only of comments.
 
 
-Internal
---------
+## Internal
+
 * Decrypt the login path file with `cryptography` and drop the `pycryptodomex` dependency.
 * Direct agents to append changelog entries, rather than prepending them.
 
 
-v2.33.2 (2026/12/12)
-==============
+# v2.33.2 (2026-12-12)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Scope completions to the current statement when a word is partially typed after a semicolon.
 * Accept a bare filename, such as `mycli.log`, for the history and log files.
 * Suggest columns after `GROUP BY`, as after `ORDER BY`.
@@ -215,17 +230,16 @@ Bug Fixes
 * Honor default_ssl_ca, capath, cert, key, cipher, and verify in myclirc.
 
 
-Internal
---------
+## Internal
+
 * Update `wcwidth` dependency to v0.9.6.
 * Update `cryptography` dependency to v51.0.1.
 
 
-v2.33.1 (2026/12/09)
-==============
+# v2.33.1 (2026-12-09)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Reject favorite query names containing a semicolon in `/fs`.
 * Run `init_command` on the completion refresh and schema prefetch connections.
 * Fix a startup crash when `~/.myclirc` sets an output format such as `sql-insert`.
@@ -235,42 +249,41 @@ Bug Fixes
 * Keep `/system` output when a successful command also writes to stderr.
 
 
-Documentation
---------
+## Documentation
+
 * Use a current OpenAI model in the `/llm models default` example.
 
 
-Internal
---------
+## Internal
+
 * Update `cli_helpers` dependency to v2.15.7.
 * Update `rapidfuzz` dependency to v3.14.7.
 * Update `ruff` dev dependency to v0.17.6.
 * Improve test coverage for `packages/dataframes/transform.py`.
 
 
-v2.33.0 (2026/12/05)
-==============
+# v2.33.0 (2026-12-05)
 
-Features
---------
+## Features
+
 * Create explicit schemas for Polars dataframes, handling invalid dates and other edge cases.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Display `DATE` and `TIME` scalars returned by `.|` transforms.
 * Stop truncating `/llm` table schemas at MySQL's `group_concat_max_len`.
 * Allow backslash-escaped apostrophes in REPL queries with Polars transforms.
 * Refresh `/llm` schema and sample data when completions are refreshed, such as after DDL.
 
 
-Documentation
---------
+## Documentation
+
 * Note transform limitations when the result contains invalid dates.
 
 
-Internal
---------
+## Internal
+
 * Improve test coverage for the `/delimiter` special command.
 * Update `llm` optional dependency to v0.38.
 * Update `polars` optional dependency to v2.2.0.
@@ -279,31 +292,29 @@ Internal
 * Update `wcwidth` dependency to v0.9.5.
 
 
-v2.32.3 (2026/12/02)
-==============
+# v2.32.3 (2026-12-02)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Infer Polars column types from all rows before transforms.
 * Read a `#` comment with no space after the `#` as a comment, as MySQL does.
 * End a statement at `\G` or `\g` in `--batch`, stdin and `source` scripts, and apply its output mode to that statement only.
 
 
-Documentation
---------
+## Documentation
+
 * Spellcheck markdown files and `~/.myclirc` commentary.
 
 
-Internal
---------
+## Internal
+
 * Update `cli_helpers` dependency to v2.15.6.
 
 
-v2.32.2 (2026/11/28)
-==============
+# v2.32.2 (2026-11-28)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Respect the LLM sample size limit when truncating short fields.
 * Give the destructive warning for a `DELETE` or `UPDATE` that starts with a `WITH` clause.
 * Ignore a UTF-8 byte order mark at the start of a `--batch` or `/source` file.
@@ -311,16 +322,15 @@ Bug Fixes
 * Allow `quit;`, `exit;` and `\q;` in expired-password sandbox mode.
 
 
-Internal
---------
+## Internal
+
 * Remove temporary `pyyaml` dependency pin.
 
 
-v2.32.1 (2026/11/25)
-==============
+# v2.32.1 (2026-11-25)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Improve methods for escaping names.
 * Read the output of the Vault executable as UTF-8.
 * Don't treat a backticked name with an escaped backtick at either end as unclosed.
@@ -331,38 +341,36 @@ Bug Fixes
 * Keep text in LLM sample data when only `prompt_section_truncate` is set, and still cap it.
 
 
-Internal
---------
+## Internal
+
 * Upgrade `cli_helpers` dependency to v2.15.5.
 * Upgrade `pyyaml` dependency to v6.0.4.
 
 
-v2.32.0 (2026/11/21)
-==============
+# v2.32.0 (2026-11-21)
 
-Features
---------
+## Features
+
 * Make `under_words` completions method more lenient.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Don't crash `/system` and `\!` on command output that isn't valid in the locale encoding; undecodable bytes are replaced.
 * Substitute favorite query parameters `$10` and above instead of replacing them as `$1` followed by a digit.
 * Write the mycli log file as UTF-8 instead of the locale encoding, so non-ASCII queries and data no longer raise `UnicodeEncodeError`.
 * Backtick-quote table and column names in `sql-insert` and `sql-update` output.
 
 
-Documentation
---------
+## Documentation
+
 * Add guidance on changelog entry length.
 
 
-v2.31.1 (2026/11/18)
-==============
+# v2.31.1 (2026-11-18)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Refresh completions after `CREATE`, `ALTER`, `DROP` or `RENAME` statements that start with a SQL comment.
 * Reset completions after `USE`, `\u`, `\r` or `connect` statements that start with a SQL comment.
 * Don't flag a single-table `UPDATE` with a `WHERE` clause as destructive when it starts with a `/* ... */` comment.
@@ -370,8 +378,8 @@ Bug Fixes
 * Percent-encode slashes in DSN usernames so aliases shown and saved by `/dsn` preserve the user and connection details when reused.
 
 
-Internal
---------
+## Internal
+
 * Improve test coverage for `batch_utils.py`.
 * Update `setuptools` llm dependency to v84.2.1.
 * Update `tox` dev dependency to v4.67.13.
@@ -379,16 +387,15 @@ Internal
 * Update `filelock` dev dependency to v4.2.1.
 
 
-v2.31.0 (2026/11/14)
-==============
+# v2.31.0 (2026-11-14)
 
-Features
---------
+## Features
+
 * Bracket IPv6 literals in prompt strings.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Read `/source` files and the `\e` editor file as UTF-8 instead of the locale encoding, so non-ASCII SQL no longer fails or is mis-decoded under non-UTF-8 locales.
 * Open the audit log and the `\T`/`\o` output files as UTF-8, so non-ASCII output no longer fails under non-UTF-8 locales.
 * Bracket IPv6 hosts in the DSN shown and saved by `\dsn`, so a saved alias for `::1` can be used to connect again.
@@ -397,16 +404,15 @@ Bug Fixes
 * Terminate `use`, `source`, `\u` and `\.` at newline in batch input, as the vendor client does.
 
 
-v2.30.4 (2026/11/12)
-==============
+# v2.30.4 (2026-11-12)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Decode percent-encoded database names in DSN URIs, including aliases with environment variable expansion enabled.
 
 
-Internal
---------
+## Internal
+
 * Improve test coverage for `packages/special_commands/main.py`.
 * Improve test coverage for `packages/special_commands/io_commands.py`.
 * Improve test coverage for `packages/execution/sql_execute.py`.
@@ -419,11 +425,10 @@ Internal
 * Update `mypy` dev dependency to v2.4.1.
 
 
-v2.30.3 (2026/11/05)
-==============
+# v2.30.3 (2026-11-05)
 
-Internal
---------
+## Internal
+
 * Update `wcwidth` dependency to v0.9.4.
 * Update `sqlglot` dependency to v30.25.0.
 * Update `coverage` dev dependency to v7.17.0.
@@ -434,70 +439,65 @@ Internal
 * Update `pytest` dev dependency to v9.2.0.
 
 
-v2.30.2 (2026/10/28)
-==============
+# v2.30.2 (2026-10-28)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Read and write the package `myclirc` as UTF-8, fixing a startup crash on non-UTF-8 locales such as Japanese Windows.
 * Keep checking later statements for the destructive warning after a single-table `UPDATE ... WHERE`.
 
 
-Internal
---------
+## Internal
+
 * Update `cli_helpers` to v2.15.3.
 
 
-v2.30.1 (2026/10/24)
-==============
+# v2.30.1 (2026-10-24)
 
-Internal
---------
+## Internal
+
 * Update `pycryptodomex` to v3.24.1.
 * Update `pip` LLM dependency to v26.2.2.
 
 
-v2.30.0 (2026/10/17)
-==============
+# v2.30.0 (2026-10-17)
 
-Features
---------
+## Features
+
 * Populate history file in Docker with examples.
 * Faster dynamic completions via faster `--list-dsn`.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Show the username in the Docker prompt.
 * Show the username in the prompt if a default user was used.
 
 
-Documentation
---------
+## Documentation
+
 * Dataframe transforms are no longer experimental.
 * Update key bindings doc.
 
 
-Internal
---------
+## Internal
+
 * Update `cli_helpers` to v2.15.2, improving vertical output.
 * Update `ruff` to v0.17.0.
 * Complete moving `MyCli` to `client.py`.
 
 
-v2.29.6 (2026/10/15)
-==============
+# v2.29.6 (2026-10-15)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Add `less` to Docker image.
 
 
-v2.29.5 (2026/10/15)
-==============
+# v2.29.5 (2026-10-15)
 
-Internal
---------
+## Internal
+
 * Lazy import compatibility with `ruff` v0.17.0.
 * Upgrade `pycryptodomex` to v3.24.0.
 * Upgrade `cryptography` to v50.0.2.
@@ -514,48 +514,43 @@ Internal
 * Upgrade `pdbpp` to v0.12.1.
 
 
-v2.29.4 (2026/10/11)
-==============
+# v2.29.4 (2026-10-11)
 
-Internal
---------
+## Internal
+
 * Update `ubuntu-latest` to Ubuntu 26 in CI.
 
 
-v2.29.3 (2026/10/11)
-==============
+# v2.29.3 (2026-10-11)
 
-Internal
---------
+## Internal
+
 * Improve `publish.yml` workflow dependencies.
 
 
-v2.29.2 (2026/10/11)
-==============
+# v2.29.2 (2026-10-11)
 
-Internal
---------
+## Internal
+
 * Move typecheck and lint CI to composite GitHub Actions.
 
 
-v2.29.1 (2026/10/10)
-==============
+# v2.29.1 (2026-10-10)
 
-Internal
---------
+## Internal
+
 * Pin tox's ruff version to match `dev` dependency group.
 
 
-v2.29.0 (2026/10/10)
-==============
+# v2.29.0 (2026-10-10)
 
-Features
---------
+## Features
+
 * Add "redirecting" query state for shell-style redirects, `/once`, or `/pipe_once`.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Fix exceptions when interrupting "streaming" unbuffered queries.
 * Fix exceptions when interrupting "executing" unbuffered queries.
 * Don't try to kill a remote thread when a query is already in the "rendering" state.
@@ -563,30 +558,29 @@ Bug Fixes
 * Don't try to kill a remote thread when a query is already in the "redirecting" state.
 
 
-Documentation
---------
+## Documentation
+
 * Refine several items in the helpdoc.
 
 
-Internal
---------
+## Internal
+
 * Fix typo in class name `LimitedQuotePreservingConfigObj`.
 * Update `polars` to v2.0.0.
 * Update `altair` to v6.3.0.
 
 
-v2.28.2 (2026/10/07)
-==============
+# v2.28.2 (2026-10-07)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Let the `beep_after_seconds` slow query alert happen before paged output.
 * Allow comma-containing favorite queries in `~/.myclirc`.
 * Allow comma-containing init-commands in `~/.myclirc`.
 
 
-Internal
---------
+## Internal
+
 * `pyproject.toml` readability tweak.
 * Force some transitive dependency updates, to pass `uv audit`.
 * No-op updates to pinned dependencies.
@@ -596,16 +590,15 @@ Internal
 * Pin `prompt_toolkit` dependency to v3.0.53.
 
 
-v2.28.1 (2026/10/03)
-==============
+# v2.28.1 (2026-10-03)
 
-Documentation
---------
+## Documentation
+
 * Align all uses of one-line app description with `README.md`.
 
 
-Internal
---------
+## Internal
+
 * Add Python 3.15 trove classifier.
 * Move Polars files to `dataframes` package directory.
 * Move various utility files to a `utils` directory.
@@ -627,16 +620,15 @@ Internal
 * Align some imports and variable names to match filename moves.
 
 
-v2.28.0 (2026/10/02)
-==============
+# v2.28.0 (2026-10-02)
 
-Features
---------
+## Features
+
 * Add "streaming" query state when `--unbuffered` is in effect.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Correct row counts when `--unbuffered` is in effect.
 * Don't let `--unbuffered` override the state-update interval.
 * Fix a brief blankout of query state feedback on large results.
@@ -644,14 +636,14 @@ Bug Fixes
 * Make imports less lazy, to load special commands under Python 3.15.
 
 
-Documentation
---------
+## Documentation
+
 * Add `doc/known_bugs.md` for known bugs and limitations.
 * Add `doc/cookbook.md` for recipes on how to use mycli.
 
 
-Internal
---------
+## Internal
+
 * Replace `pyfzf` dependency with internal implementation.
 * Use the `uv` outside of the `tox` environment when testing.
 * Use forward-slash forms of special commands in the behave test suite.
@@ -660,50 +652,47 @@ Internal
 * Add a typecheck step to the `publish.yml` workflow.
 
 
-v2.27.0 (2026/09/29)
-==============
+# v2.27.0 (2026-09-29)
 
-Features
---------
+## Features
+
 * Show query state and timings while waiting.
 * Allow composing trailing shell redirections with `.|` transforms.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Don't treat `-o` as a flag after `$>` redirects.
 * Timed-out shell pipelines no longer report success.
 
 
-v2.26.0 (2026/09/26)
-==============
+# v2.26.0 (2026-09-26)
 
-Features
---------
+## Features
+
 * Remove support for Python 3.10.
 * Exit faster when using a Boundary tunnel.
 * Add <kbd>C-o</kbd> <kbd>u</kbd> keybindings to insert literal Unix timestamps.
 * Ability to complete partial enum values.
 
 
-Documentation
---------
+## Documentation
+
 * Clarify the license of the test database.
 * Add PyPi badge to `README.md`.
 * Update `CONTRIBUTING.md` with release flow.
 * Unset `PYTHONPATH` in `AGENTS.md` command suggestions.
 
 
-Internal
---------
+## Internal
+
 * Major dependency update to `PyMySQL` v1.2.3, changing SSL and ping defaults.
 
 
-v2.25.3 (2026/09/19)
-==============
+# v2.25.3 (2026-09-19)
 
-Documentation
---------
+## Documentation
+
 * Add "try without installing" instructions to `README.md`.
 * General `README.md` refinements.
 * Convert remaining RST files to Markdown.
@@ -711,102 +700,93 @@ Documentation
 * Revise transforms document to use employee sample database.
 
 
-Internal
---------
+## Internal
+
 * Naming and commentary in GitHub Actions.
 * Build ARM Docker image in CI.
 * Remove Python 3.10 from CI test matrix.
 * Restore provenance/sbom to Docker image action.
 
 
-v2.25.2 (2026/09/16)
-==============
+# v2.25.2 (2026-09-16)
 
-Internal
---------
+## Internal
+
 * Remove provenance/sbom from Docker image action.
 
 
-v2.25.1 (2026/09/16)
-==============
+# v2.25.1 (2026-09-16)
 
-Internal
---------
+## Internal
+
 * Add Docker image annotations.
 
 
-v2.25.0 (2026/09/16)
-==============
+# v2.25.0 (2026-09-16)
 
-Features
---------
+## Features
+
 * Publish multi-architecture Docker images.
 
 
-v2.24.5 (2026/09/16)
-==============
+# v2.24.5 (2026-09-16)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * New macOS keyring entries no longer automatically trust Python.
 
 
-Documentation
---------
+## Documentation
+
 * Update features bullets in `README.md`.
 
 
-Internal
---------
+## Internal
+
 * Naming and commentary in `publish.yml` workflow.
 * Build Docker image as part of regular CI tests.
 * One week cooldown for dependabot.
 
 
-v2.24.4 (2026/09/12)
-==============
+# v2.24.4 (2026-09-12)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Remove artifact attestations from ghcr.io images, fixing package examples.
 
 
-Internal
---------
+## Internal
+
 * Remove `continue-on-error` from release tests.
 
 
-v2.24.3 (2026/09/12)
-==============
+# v2.24.3 (2026-09-12)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Remove explicit `subject-digest` from ghcr.io publish action.
 
 
-v2.24.2 (2026/09/12)
-==============
+# v2.24.2 (2026-09-12)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Revert `docker` output-type on ghcr.io images.
 * Set `artifact-metadata: write` in `publish.yml`.
 
 
-v2.24.1 (2026/09/12)
-==============
+# v2.24.1 (2026-09-12)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Omitted completion-candidate methods are no longer applied at all.
 * Set `docker` output-type on ghcr.io images.
 
 
-v2.24.0 (2026/09/12)
-==============
+# v2.24.0 (2026-09-12)
 
-Features
---------
+## Features
+
 * Preserve the query as metadata when saving to Parquet with `.>`.
 * Make completion candidate match order configurable.
 * Make approximate-matching completion thresholds configurable.
@@ -815,90 +795,85 @@ Features
 * Add a `\b` prompt format string to show transaction status.
 
 
-v2.23.0 (2026/09/09)
-==============
+# v2.23.0 (2026-09-09)
 
-Features
---------
+## Features
+
 * Include a MariaDB server and example data in the Docker image.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Tokenize leading `/` and `\` as symbol names for better highlighting.
 
 
-Documentation
---------
+## Documentation
+
 * Add `--pull=always` to documented `docker run` command.
 
 
-v2.22.0 (2026/09/09)
-==============
+# v2.22.0 (2026-09-09)
 
-Features
---------
+## Features
+
 * Add completion on leading-abbreviated pathname elements.
 * Add port-forwarding into a Kubernetes cluster with `--kubectl-resource`.
 
 
-v2.21.1 (2026/09/07)
-==============
+# v2.21.1 (2026-09-07)
 
-Documentation
---------
+## Documentation
+
 * Show `docker run` example for ghcr.io in `README.md`.
 
 
-v2.21.0 (2026/09/07)
-==============
+# v2.21.0 (2026-09-07)
 
-Features
---------
+## Features
+
 * Allow `/tee` and `/once` to complete on any file extension.
 * Publish an image to ghcr.io on release.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Raise Boundary tunnel stabilization pause to 0.2 sec.
 * Fix pathname completions not descending into directories.
 * Fix pathname completions ignoring `~/` and `/` initial directories.
 
 
-Documentation
---------
+## Documentation
+
 * Add some links to `README.md` and format compatible servers with bullets.
 * Squeeze inline `/help` table width down to 110 characters.
 
 
-Internal
----------
+## Internal
+
 * Fix the zsh completion test harness when `PREFIX` is exported.
 * Update `AGENTS.md` with latest files and descriptions.
 
 
-v2.20.0 (2026/09/05)
-==============
+# v2.20.0 (2026-09-05)
 
-Features
---------
+## Features
+
 * Add a `/source --throttle` option to pause between sourced statements.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Allow shell-style redirects with `/source` when the filename is unquoted.
 
 
-Documentation
---------
+## Documentation
+
 * Badge color nit in `README.md`.
 * Add a `/source --help` option.
 
 
-Internal
----------
+## Internal
+
 * Upgrade `cryptography` dependency to v50.0.1.
 * Upgrade `rapidfuzz` dependency to v3.14.5.
 * Upgrade `ruff` dev dependency to v0.16.5.
@@ -908,23 +883,22 @@ Internal
 * Use `argparse` to process arguments to `/source`.
 
 
-v2.19.0 (2026/09/02)
-==============
+# v2.19.0 (2026-09-02)
 
-Features
---------
+## Features
+
 * Add `/ping` special command.
 * Hide timings after `/system clear`.
 
 
-Documentation
---------
+## Documentation
+
 * Minor edits to `README.md`.
 * Add `/system` special cases to TIPS.
 
 
-Internal
----------
+## Internal
+
 * Upgrade `polars` dependency to v1.44.1.
 * Upgrade `sqlparse` dependency to v0.6.0.
 * Upgrade optional `pip` dependency to v26.2.1.
@@ -932,83 +906,76 @@ Internal
 * Upgrade `click` dependency to v8.5.0.
 
 
-v2.18.5 (2026/08/31)
-==============
+# v2.18.5 (2026-08-31)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Fix incomplete release of Boundary tunnels from beta.
 
 
-Internal
----------
+## Internal
+
 * Upgrade `sqlglot` to v30.17.0.
 * Remove `pyproject.toml` llm library cooldown policy exceptions.
 * Upgrade `polars` to v1.43.2.
 
 
-v2.18.4 (2026/08/29)
-==============
+# v2.18.4 (2026-08-29)
 
-Documentation
---------
+## Documentation
+
 * Add 10px rounded corners to animated `main.gif`.
 
 
-v2.18.3 (2026/08/29)
-==============
+# v2.18.3 (2026-08-29)
 
-Documentation
---------
+## Documentation
+
 * Iterate on `README.md` appearance on PyPi.
 
 
-v2.18.2 (2026/08/29)
-==============
+# v2.18.2 (2026-08-29)
 
-Documentation
---------
+## Documentation
+
 * Iterate on `README.md` appearance on PyPi.
 
 
-v2.18.1 (2026/08/29)
-==============
+# v2.18.1 (2026-08-29)
 
-Documentation
---------
+## Documentation
+
 * Add line break between `README.md` screenshots.
 
 
-v2.18.0 (2026/08/29)
-==============
+# v2.18.0 (2026-08-29)
 
-Features
---------
+## Features
+
 * Promote Boundary tunnel feature out of beta.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Default split-line prompt was missing trailing space.
 
 
-Documentation
----------
+## Documentation
+
 * Modernize `README.md` screenshots.
 
 
-v2.17.0 (2026/08/25)
-==============
+# v2.17.0 (2026-08-25)
 
-Features
---------
+## Features
+
 * Sort completion candidates by frecency from history.
 * Add help snippets in special /command completions.
 * Add completions on Polars methods in dataframe transforms.
 
 
-Internal
----------
+## Internal
+
 * Upgrade `pygments` to v2.21.0, removing hacks for `set*` identifiers.
 * Upgrade `llm` dependency to v3.33, removing pin for `openai`.
 * Remove `pygments` cooldown exception as no longer needed.
@@ -1016,186 +983,176 @@ Internal
 * Upgrade `ruff` dev dependency to v0.16.3.
 
 
-v2.16.0 (2026/08/22)
-==============
+# v2.16.0 (2026-08-22)
 
-Features
----------
+## Features
+
 * Advertise beta `--boundary-id` option in helpdoc and completions.
 * Add `/source --special` to allow executing some special commands.
 * Add `/source --show` to display each query before executing it.
 * Add `/source --page` to display all output in one pager session.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Show CLI error on invalid `--execute` containing `/source`.
 * Require `/source` filenames containing spaces to be quoted.
 
 
-v2.15.0 (2026/08/20)
-==============
+# v2.15.0 (2026-08-20)
 
-Features
----------
+## Features
+
 * Add alternative interface `/favorite` for favorite queries.
 * Add `/dsn edit` subcommand to edit an existing DSN.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Lower Boundary tunnel stabilization pause to 0.15 sec.
 
 
-Documentation
----------
+## Documentation
+
 * TIPS: `/favorite run` composes with the `\G` and `\x` terminators.
 
 
-v2.14.0 (2026/08/15)
-==============
+# v2.14.0 (2026-08-15)
 
-Features
----------
+## Features
+
 * Revert modal cursor shapes in vi edit mode.
 
 
-v2.13.2 (2026/08/12)
-==============
+# v2.13.2 (2026-08-12)
 
-Bugfixes
----------
+## Bugfixes
+
 * Avoid an exception when exiting while completions are being refreshed.
 * Avoid a completions exception when changing to a nonexistent database.
 
 
-Documentation
----------
+## Documentation
+
 * Shorten/clarify `pyproject.toml` project description.
 
 
-Internal
----------
+## Internal
+
 * Fix CI by pinning the `openai` library to v2.48.0.
 
 
-v2.13.1 (2026/08/11)
-==============
+# v2.13.1 (2026-08-11)
 
-Bugfixes
----------
+## Bugfixes
+
 * Pause before connecting over Boundary tunnels, to avoid SSL errors.
 
 
-v2.13.0 (2026/08/11)
-==============
+# v2.13.0 (2026-08-11)
 
-Features
----------
+## Features
+
 * Add beta support for HashiCorp Boundary tunnels.
 
 
-Documentation
----------
+## Documentation
+
 * Harmonize GitHub description and `pyproject.toml` description.
 
 
-Internal
----------
+## Internal
+
 * Remove CRLF line endings from fixture data.
 
 
-v2.12.0 (2026/08/08)
-==============
+# v2.12.0 (2026-08-08)
 
-Breaking Changes
----------
+## Breaking Changes
+
 * `/source` scripts can no longer contain special /commands, but only SQL.
 
 
-Features
----------
+## Features
+
 * Allow reading DSN aliases from a shared configuration file.
 * Add a `/config` command to inspect configuration values from the REPL.
 
 
-Bugfixes
----------
+## Bugfixes
+
 * Downgrade `click` to v8.3.3, since v8.4.2 broke the pager on Windows.
 * Don't read `/source` targets entirely into memory.
 * Continue with a `/source` script after declining a destructive query.
 
 
-Documentation
----------
+## Documentation
+
 * Make all links in `README.md` absolute, so that they don't break on PyPi.
 
 
-Internal
----------
+## Internal
+
 * Tiny change to quoting in `client_commands.py`.
 
 
-v2.11.0 (2026/08/07)
-==============
+# v2.11.0 (2026-08-07)
 
-Features
----------
+## Features
+
 * Always clean favorite queries on save and fetch.
 * Give a clearer message on a Vault connection if the user is not logged in.
 * Promote Vault integration out of beta status.
 * Allow reading favorite queries from a shared configuration file.
 
 
-Bugfixes
----------
+## Bugfixes
+
 * Call `setsid()` to keep SSH tunnels from receiving Ctrl-C interrupts.
 
 
-Documentation
----------
+## Documentation
+
 * Document double-return requirement after `/fs` in multi-line mode.
 
 
-Internal
----------
+## Internal
+
 * Fix flaky `watch` test for CI.
 
 
-v2.10.0 (2026/08/05)
-==============
+# v2.10.0 (2026-08-05)
 
-Features
----------
+## Features
+
 * Let favorite queries use Jinja templates, allowing optional arguments.
 
 
-Bugfixes
----------
+## Bugfixes
+
 * Don't allow saving favorite queries to rewrite comments in `~/.myclirc`.
 * Don't allow saving favorite queries to rewrite quoting in `~/.myclirc`.
 * Don't allow saving named DSNs to rewrite comments in `~/.myclirc`.
 * Don't allow saving named DSNs to rewrite quoting in `~/.myclirc`.
 
 
-Documentation
----------
+## Documentation
+
 * Document shell completions in `README.md`.
 * Fix table alignment in favorite-queries example.
 * Remove redundant Homebrew dependency in `README.md`
 
 
-Internal
----------
+## Internal
+
 * Typing fixes for `prompt-toolkit`.
 * Update `cryptography` to v50.0.0.
 
 
-v2.9.0 (2026/08/01)
-==============
+# v2.9.0 (2026-08-01)
 
-Features
----------
+## Features
+
 * Improve filename completions for zsh.
 * Improve acceptance of a literal DSN or alias as a positional argument.
 * Improve acceptance of a literal DSN or alias as a `--database` argument.
@@ -1209,56 +1166,54 @@ Features
 * Allow the `/prompt` argument to be quoted.
 
 
-Bugfixes
----------
+## Bugfixes
+
 * Disallow DSN aliases starting with `-`, because of ambiguity.
 
 
-Documentation
----------
+## Documentation
+
 * Add license badge to `README.md`.
 * Center images in `README.md`.
 
 
-v2.8.0 (2026/07/31)
-==============
+# v2.8.0 (2026-07-31)
 
-Features
----------
+## Features
+
 * Render tab literals as four spaces in the REPL.
 * Let cursor shape respond to vi modes: _eg_ bar for insert mode.
 * Add zsh completions which can complete DSN aliases.
 
 
-Internal
----------
+## Internal
+
 * Add Trove classifiers for PyPi.
 * Don't let behave tests refer to real home-directory resources.
 
 
-v2.7.0 (2026/07/25)
-==============
+# v2.7.0 (2026-07-25)
 
-Features
----------
+## Features
+
 * Show purpose in tabular `--checkup` output.
 * Add optional dependencies to `--checkup`.
 * Improve completions for `/command`s.
 * Highlight indexed columns in completions with a suffix and/or a text style.
 
 
-Bugfixes
----------
+## Bugfixes
+
 * Ignoring `min_completion_trigger` only applies to first token after `/`.
 
 
-Documentation
----------
+## Documentation
+
 * Add `.|` and `.>` to TIPS.
 
 
-Internal
----------
+## Internal
+
 * Update `cli_helpers` dependency to v2.15.1
 * Update `click` to v8.4.2
 * Update `cryptography` to v49.0.0
@@ -1275,11 +1230,10 @@ Internal
 * Update `mypy` to v2.3.0.
 
 
-v2.6.1 (2026/07/24)
-==============
+# v2.6.1 (2026-07-24)
 
-Features
----------
+## Features
+
 * Subcommand completions for the `/dsn` command.
 * Allow file target of `$>` redirection to be quoted.
 * Display of inline plots returned from `.|` operations.
@@ -1288,93 +1242,88 @@ Features
 * Display many native Python types returned from `.|` operations.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Keep Vault username and password fields from being confused.
 * Allow `\g` to terminate `.>` expressions.
 
 
-Documentation
----------
+## Documentation
+
 * `README.md` formatting.
 
 
-Internal
----------
+## Internal
+
 * Sync test myclirc file closer to package myclirc file.
 
 
-v2.5.1 (2026/07/22)
-==============
+# v2.5.1 (2026-07-22)
 
-Documentation
----------
+## Documentation
+
 * Attempt to make `README.md` images display on PyPi.
 
 
-v2.5.0 (2026/07/22)
-==============
+# v2.5.0 (2026-07-22)
 
-Features
----------
+## Features
+
 * Configurable sources of credentials to save to the keyring.
 * Trailing operator `.|` to transform query results as dataframes.
 * Trailing operator `.>` to save query results as parquet files.
 
 
-Internal
----------
+## Internal
+
 * Don't modify checked-in `test/myclirc` in the behave test suite.
 
 
-v2.4.0 (2026/07/18)
-==============
+# v2.4.0 (2026-07-18)
 
-Features
----------
+## Features
+
 * Make password sources and precedence configurable.
 * Ability to deselect fallback interactive password prompt.
 * Add `\e` prompt/toolbar format string for edit mode.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Don't create `~/.myclirc` if the user adopted the XDG layout for myclirc.
 
 
-Internal
----------
+## Internal
+
 * Make flaky `/watch` test even more lenient for CI.
 * Add missing file to `AGENTS.md` project layout.
 
 
-v2.3.0 (2026/07/16)
-==============
+# v2.3.0 (2026-07-16)
 
-Features
----------
+## Features
+
 * Set minimum times for transient toolbar messages.
 * `editor_command` entry in `~/.myclirc` which overrides environment.
 * Experimental: let Vault properties be set in DSNs.
 * Add a `\x` special command to send output to an explorer rather than a pager.
 
 
-Documentation
----------
+## Documentation
+
 * Spellcheck myclirc commentary.
 * Better ordering for `/help` table.
 
 
-v2.2.0 (2026/07/11)
-==============
+# v2.2.0 (2026-07-11)
 
-Breaking Changes
----------
+## Breaking Changes
+
 * `ssl` is no longer supported as a DSN parameter.  Use `ssl_mode` instead.
 
 
-Features
----------
+## Features
+
 * Configurable tunnel method for `--ssh-jump`, making UDS usually default.
 * Add `--ssh-options` CLI argument to pass extra options with `--ssh-jump`.
 * Make `ssh_jump` a DSN query parameter.
@@ -1382,50 +1331,48 @@ Features
 * Experimental: reading credentials from Vault using the `vault kv get` CLI.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Allow `/dsn` command to show correct values with `--ssh-jump`.
 
 
-Documentation
----------
+## Documentation
+
 * Add `--ssh-jump` to TIPS.
 * Better document `/dsn show`.
 * Improve `ssh_options` commentary.
 
 
-Internal
----------
+## Internal
+
 * Make flaky `/watch` test more lenient for CI.
 * Tweak `AGENTS.md` project structure.
 
 
-v2.1.1 (2026/07/08)
-==============
+# v2.1.1 (2026-07-08)
 
-Breaking Changes
----------
+## Breaking Changes
+
 * Remove undocumented support for `tcp://` and `socket://` DSNs.
 
 
-Features
----------
+## Features
+
 * Add `--ssh-jump` CLI argument, restoring SSH jump functionality.
 * Add a `/dsn` command to manage persisted DSN aliases.
 * Add `auto` option to ignore keyring when inside an SSH session.
 
 
-Documentation
----------
+## Documentation
+
 * Fix a typo in myclirc commentary.
 * Advertise forward-slash command forms in more places.
 
 
-v2.0.0 (2026/07/03)
-==============
+# v2.0.0 (2026-07-03)
 
-Breaking Changes
----------
+## Breaking Changes
+
 * Change default table format to `mysql_unicode`.
 * Remove support for deprecated environment variable `$DSN`.
 * Remove support for deprecated environment variable `$MYSQL_UNIX_PORT`.
@@ -1439,8 +1386,8 @@ Breaking Changes
 * Limit `--password` without an argument to the final position.
 
 
-Features
----------
+## Features
+
 * Add `--warn-batch` flag, which is off by default.
 * Add `/help` prompt to initial toolbar help.
 * Advertise forward-slash `/command` forms in `/help` output.
@@ -1448,14 +1395,14 @@ Features
 * Accept DSN schemes with `+` sign.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Ensure that `--batch` and `--logfile` files are distinct.
 * Allow passwords defined at the CLI to start with dash.
 
 
-Documentation
----------
+## Documentation
+
 * Show section when recommending `default_character_set` setting.
 * Prefer forward-slash /command forms in TIPS.
 * Prefer forward-slash /command forms in markdown documentation.
@@ -1464,50 +1411,47 @@ Documentation
 * README.md banner regarding breaking changes.
 
 
-Internal
----------
+## Internal
+
 * Improve test coverage for DSN variable expansion.
 * Test on all platforms in the Publish GitHub Action.
 * Remove unused support for writing `.mylogin.cnf` files.
 * Prefer `os.path.samefile()` for checkpoint distinctness test.
 
 
-v1.76.0 (2026/06/20)
-==============
+# v1.76.0 (2026-06-20)
 
-Features
----------
+## Features
+
 * Optionally expand whole `${VAR}` values in DSN aliases.
 
 
-v1.75.0 (2026/06/20)
-==============
+# v1.75.0 (2026-06-20)
 
-Features
----------
+## Features
+
 * Silently accept forward slash to introduce special commands.
 * `--progress` spinners for setup steps in `--batch` mode.
 
 
-Internal
---------
+## Internal
+
 * Add test coverage for `client_commands.py`.
 * Add test coverage for `client_connection.py`.
 * Add test coverage for `cli_runner.py`.
 * Remove Codex PR Review action, which stopped working.
 
 
-v1.74.1 (2026/06/18)
-==============
+# v1.74.1 (2026-06-18)
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Ensure that `--batch` and `--checkpoint` files are distinct.
 * Fix crash from completions after `USE` starts a background refresh (#1933).
 
 
-Internal
---------
+## Internal
+
 * Improve test coverage for `completion_refresher.py`.
 * Add test coverage for `client_query.py`.
 * Improve test coverage for `output.py`.
@@ -1517,24 +1461,23 @@ Internal
 * Add test coverage for `client.py`.
 
 
-v1.74.0 (2026/06/06)
-==============
+# v1.74.0 (2026-06-06)
 
-Features
---------
+## Features
+
 * Detect Apache Doris and display its real version.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Fix Emacs-mode Alt-key bindings while completions are open.
 * Keep identifiers that start with `set` highlighted as names.
 * Fix version display for MySQL distributions that return a plain `X.Y.Z`.
 * Speed up startup by skipping LLM imports when `MYCLI_LLM_OFF` is set.
 
 
-Internal
----------
+## Internal
+
 * Factor `main.py` into several files using mixins.
 * Move CLI argument handling back to `main.py`.
 * Clean up needless imports in `main.py`.
@@ -1545,88 +1488,83 @@ Internal
 * Skip flaky external-editor test in CI.
 
 
-v1.73.1 (2026/05/29)
-==============
+# v1.73.1 (2026-05-29)
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Update `sqlglot` to v30.8.0 to fix `build_formatted_string` error.
 
 
-v1.73.0 (2026/05/27)
-==============
+# v1.73.0 (2026-05-27)
 
-Features
----------
+## Features
+
 * Update `cli_helpers` to v2.15.0 for `mysql_heavy` table format.
 * Add `sqlglot` and `pygments` to `--checkup` output.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Respect `history_file` setting in the `[main]` section of `~/.myclirc`.
 * Adapt test suite to pygments v2.20.0.
 
 
-Documentation
----------
+## Documentation
+
 * Add support for other MySQL wire-compatible databases to `README.md`.
 
 
-Internal
----------
+## Internal
+
 * Factor `app_state.py`, `cli_args.py`, and `output.py` out of `main.py`.
 
 
-v1.72.1 (2026/05/11)
-==============
+# v1.72.1 (2026-05-11)
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Update `sqlglot` to v30.7.0 to fix has_bit_strings error.
 
 
-v1.72.0 (2026/05/08)
-==============
+# v1.72.0 (2026-05-08)
 
-Features
----------
+## Features
+
 * Allow styling prompts with HTML-like tags.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Gracefully fail on background completion-refresh connection issues.
 
 
-Documentation
----------
+## Documentation
+
 * Document the `\g` special command to send a query.
 
 
-Internal
----------
+## Internal
+
 * Independent case-sensitivity for special-command aliases.
 
 
-v1.71.0 (2026/05/01)
-==============
+# v1.71.0 (2026-05-01)
 
-Features
----------
+## Features
+
 * Add more output to the `status` command.
 * Respond to `help <term>` on builtin special commands.
 
 
-Documentation
----------
+## Documentation
+
 * Give example for ANSI prompt colors in `~/.myclirc`.
 * Fix typos in `TIPS` file.
 * Lightly reorganize `AUTHORS` file.
 
 
-Internal
----------
+## Internal
+
 * Remove unused fixture data.
 * More test coverage for completion prefetch.
 * More test coverage for `--resume`.
@@ -1634,48 +1572,44 @@ Internal
 * Require `prompt_toolkit>=3.0.41`.
 
 
-v1.70.0 (2026/04/24)
-==============
+# v1.70.0 (2026-04-24)
 
-Features
----------
+## Features
+
 * Add option to prefetch completion metadata for some or all schemas.
 * Save fetched completion metadata when switching schemas.
 
 
-v1.69.0 (2026/04/20)
-==============
+# v1.69.0 (2026-04-20)
 
-Features
----------
+## Features
+
 * Remove undocumented `%mycli` Jupyter magic.
 * Add `--quiet` option, and let `--verbose` be given multiple times.
 * Add `--resume` to replay `--checkpoint` files with `--batch`.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Make LLM timings use the same format as other timings.
 
 
-Internal
----------
+## Internal
+
 * Commentary and organization in default/package myclirc file.
 
 
-v1.68.1 (2026/04/16)
-==============
+# v1.68.1 (2026-04-16)
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Upgrade `sqlglot` to v30.4.3, which may fix a build problem.
 
 
-v1.68.0 (2026/04/13)
-==============
+# v1.68.0 (2026-04-13)
 
-Features
----------
+## Features
+
 * Continue to expand TIPS.
 * Make `--progress` and `--checkpoint` strictly by statement.
 * Allow more characters in passwords read from a file.
@@ -1685,8 +1619,8 @@ Features
 * Don't persist password-change statements to history file.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Fix issue stripping multi-character end-of-statement delimiters.
 * More conservative content truncation when sending to LLM APIs.
 * More careful removal of redundant fuzzy completion suggestions.
@@ -1699,8 +1633,8 @@ Bug Fixes
 * Avoid logging SSH passwords.
 
 
-Internal
----------
+## Internal
+
 * Add an `AGENTS.md`.
 * Refactor `find_matches()` into smaller logical units.
 * Greatly increase test coverage.
@@ -1730,11 +1664,10 @@ Internal
 * Remove unused method `get_completions()`.
 
 
-v1.67.1 (2026/03/28)
-==============
+# v1.67.1 (2026-03-28)
 
-Features
----------
+## Features
+
 * Respond to `-h` alone with the helpdoc.
 * Allow `--hostname` as an alias for `--host`.
 * Suggest tables with foreign key relationships for JOIN and ON (#975).
@@ -1742,14 +1675,14 @@ Features
 * Add a `--progress` progress-bar option with `--batch`.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Correct how password help is rendered in the helpdoc.
 * Respect `--no-show-warnings`, overriding settings in `~/.myclirc`.
 
 
-Internal
----------
+## Internal
+
 * Collect CLI arguments into a dataclass.
 * Clean up generated files after test runs.
 * Migrate toplevel tool configurations to `pyproject.toml`.
@@ -1758,137 +1691,128 @@ Internal
 * Refactor: better naming for `prompt_toolkit` utilities.
 
 
-v1.66.0 (2026/03/21)
-==============
+# v1.66.0 (2026-03-21)
 
-Features
----------
+## Features
+
 * Add a `--batch` option as an alternative to STDIN.
 * Deprecate `$MYSQL_UNIX_PORT` environment variable in favor of `$MYSQL_UNIX_SOCKET`.
 * Support `--username` and `$MYSQL_USER` to set username.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Revert suppression of warnings when `sqlglotrs` is installed (fixed upstream).
 * Update `cli_helpers` to v2.12.0, fixing a `preserve_whitespace` bug with `tabulate`.
 
 
-Internal
---------
+## Internal
+
 * Harden `codex-review` workflow against script injection from untrusted PR metadata.
 * Handle Click exceptions by hand.
 * Connect toolbar tests to the test database.
 
 
-v1.65.1 (2026/03/18)
-==============
+# v1.65.1 (2026-03-18)
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Require `sqlglot` 30.x.
 
 
-v1.65.0 (2026/03/16)
-==============
+# v1.65.0 (2026-03-16)
 
-Features
----------
+## Features
+
 * Add prompt format string for literal backslash.
 * Add collation completions, and complete charsets in more positions.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Suppress warnings when `sqlglotrs` is installed.
 * Improve completions after operators, by recognizing more operators.
 
 
-v1.64.0 (2026/03/13)
-==============
+# v1.64.0 (2026-03-13)
 
-Features
----------
+## Features
+
 * Add `-r` raw mode to `system` command.
 * Set timeouts, show exit codes, and improve formatting for `system` commands.
 * Add a dependencies section to `--checkup`.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Require `sqlglot` 29.x, suppressing a deprecation warning.
 
 
-v1.63.0 (2026/03/12)
-==============
+# v1.63.0 (2026-03-12)
 
-Features
----------
+## Features
+
 * Make short toolbar message show after one prompt.
 
 
-Internal
----------
+## Internal
+
 * Migrate more repeated values to `constants.py`.
 * Support `sqlglot` 28 and 29.
 
 
-v1.62.0 (2026/03/07)
-==============
+# v1.62.0 (2026-03-07)
 
-Features
----------
+## Features
+
 * Dynamic terminal titles based on prompt format strings.
 * Ability to turn off the toolbar.
 * Add completions for introducers on literals.
 * Load whole-line autosuggest candidates in a background thread for speed.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Improve query cancellation on control-c.
 * Improve refresh of some format strings in the toolbar.
 * Improve keyring storage, requiring re-entering most keyring passwords.
 * Improve sentinel value for `--password` without argument.
 
 
-Internal
----------
+## Internal
+
 * Require a more recent version of the `wcwidth` library.
 * Make `safe_invalidate_display` function safer.
 
 
-v1.61.0 (2026/03/07)
-==============
+# v1.61.0 (2026-03-07)
 
-Features
----------
+## Features
+
 * Allow shorter timeout lengths after pressing Esc, for vi-mode.
 * Let tab and control-space behaviors be configurable.
 * Add short hostname prompt format string.
 
 
-v1.60.0 (2026/03/05)
-==============
+# v1.60.0 (2026-03-05)
 
-Features
----------
+## Features
+
 * Prioritize common functions in the "value" position.
 * Improve value-position keywords.
 * Allow warning-count in status output to be styled.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Fix crash for completion edge case (#1668).
 * Update to a `cli_helpers` version with a `tabulate` bugfix.
 
 
-v1.59.0 (2026/03/03)
-==============
+# v1.59.0 (2026-03-03)
 
-Features
----------
+## Features
+
 * Offer filename completions on more special commands, such as `\edit`.
 * Allow styling of status and timings text.
 * Set up customization of prompt/continuation colors in `~/.myclirc`.
@@ -1899,14 +1823,14 @@ Features
 * Complete much more precisely in the "value" position.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Make toolbar widths consistent on toggle actions.
 * Don't write ANSI prompt escapes to `tee` output.
 
 
-Internal
----------
+## Internal
+
 * Use prompt_toolkit's `bell()`.
 * Refactor `SQLResult` dataclass.
 * Avoid depending on string matches into host info.
@@ -1916,11 +1840,10 @@ Internal
 * Avoid refreshing the prompt unless needed.
 
 
-v1.58.0 (2026/02/28)
-==============
+# v1.58.0 (2026-02-28)
 
-Features
----------
+## Features
+
 * Add `\bug` command.
 * Let the `F1` key open a browser to mycli.net/docs and emit help text.
 * Add documentation index URL to inline help.
@@ -1931,33 +1854,32 @@ Features
 * Add environment variable section to `--checkup`.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Force a prompt_toolkit refresh after fzf history search to avoid display glitches.
 * Include `status` footer in paged output.
 * Ensure fullscreen in fuzzy history search.
 
 
-Documentation
----------
+## Documentation
+
 * Add `help <keyword>` to TIPS.
 * Refine inline help descriptions.
 * Add `$VISUAL` environment variable hint to TIPS.
 
 
-Internal
----------
+## Internal
+
 * Better tests for `null_string` configuration option.
 * Better cleanup of resources in the test suite.
 * Simplify prettify/unprettify handlers.
 * Make prettify/unprettify logic more robust.
 
 
-v1.57.0 (2026/02/25)
-==============
+# v1.57.0 (2026-02-25)
 
-Features
----------
+## Features
+
 * Add extra error output on connection failure for possible SSL mismatch (#1584).
 * Bind alternate terminal sequences for function keys F2 - F4.
 * Add `llm help` subcommand.
@@ -1965,8 +1887,8 @@ Features
 * Remove "info" counter from fzf history-search UI.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Let interactive changes to the prompt format respect dynamically-computed values.
 * Better handle arguments to `system cd`.
 * Fix missing keepalives in `\e` prompt loop.
@@ -1974,25 +1896,24 @@ Bug Fixes
 * Fix `\llm` without arguments, and remove debug output.
 
 
-Documentation
----------
+## Documentation
+
 * Startup tips: add right-arrow key binding.
 * Startup tips: add control-space and the `min_completion_trigger` setting.
 * Startup tips: add history-search bindings.
 * Prefer `https` protocol over `http` in documentation.
 
 
-Internal
----------
+## Internal
+
 * Remove outdated email address in `pyproject.toml`.
 * Set well-known URL values in `pyproject.toml`.
 
 
-v1.56.0 (2026/02/23)
-==============
+# v1.56.0 (2026-02-23)
 
-Features
----------
+## Features
+
 * Let the `--dsn` argument accept literal DSNs as well as aliases.
 * Accept `--character-set` as an alias for `--charset` at the CLI.
 * Add SSL/TLS version to `status` output.
@@ -2008,8 +1929,8 @@ Features
 * Update startup tips with new options.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Make `--ssl-capath` argument a directory.
 * Allow users to use empty passwords without prompting or any configuration (#1584).
 * Check the existence of a socket more directly in `status`.
@@ -2017,47 +1938,44 @@ Bug Fixes
 * Fix extraneous prompt refresh on every keystroke.
 
 
-v1.55.0 (2026/02/20)
-==============
+# v1.55.0 (2026-02-20)
 
-Features
----------
+## Features
+
 * `--checkup` now checks for external executables.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Improve completion suggestions within backticks.
 * Watch command now returns correct time when run as part of a multi-part query (#1565).
 * Don't diagnose free-entry sections such as `[favorite_queries]` in `--checkup`.
 * When accepting a filename completion, fill in leading `./` if given.
 
 
-Internal
---------
+## Internal
+
 * Bump `cli_helpers` to non-yanked version.
 
 
-v1.54.1 (2026/02/17)
-==============
+# v1.54.1 (2026-02-17)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Don't offer autocomplete suggestions when the cursor is within a string.
 * Catch `getpwuid` error on unknown socket owner.
 
 
-Internal
---------
+## Internal
+
 * Tune Codex reviews.
 * Refactor `is_inside_quotes()` detection.
 
 
-v1.54.0 (2026/02/16)
-==============
+# v1.54.0 (2026-02-16)
 
-Features
---------
+## Features
+
 * Add many CLI flags to startup tips.
 * Accept all special commands without trailing semicolons in multi-line mode.
 * Add prompt format strings for socket connections.
@@ -2070,14 +1988,14 @@ Features
 * Let the Escape key cancel completion popups.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Correct parameterization for completion queries.
 * Grammar nits in help display.
 
 
-Internal
---------
+## Internal
+
 * Prefer `yield from` over yielding in a loop.
 * Update `ruff` linter and CI.
 * Update `LICENSE.txt` for dates and GitHub detection.
@@ -2089,112 +2007,106 @@ Internal
 * Exclude more documentation files from CI.
 
 
-v1.53.0 (2026/02/12)
-==============
+# v1.53.0 (2026-02-12)
 
-Features
---------
+## Features
+
 * Add all `~/.myclirc` entries/sections to startup tips.
 
 
-Bug Fixes
----------
+## Bug Fixes
+
 * Fix `\dt+ table_name` returning empty results.
 * Further bulletproof generating completions on stored procedures.
 
 
-Internal
---------
+## Internal
+
 * Add GitHub Issue templates.
 
 
-v1.52.0 (2026/02/11)
-==============
+# v1.52.0 (2026-02-11)
 
-Features
---------
+## Features
+
 * Suggest tables/views that contain the given columns first when provided in a SELECT query.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Reduce duplicated `--checkup` output.
 * Handle errors generating completions on stored procedures.
 * Fix whitespace/inline comments breaking destructive `UPDATE … WHERE` statement detection.
 
 
-Internal
---------
+## Internal
+
 * Let CI ignore additional documentation files.
 * Upgrade `cli_helpers` library to v2.10.0.
 * Organize startup tips.
 
 
-v1.51.1 (2026/02/09)
-==============
+# v1.51.1 (2026-02-09)
 
-Features
---------
+## Features
+
 * Options to limit size of LLM prompts; cache LLM prompt data.
 * Add startup usage tips.
 * Move `main.ssl_mode` config option to `connection.default_ssl_mode`.
 * Add "unsupported" and "deprecated" `--checkup` sections.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Correct mangled schema info sent in LLM prompts.
 * Give destructive warning on multi-table `UPDATE`s.
 
 
-v1.50.0 (2026/02/07)
-==============
+# v1.50.0 (2026-02-07)
 
-Features
---------
+## Features
+
 * Deprecate reading configuration values from `my.cnf` files.
 * Add `--checkup` mode to show unconfigured new features.
 * Add `binary_display` configuration option.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Link to `--ssl`/`--no-ssl` GitHub issue in deprecation warning.
 * Don't emit keyring-updated message unless needed.
 * Include port and socket in keyring identifier.
 
 
-v1.49.0 (2026/02/02)
-==============
+# v1.49.0 (2026-02-02)
 
-Features
---------
+## Features
+
 * "Eager" completions for the `source` command, limited to `*.sql` files.
 * Suggest column names from all tables in the current database after SELECT (#212).
 * Put fuzzy completions more often to the bottom of the suggestion list.
 * Store and retrieve passwords using the system keyring.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Refactor completions for special commands, with minor casing fixes.
 * Raise `--password-file` higher in the precedence of password specification.
 * Fix regression: show username in password prompt.
 
 
-Internal
---------
+## Internal
+
 * Remove `align_decimals` preprocessor, which had no effect.
 * Fix TLS deprecation warning in test suite.
 * Convert importlib read_text and open_text uses to newer files() syntax.
 * Update Pull Request template.
 
 
-v1.48.0 (2026/01/27)
-==============
+# v1.48.0 (2026-01-27)
 
-Features
---------
+## Features
+
 * Right-align numeric columns, and make the behavior configurable.
 * Add completions for stored procedures.
 * Escape database completions.
@@ -2202,8 +2114,8 @@ Features
 * Use 0x-style hex literals for binaries in SQL output formats.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Better respect case when `keyword_casing` is `auto`.
 * Fix error when selecting from an empty table.
 * Let favorite queries contain special commands.
@@ -2211,26 +2123,24 @@ Bug Fixes
 * Offer format completions on special command `\Tr`/`redirectformat`.
 
 
-v1.47.0 (2026/01/24)
-==============
+# v1.47.0 (2026-01-24)
 
-Features
---------
+## Features
+
 * Add a `--checkpoint=` argument to log successful queries in batch mode.
 * Add `--throttle` option for batch mode.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Fix timediff output when the result is a negative value (#1113).
 * Don't offer completions for numeric text.
 
 
-v1.46.0 (2026/01/22)
-==============
+# v1.46.0 (2026-01-22)
 
-Features
---------
+## Features
+
 * Add `--unbuffered` mode which fetches rows as needed, to save memory.
 * Default to standards-compliant `utf8mb4` character set.
 * Stream input from STDIN to consume less memory, adding `--noninteractive` and `--format=` CLI arguments.
@@ -2240,17 +2150,16 @@ Features
 * Add true fuzzy-match completions with rapidfuzz.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Fix CamelCase fuzzy matching.
 * Place special commands first in the list of completion candidates, and remove duplicates.
 
 
-v1.45.0 (2026/01/20)
-==============
+# v1.45.0 (2026-01-20)
 
-Features
---------
+## Features
+
 * Make password options also function as flags. Reworked password logic to prompt user as early as possible (#341).
 * More complete and up-to-date set of MySQL reserved words for completions.
 * Place exact-leading completions first.
@@ -2259,57 +2168,52 @@ Features
 * Smarter fuzzy completion matches.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Respect `--logfile` when using `--execute` or standard input at the shell CLI.
 * Gracefully catch Paramiko parsing errors on `--list-ssh-config`.
 * Downgrade to Paramiko 3.5.1 to avoid crashing on DSA SSH keys.
 * Offer schema name completions in `GRANT ... ON` forms.
 
 
-v1.44.2 (2026/01/13)
-==============
+# v1.44.2 (2026-01-13)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Update watch query output to display the correct execution time on all iterations (#763).
 * Use correct database (if applicable) when reconnecting after a connection loss (#1437).
 
-Internal
---------
+## Internal
+
 * Create new data class to handle SQL/command results to make further code improvements easier.
 
 
-v1.44.1 (2026/01/10)
-==============
+# v1.44.1 (2026-01-10)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Let `sqlparse` accept arbitrarily-large queries.
 
 
-v1.44.0 (2026/01/08)
-==============
+# v1.44.0 (2026-01-08)
 
-Features
---------
+## Features
+
 * Add enum value completions for WHERE/HAVING clauses. (#790)
 * Add `show_favorite_query` config option to control query printing when running favorite queries. (#1118)
 
 
-v1.43.1 (2026/01/03)
-==============
+# v1.43.1 (2026-01-03)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Prompt for password within SSL-auto retry flow.
 
 
-v1.43.0 (2026/01/02)
-==============
+# v1.43.0 (2026-01-02)
 
-Features
---------
+## Features
+
 * Update query processing functions to allow automatic show_warnings to work for more code paths like DDL.
 * Add new ssl_mode config / --ssl-mode CLI option to control SSL connection behavior. This setting will supersede the
   existing --ssl/--no-ssl CLI options, which are deprecated and will be removed in a future release.
@@ -2317,77 +2221,73 @@ Features
 * Configurable string for missing values (NULLs) in outputs.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Update the prompt display logic to handle an edge case where a socket is used without
   a host being parsed from any other method (#707).
 
 
-Internal
---------
+## Internal
+
 * Refine documentation for Windows.
 * Target Python 3.10 for linting.
 * Use fully-qualified pymysql exception classes.
 
 
-v1.42.0 (2025/12/20)
-==============
+# v1.42.0 (2025-12-20)
 
-Features
---------
+## Features
+
 * Add support for the automatic displaying of warnings after a SQL statement is executed.
   May be set with the commands \W and \w, in the config file with show_warnings, or
   with --show-warnings/--no-show-warnings on the command line.
 
 
-Internal
---------
+## Internal
+
 * Improve robustness for flaky tests when publishing.
 * Improve type annotations for latest mypy/type stubs.
 * Set mypy version more strictly.
 
 
-v1.41.2 (2025/11/24)
-==============
+# v1.41.2 (2025-11-24)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Close connection to server properly to avoid "Aborted connection" warnings in server logs.
 
-Internal
---------
+## Internal
+
 * Add ruff to development dependencies.
 * Update contributing guidelines to match GitHub pull request checklist.
 
 
-v1.41.1 (2025/11/15)
-==============
+# v1.41.1 (2025-11-15)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Upgrade `click` to v8.3.1, resolving a longstanding pager bug.
 
 
-Internal
---------
+## Internal
+
 * Include LLM dependencies in tox configuration.
 
 
-v1.41.0 (2025/11/01)
-==============
+# v1.41.0 (2025-11-01)
 
-Features
---------
+## Features
+
 * Make LLM dependencies an optional extra.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Let LLM commands respect show-timing configuration.
 
 
-Internal
---------
+## Internal
+
 * Add mypy to Pull Request template.
 * Enable flake8-bugbear lint rules.
 * Fix flaky editor-command tests in CI.
@@ -2395,100 +2295,92 @@ Internal
 * Improve type annotations on LLM driver.
 
 
-v1.40.0 (2025/10/14)
-==============
+# v1.40.0 (2025-10-14)
 
-Features
---------
+## Features
+
 * Support reconnecting to mysql server when the server restarts.
 
 
-Internal
---------
+## Internal
+
 * Test on Python 3.14.
 * Switch from pyaes to pycryptodomex as it seems to be more actively maintained.
 
 
-v1.39.1 (2025/10/06)
-==============
+# v1.39.1 (2025-10-06)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Don't require `--ssl` argument when other SSL arguments are given.
 
 
-v1.39.0 (2025/09/30)
-==============
+# v1.39.0 (2025-09-30)
 
-Features
---------
+## Features
+
 * Support only Python 3.10+.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Fixes use of incorrect ssl config after retrying connection with prompted password.
 * Fix ssl_context always created.
 
 
-Internal
---------
+## Internal
+
 Typing fix for `pymysql.connect()`.
 
 
-v1.38.4 (2025/09/06)
-==============
+# v1.38.4 (2025-09-06)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Limit Alt-R bindings to Emacs mode.
 * Fix timing being printed twice.
 
 
-Internal
---------
+## Internal
+
 * Only read "my" configuration files once, rather than once per call to read_my_cnf_files.
 
 
-v1.38.3 (2025/08/21)
-==============
+# v1.38.3 (2025-08-21)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Fix the infinite looping when `\llm` is called without args.
 
 
-v1.38.2 (2025/08/19)
-======================
+# v1.38.2 (2025-08-19)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Fix failure to save Favorite Queries.
 
 
-v1.38.1 (2025/08/19)
-======================
+# v1.38.1 (2025-08-19)
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Partially fix Favorite Query completion crash.
 
 
-Internal
---------
+## Internal
+
 * Improve CI workflow naming.
 
 
-v1.38.0 (2025/08/16)
-======================
+# v1.38.0 (2025-08-16)
 
-Features
---------
+## Features
+
 * Add LLM support.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Improve missing ssh-extras message.
 * Fix repeated control-r in traditional reverse isearch.
 * Fix spelling of `ssl-verify-server-cert` option.
@@ -2499,40 +2391,36 @@ Bug Fixes
 * Permit empty-string passwords at the interactive prompt.
 
 
-Internal
---------
+## Internal
+
 * Improve pull request template lint commands.
 * Complete typehinting the non-test codebase.
 * Modernization: conversion to f-strings.
 * Modernization: remove more Python 2 compatibility logic.
 
 
-v1.37.1 (2025/07/28)
-======================
+# v1.37.1 (2025-07-28)
 
-Internal
---------
+## Internal
 
 * Align LICENSE with SPDX format.
 * Fix deprecated `license` specification format in `pyproject.toml`.
 
 
-v1.37.0 (2025/07/28)
-======================
+# v1.37.0 (2025-07-28)
 
-Features
---------
+## Features
+
 * Show username in password prompt.
 * Add `mysql` and `mysql_unicode` table formats.
 
 
-Bug Fixes
---------
+## Bug Fixes
+
 * Help Windows installations find a working default pager.
 
 
-Internal
---------
+## Internal
 
 * Support only Python 3.9+ in `pyproject.toml`.
 * Add linting suggestion to pull request template.
@@ -2544,93 +2432,75 @@ Internal
 * Update `cli_helpers` dependency, and list of table formats.
 
 
-v1.36.0 (2025/07/19)
-======================
+# v1.36.0 (2025-07-19)
 
-Features
---------
+## Features
+
 * Make control-r reverse search style configurable.
 * Make fzf search key bindings more compatible with traditional isearch.
 
 
-Bug Fixes
---------
+## Bug Fixes
 
 * Better reset after pipe command failures.
 
 
-Internal
---------
+## Internal
 
 * Add limited typechecking to CI.
 
 
-v1.35.0 (2025/07/18)
-======================
+# v1.35.0 (2025-07-18)
 
-Features
---------
+## Features
 
 * Support chained pipe operators such as `select first_name from users $| grep '^J' $| head -10`.
 * Support trailing file redirects after pipe operators, such as `select 10 $| tail -1 $> ten.txt`.
 
 
-v1.34.4 (2025/07/15)
-======================
+# v1.34.4 (2025-07-15)
 
-Bug Fixes
---------
+## Bug Fixes
 
 * Fix old-style `\pipe_once`.
 
 
-v1.34.3 (2025/07/14)
-======================
+# v1.34.3 (2025-07-14)
 
-Bug Fixes
---------
+## Bug Fixes
 
 * Use only `communicate()` to communicate with subprocess.
 
 
-v1.34.2 (2025/07/12)
-======================
+# v1.34.2 (2025-07-12)
 
-Bug Fixes
---------
+## Bug Fixes
 
 * Use plain `print()` to communicate with subprocess.
 
 
-v1.34.1 (2025/07/12)
-======================
+# v1.34.1 (2025-07-12)
 
-Internal
---------
+## Internal
 
 * Bump cli_helpers dependency for corrected output formats.
 
 
-v1.34.0 (2025/07/11)
-======================
+# v1.34.0 (2025-07-11)
 
-Features
---------
+## Features
 
 * Post-save command hook for redirected output.
 
-Internal
---------
+## Internal
 
 * Documentation cleanup.
 * Bump cli_helpers dependency for more output formats.
 
 
-v1.33.0 (2025/07/07)
-======================
+# v1.33.0 (2025-07-07)
 
-Features
---------
+## Features
 
 * Keybindings to insert current date/datetime.
 * Improve feedback when running external commands.
@@ -2638,40 +2508,33 @@ Features
 * Trailing shell-style redirect syntax.
 
 
-Internal
---------
+## Internal
 
 * Remove `requirements-dev.txt` in favor of uv/`pyproject.toml`.
 
 
-v1.32.0 (2025/07/04)
-======================
+# v1.32.0 (2025-07-04)
 
-Features
---------
+## Features
 
 * Support SSL query parameters on DSNs.
 * More information and care on KeyboardInterrupt.
 
-Internal
---------
+## Internal
 
 * Work on passing `ruff check` linting.
 * Relax expectation for unreliable test.
 * Bump sqlglot version to v26 and add rs extras.
 
 
-v1.31.2 (2025/05/01)
-===================
+# v1.31.2 (2025-05-01)
 
-Bug Fixes
----------
+## Bug Fixes
 
 * Let table-name extraction work on multi-statement inputs.
 
 
-Internal
---------
+## Internal
 
 * Work on passing `ruff check` linting.
 * Remove backward-compatibility hacks.
@@ -2679,125 +2542,101 @@ Internal
 * Enable xpassing test.
 
 
-v1.31.1 (2025/04/25)
-===================
+# v1.31.1 (2025-04-25)
 
-Internal
---------
+## Internal
 
 * skip style checks on Publish action
 
 
-v1.31.0 (NEVER RELEASED)
-===================
+# v1.31.0 (NEVER RELEASED)
 
-Features
---------
+## Features
+
 * Added explicit error handle to get_password_from_file with EAFP.
 * Use the "history" scheme for fzf searches.
 * Deduplicate history in fzf searches.
 * Add a preview window to fzf history searches.
 
-Internal
---------
+## Internal
 
 * New Project Lead: [Roland Walker](https://github.com/rolandwalker)
 * Update sqlparse to <=0.6.0
 * Typing/lint fixes.
 
 
-v1.30.0 (2025/04/19)
-===================
+# v1.30.0 (2025-04-19)
 
-Features
---------
+## Features
 
 * DSN specific init-command in myclirc. Fixes (#1195)
 * Add `\\g` to force the horizontal output.
 
 
-v1.29.2 (2024/12/11)
-===================
+# v1.29.2 (2024-12-11)
 
-Internal
---------
+## Internal
 
 * Exclude tests from the python package.
 
-v1.29.1 (2024/12/11)
-===================
+# v1.29.1 (2024-12-11)
 
-Internal
---------
+## Internal
 
 * Fix the GH actions to publish a new version.
 
-v1.29.0 (NEVER RELEASED)
-=======================
+# v1.29.0 (NEVER RELEASED)
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * fix SSL through SSH jump host by using a true python socket for a tunnel
 * Fix mycli crash when connecting to Vitess
 
-Internal
----------
+## Internal
 
 * Modernize to use PEP-621. Use `uv` instead of `pip` in GH actions.
 * Remove Python 3.8 and add Python 3.13 in test matrix.
 
-v1.28.0 (2024/11/10)
-======================
+# v1.28.0 (2024-11-10)
 
-Features
----------
+## Features
 
 * Added fzf history search functionality. The feature can switch between the old implementation and the new one based on the presence of the fzf binary.
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fixes `Database connection failed: error('unpack requires a buffer of 4 bytes')`
 * Only show keyword completions after *
 * Enable fuzzy matching for keywords
 
-v1.27.2 (2024/04/03)
-===================
+# v1.27.2 (2024-04-03)
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Don't use default prompt when one is not supplied to the --prompt option.
 
-v1.27.1 (2024/03/28)
-===================
+# v1.27.1 (2024-03-28)
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Don't install tests.
 * Do not ignore the socket passed with the -S option, even when no port is passed
 * Fix unexpected exception when using dsn without username & password (Thanks: [Will Wang])
 * Let the `--prompt` option act normally with its predefined default value
 
-Internal
----------
+## Internal
 
 * paramiko is newer than 2.11.0 now, remove version pinning `cryptography`.
 * Drop support for Python 3.7
 
-v1.27.0 (2023/08/11)
-===================
+# v1.27.0 (2023-08-11)
 
-Features
----------
+## Features
 
 * Detect TiDB instance, show in the prompt, and use additional keywords.
 * Fix the completion order to show more commonly-used keywords at the top.
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Better handle empty statements in un/prettify
 * Remove vi-mode bindings for prettify/unprettify.
@@ -2805,147 +2644,117 @@ Bug Fixes
 * Correctly report the version of TiDB.
 * Revised `botton` spelling mistakes with `bottom` in `mycli/clitoolbar.py`
 
-v1.26.1 (2022/09/01)
-===================
+# v1.26.1 (2022-09-01)
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Require Python 3.7 in `setup.py`
 
-v1.26.0 (2022/09/01)
-===================
+# v1.26.0 (2022-09-01)
 
-Features
----------
+## Features
 
 * Add `--ssl` flag to enable ssl/tls.
 * Add `pager` option to `~/.myclirc`, for instance `pager = 'pspg --csv'` (Thanks: [BuonOmo])
 * Add prettify/unprettify keybindings to format the current statement using `sqlglot`.
 
-Features
----------
+## Features
 
 * Add `--tls-version` option to control the tls version used.
 
-Internal
----------
+## Internal
 
 * Pin `cryptography` to suppress `paramiko` warning, helping CI complete and presumably affecting some users.
 * Upgrade some dev requirements
 * Change tests to always use databases prefixed with 'mycli_' for better security
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Support for some MySQL compatible databases, which may not implement connection_id().
 * Fix the status command to work with missing 'Flush_commands' (mariadb)
 * Ignore the user of the system [myslqd] config.
 
-v1.25.0 (2022/04/02)
-===================
+# v1.25.0 (2022-04-02)
 
-Features
----------
+## Features
 
 * Add `beep_after_seconds` option to `~/.myclirc`, to ring the terminal bell after long queries.
 
-v1.24.4 (2022/03/30)
-===================
+# v1.24.4 (2022-03-30)
 
-Internal
----------
+## Internal
 
 * Upgrade Ubuntu VM for runners as Github has deprecated it
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Change in main.py - Replace the `click.get_terminal_size()` with `shutil.get_terminal_size()`
 
-v1.24.3 (2022/01/20)
-===================
+# v1.24.3 (2022-01-20)
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Upgrade cli_helpers to workaround Pygments regression.
 
-v1.24.2 (2022/01/11)
-===================
+# v1.24.2 (2022-01-11)
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix autocompletion for more than one JOIN
 * Fix the status command when connected to TiDB or other servers that don't implement 'Threads\_connected'
 * Pin pygments version to avoid a breaking change
 
-v1.24.1
-=======
+# v1.24.1
 
-Bug Fixes
----------
+## Bug Fixes
 
 * Restore dependency on cryptography for the interactive password prompt
 
-Internal
----------
+## Internal
 
 * Deprecate Python mock
 
-v1.24.0
-======
+# v1.24.0
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Allow `FileNotFound` exception for SSH config files.
 * Fix startup error on MySQL < 5.0.22
 * Check error code rather than message for Access Denied error
 * Fix login with ~/.my.cnf files
 
-Features
----------
+## Features
 
 * Add `-g` shortcut to option `--login-path`.
 * Alt-Enter dispatches the command in multi-line mode.
 * Allow to pass a file or FIFO path with --password-file when password is not specified or is failing (as suggested in this best-practice <https://www.netmeister.org/blog/passing-passwords.html>)
 
-Internal
----------
+## Internal
 
 * Remove unused function is_open_quote()
 * Use importlib, instead of file links, to locate resources
 * Test various host-port combinations in command line arguments
 * Switched from Cryptography to pyaes for decrypting mylogin.cnf
 
-v1.23.2
-======
+# v1.23.2
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Ensure `--port` is always an int.
 
-v1.23.1
-======
+# v1.23.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Allow `--host` without `--port` to make a TCP connection.
 
-v1.23.0
-======
+# v1.23.0
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix config file include logic
 
-Features
----------
+## Features
 
 * Add an option `--init-command` to execute SQL after connecting (Thanks: [KITAGAWA Yasutaka]).
 * Use InputMode.REPLACE_SINGLE
@@ -2955,8 +2764,7 @@ Features
 * Add a special command `\pipe_once` to pipe output to a subprocess.
 * Add an option `--charset` to set the default charset when connect database.
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fixed compatibility with sqlparse 0.4 (Thanks: [mtorromeo]).
 * Fixed iPython magic (Thanks: [mwcm]).
@@ -2969,49 +2777,39 @@ Bug Fixes
 * Avoid opening `/dev/tty` when `--no-warn` is given.
 * Fixed some typo errors in `README.md`.
 
-v1.22.2
-======
+# v1.22.2
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Make the `pwd` module optional.
 
-v1.22.1
-======
+# v1.22.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix the breaking change introduced in PyMySQL 0.10.0. (Thanks: [Amjith]).
 
-Features
----------
+## Features
 
 * Add an option `--ssh-config-host` to read ssh configuration from OpenSSH configuration file.
 * Add an option `--list-ssh-config` to list ssh configurations.
 * Add an option `--ssh-config-path` to choose ssh configuration path.
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix specifying empty password with `--password=''` when config file has a password set (Thanks: [Zach DeCook]).
 
-v1.21.1
-======
+# v1.21.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix broken auto-completion for favorite queries (Thanks: [Amjith]).
 * Fix undefined variable exception when running with --no-warn (Thanks: [Georgy Frolov])
 * Support setting color for null value (Thanks: [laixintao])
 
-v1.21.0
-======
+# v1.21.0
 
-Features
----------
+## Features
 
 * Added DSN alias name as a format specifier to the prompt (Thanks: [Georgy Frolov]).
 * Mark `update` without `where`-clause as destructive query (Thanks: [Klaus Wünschel]).
@@ -3020,38 +2818,31 @@ Features
 * Extend main.is_dropping_database check with create after delete statement.
 * Search `${XDG_CONFIG_HOME}/mycli/myclirc` after `${HOME}/.myclirc` and before `/etc/myclirc` (Thanks: [Takeshi D. Itoh])
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Allow \o command more than once per session (Thanks: [Georgy Frolov])
 * Fixed crash when the query dropping the current database starts with a comment (Thanks: [Georgy Frolov])
 
-Internal
----------
+## Internal
 
 * deprecate python versions 2.7, 3.4, 3.5; support python 3.8
 
-v1.20.1
-======
+# v1.20.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix an error when using login paths with an explicit database name (Thanks: [Thomas Roten]).
 
-v1.20.0
-======
+# v1.20.0
 
-Features
-----------
+## Features
 
 * Auto find alias dsn when `://` not in `database` (Thanks: [QiaoHou Peng]).
 * Mention URL encoding as escaping technique for special characters in connection DSN (Thanks: [Aljosha Papsch]).
 * Pressing Alt-Enter will introduce a line break. This is a way to break up the query into multiple lines without switching to multi-line mode. (Thanks: [Amjith Ramanujam]).
 * Use a generator to stream the output to the pager (Thanks: [Dick Marinus]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix the missing completion for special commands (Thanks: [Amjith Ramanujam]).
 * Fix favorites queries being loaded/stored only from/in default config file and not --myclirc (Thanks: [Matheus Rosa])
@@ -3060,66 +2851,53 @@ Bug Fixes
 * Update `setup.py` to no longer require `sqlparse` to be less than 0.3.0 as that just came out and there are no notable changes. ([VVelox])
 * workaround for ConfigObj parsing strings containing "," as lists (Thanks: [Mike Palandra])
 
-Internal
----------
+## Internal
 
 * fix unhashable FormattedText from prompt toolkit in unit tests (Thanks: [Dick Marinus]).
 
-v1.19.0
-======
+# v1.19.0
 
-Internal
----------
+## Internal
 
 * Add Python 3.7 trove classifier (Thanks: [Thomas Roten]).
 * Fix pytest in Fedora mock (Thanks: [Dick Marinus]).
 * Require `prompt_toolkit>=2.0.6` (Thanks: [Dick Marinus]).
 
-Features
----------
+## Features
 
 * Add Token.Prompt/Continuation (Thanks: [Dick Marinus]).
 * Don't reconnect when switching databases using use (Thanks: [Angelo Lupo]).
 * Handle MemoryErrors while trying to pipe in large files and exit gracefully with an error (Thanks: [Amjith Ramanujam])
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Enable Ctrl-Z to suspend the app (Thanks: [Amjith Ramanujam]).
 
-v1.18.2
-======
+# v1.18.2
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fixes database reconnecting feature (Thanks: [Yang Zou]).
 
-Internal
----------
+## Internal
 
 * Update Twine version to 1.12.1 (Thanks: [Thomas Roten]).
 * Fix warnings for running tests on Python 3.7 (Thanks: [Dick Marinus]).
 * Clean up and add behave logging (Thanks: [Dick Marinus]).
 
-v1.18.1
-======
+# v1.18.1
 
-Features
----------
+## Features
 
 * Add Keywords: TINYINT, SMALLINT, MEDIUMINT, INT, BIGINT (Thanks: [QiaoHou Peng]).
 
-Internal
----------
+## Internal
 
 * Update prompt toolkit (Thanks: [Jonathan Slenders], [Irina Truong], [Dick Marinus]).
 
-v1.18.0
-======
+# v1.18.0
 
-Features
----------
+## Features
 
 * Display server version in welcome message (Thanks: [Irina Truong]).
 * Set `program_name` connection attribute (Thanks: [Dick Marinus]).
@@ -3129,39 +2907,33 @@ Features
 * Add `FROM_UNIXTIME` and `UNIX_TIMESTAMP` to SQLCompleter (Thanks: [QiaoHou Peng])
 * Search `${PWD}/.myclirc`, then `${HOME}/.myclirc`, lastly `/etc/myclirc` (Thanks: [QiaoHao Peng])
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * When DSN is used, allow overrides from mycli arguments (Thanks: [Dick Marinus]).
 * A DSN without password should be allowed (Thanks: [Dick Marinus])
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Convert `sql_format` to unicode strings for py27 compatibility (Thanks: [Dick Marinus]).
 * Fixes mycli compatibility with pbr (Thanks: [Thomas Roten]).
 * Don't align decimals for `sql_format` (Thanks: [Dick Marinus]).
 
-Internal
----------
+## Internal
 
 * Use fileinput (Thanks: [Dick Marinus]).
 * Enable tests for Python 3.7 (Thanks: [Thomas Roten]).
 * Remove `*.swp` from gitignore (Thanks: [Dick Marinus]).
 
-v1.17.0
-=======
+# v1.17.0
 
-Features
-----------
+## Features
 
 * Add `CONCAT` to SQLCompleter and remove unused code (Thanks: [caitinggui])
 * Do not quit when aborting a confirmation prompt (Thanks: [Thomas Roten]).
 * Add option list-dsn (Thanks: [Frederic Aoustin]).
 * Add verbose option for list-dsn, add tests and clean up code (Thanks: [Dick Marinus]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Add enable_pager to the config file (Thanks: [Frederic Aoustin]).
 * Mark `test_sql_output` as a dbtest (Thanks: [Dick Marinus]).
@@ -3172,115 +2944,92 @@ Bug Fixes
 * Quote CSV fields (Thanks: [Thomas Roten]).
 * Fix `thanks_picker` (Thanks: [Dick Marinus]).
 
-Internal
----------
+## Internal
 
 * Refactor Destructive Warning behave tests (Thanks: [Dick Marinus]).
 
-v1.16.0
-=======
+# v1.16.0
 
-Features
----------
+## Features
 
 * Add DSN aliases to the config file (Thanks: [Frederic Aoustin]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Do not try to connect to a unix socket on Windows (Thanks: [Thomas Roten]).
 
-v1.15.0
-=======
+# v1.15.0
 
-Features
----------
+## Features
 
 * Add sql-update/insert output format. (Thanks: [Dick Marinus]).
 * Also complete aliases in WHERE. (Thanks: [Dick Marinus]).
 
-v1.14.0
-=======
+# v1.14.0
 
-Features
----------
+## Features
 
 * Add `watch [seconds] query` command to repeat a query every [seconds] seconds (by default 5). (Thanks: [David Caro](https://github.com/Terseus))
 * Default to unix socket connection if host and port are unspecified. This simplifies authentication on some systems and matches mysql behaviour.
 * Add support for positional parameters to favorite queries. (Thanks: [Scrappy Soft](https://github.com/scrappysoft))
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix source command for script in current working directory. (Thanks: [Dick Marinus]).
 * Fix issue where the `tee` command did not work on Python 2.7 (Thanks: [Thomas Roten]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Drop support for Python 3.3 (Thanks: [Thomas Roten]).
 
 * Make tests more compatible between different build environments. (Thanks: [David Caro])
 * Merge `_on_completions_refreshed` and `_swap_completer_objects` functions (Thanks: [Dick Marinus]).
 
-v1.13.1
-=======
+# v1.13.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix keyword completion suggestion for `SHOW` (Thanks: [Thomas Roten]).
 * Prevent mycli from crashing when failing to read login path file (Thanks: [Thomas Roten]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Make tests ignore user config files (Thanks: [Thomas Roten]).
 
-v1.13.0
-=======
+# v1.13.0
 
-Features
----------
+## Features
 
 * Add file name completion for source command (issue #500). (Thanks: [Irina Truong]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix UnicodeEncodeError when editing sql command in external editor (Thanks: Klaus Wünschel).
 * Fix MySQL4 version comment retrieval (Thanks: [François Pietka])
 * Fix error that occurred when outputting JSON and NULL data (Thanks: [Thomas Roten]).
 
-v1.12.1
-=======
+# v1.12.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Prevent missing MySQL help database from causing errors in completions (Thanks: [Thomas Roten]).
 * Fix mycli from crashing with small terminal windows under Python 2 (Thanks: [Thomas Roten]).
 * Prevent an error from displaying when you drop the current database (Thanks: [Thomas Roten]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Use less memory when formatting results for display (Thanks: [Dick Marinus]).
 * Preliminary work for a future change in outputting results that uses less memory (Thanks: [Dick Marinus]).
 
-v1.12.0
-=======
+# v1.12.0
 
-Features
----------
+## Features
 
 * Add fish-style auto-suggestion from history. (Thanks: [Amjith Ramanujam])
 
-v1.11.0
-=======
+# v1.11.0
 
-Features
----------
+## Features
 
 * Handle reserved space for completion menu better in small windows. (Thanks: [Thomas Roten]).
 * Display current vi mode in toolbar. (Thanks: [Thomas Roten]).
@@ -3293,8 +3042,7 @@ Features
 * Add colored/styled headers and odd/even rows (Thanks: [Thomas Roten]).
 * Keyword completion casing (upper/lower/auto) (Thanks: [Irina Truong]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fixed incorrect timekeeping when running queries from a file. (Thanks: [Thomas Roten]).
 * Do not display time and empty line for blank queries (Thanks: [Thomas Roten]).
@@ -3304,8 +3052,7 @@ Bug Fixes
 * Support tilde user directory for output file names (Thanks: [Thomas Roten]).
 * Auto vertical output is a little bit better at its calculations (Thanks: [Thomas Roten]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Rename tests/ to test/. (Thanks: [Dick Marinus]).
 * Move AUTHORS and SPONSORS to mycli directory. (Thanks: [Terje Røsten] []).
@@ -3323,19 +3070,16 @@ Internal Changes
 * Add missing @dbtest to tests (Thanks: [Dick Marinus]).
 * Standardizes punctuation/grammar for help strings (Thanks: [Thomas Roten]).
 
-v1.10.0
-=======
+# v1.10.0
 
-Features
----------
+## Features
 
 * Add ability to specify alternative myclirc file. (Thanks: [Dick Marinus]).
 * Add new display formats for pretty printing query results. (Thanks: [Amjith
   Ramanujam], [Dick Marinus], [Thomas Roten]).
 * Add logic to shorten the default prompt if it becomes too long once generated. (Thanks: [John Sterling]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix external editor bug (issue #377). (Thanks: [Irina Truong]).
 * Fixed bug so that favorite queries can include unicode characters. (Thanks:
@@ -3345,8 +3089,7 @@ Bug Fixes
   (Thanks: [Thomas Roten]).
 * Use pymysql default conversions (issue #375). (Thanks: [Dick Marinus]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Upload mycli distributions in a safer manner (using twine). (Thanks: [Thomas
   Roten]).
@@ -3354,11 +3097,9 @@ Internal Changes
 * Run pep8 checks in travis (Thanks: [Irina Truong]).
 * Remove temporary hack for sqlparse (Thanks: [Dick Marinus]).
 
-v1.9.0
-======
+# v1.9.0
 
-Features
----------
+## Features
 
 * Add tee/notee commands for outputting results to a file. (Thanks: [Dick Marinus]).
 * Add date, port, and whitespace options to prompt configuration. (Thanks: [Matheus Rosa]).
@@ -3368,8 +3109,7 @@ Features
 * Add `auto_vertical_output` config to myclirc. (Thanks: [Matheus Rosa]).
 * Improve Fedora install instructions. (Thanks: [Dick Marinus]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix crashes occurring from commands starting with #. (Thanks: [Zhidong]).
 * Fix broken PyMySQL link in README. (Thanks: [Daniël van Eeden]).
@@ -3380,8 +3120,7 @@ Bug Fixes
 * Kill running query when interrupted via Ctrl-C. (Thanks: [chainkite]).
 * Read the `smart_completion` config from myclirc. (Thanks: [Thomas Roten]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Improve handling of test database credentials. (Thanks: [Dick Marinus]).
 * Add Python 3.6 to test environments and PyPI metadata. (Thanks: [Thomas Roten]).
@@ -3389,11 +3128,9 @@ Internal Changes
 * Swap pycrypto dependency for pycryptodome. (Thanks: [Michał Górny]).
 * Bump sqlparse version so pgcli and mycli can be installed together. (Thanks: [darikg]).
 
-v1.8.1
-======
+# v1.8.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Remove duplicate listing of DISTINCT keyword. (Thanks: [Amjith Ramanujam]).
 * Add an try/except for AS keyword crash. (Thanks: [Amjith Ramanujam]).
@@ -3401,16 +3138,13 @@ Bug Fixes
 * Fallback to the raw object for invalid time values. (Thanks: [Amjith Ramanujam]).
 * Reset the show items when completion is refreshed. (Thanks: [Amjith Ramanujam]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Make the dependency of sqlparse slightly more liberal. (Thanks: [Amjith Ramanujam]).
 
-v1.8.0
-======
+# v1.8.0
 
-Features
----------
+## Features
 
 * Add support for --execute/-e commandline arg. (Thanks: [Matheus Rosa]).
 * Add `less_chatty` config option to skip the intro messages. (Thanks: [Scrappy Soft]).
@@ -3418,18 +3152,15 @@ Features
 * Add `prompt_continuation` config option to allow configuring the continuation prompt for multi-line queries. (Thanks: [Scrappy Soft]).
 * Display login-path instead of host in prompt. (Thanks: [Irina Truong]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Pin sqlparse to version 0.1.19 since the new version is breaking completion. (Thanks: [Amjith Ramanujam]).
 * Remove unsupported keywords. (Thanks: [Matheus Rosa]).
 * Fix completion suggestion inside functions with operands. (Thanks: [Irina Truong]).
 
-v1.7.0
-======
+# v1.7.0
 
-Features
----------
+## Features
 
 * Add stdin batch mode. (Thanks: [Thomas Roten]).
 * Add warn/no-warn command-line options. (Thanks: [Thomas Roten]).
@@ -3437,21 +3168,17 @@ Features
 * Update features list in README.md. (Thanks: [Matheus Rosa]).
 * Remove extra \n in features list in README.md. (Thanks: [Matheus Rosa]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Enable history search via <C-r>. (Thanks: [Amjith Ramanujam]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Upgrade `prompt_toolkit` to 1.0.0. (Thanks: [Jonathan Slenders])
 
-v1.6.0
-======
+# v1.6.0
 
-Features
----------
+## Features
 
 * Change continuation prompt for multi-line mode to match default mysql.
 * Add `status` command to match mysql's `status` command. (Thanks: [Thomas Roten]).
@@ -3463,15 +3190,13 @@ Features
 * Add support for `nopager` and `\n` to turn off the pager. (Thanks: [Thomas Roten]).
 * Add support for `--local-infile` command-line option. (Thanks: [Thomas Roten]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Remove -S from `less` option which was clobbering the scroll back in history. (Thanks: [Thomas Roten]).
 * Make system command work with Python 3. (Thanks: [Thomas Roten]).
 * Support \G terminator for \f queries. (Thanks: [Terseus]).
 
-Internal Changes
------------------
+## Internal Changes
 
 * Upgrade `prompt_toolkit` to 0.60.
 * Add Python 3.5 to test environments. (Thanks: [Thomas Roten]).
@@ -3481,27 +3206,21 @@ Internal Changes
 * Capture warnings to log file. (Thanks: [Mikhail Borisov]).
 * Make `syntax_style` a tiny bit more intuitive. (Thanks: [Phil Cohen]).
 
-v1.5.2
-======
+# v1.5.2
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Protect against port number being None when no port is specified in command line.
 
-v1.5.1
-======
+# v1.5.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Cast the value of port read from my.cnf to int.
 
-v1.5.0
-======
+# v1.5.0
 
-Features
----------
+## Features
 
 * Make a config option to enable `audit_log`. (Thanks: [Matheus Rosa]).
 * Add support for reading .mylogin.cnf to get user credentials. (Thanks: [Thomas Roten]).
@@ -3537,16 +3256,14 @@ Features
 * Add TRANSACTION related keywords.
 * Treat DESC and EXPLAIN as DESCRIBE. (Thanks: [spacewander]).
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix the removal of whitespace from table output.
 * Add ability to make suggestions for compound join clauses. (Thanks: [Matheus Rosa]).
 * Fix the incorrect reporting of command time.
 * Add type validation for port argument. (Thanks [Matheus Rosa])
 
-Internal Changes
------------------
+## Internal Changes
 
 * Make pycrypto optional and only install it in \*nix systems. (Thanks: [Irina Truong]).
 * Add badge for PyPI version to README. (Thanks: [Shoma Suzuki]).
@@ -3554,11 +3271,9 @@ Internal Changes
 * Adds support for PyMySQL 0.6.2 and above. This is useful for debian package builders. (Thanks: [Thomas Roten]).
 * Disable click warning.
 
-v1.4.0
-======
+# v1.4.0
 
-Features
----------
+## Features
 
 * Add `source` command. This allows running sql statement from a file.
 
@@ -3582,18 +3297,15 @@ Features
 
   Multi-line queries are automatically indented.
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix keyword completion after the `WHERE` clause.
 * Add `\g` and `\G` as valid query terminators. Previously in multi-line mode
   ending a query with a `\G` wouldn't run the query. This is now fixed.
 
-v1.3.0
-======
+# v1.3.0
 
-Features
----------
+## Features
 
 * Add a new special command (\T) to change the table format on the fly. (Thanks: [Jonathan Bruno](https://github.com/brewneaux))
   eg:
@@ -3630,78 +3342,63 @@ Features
 * Make `-p` and `--password` take the password in commandline. This makes mycli
   a drop in replacement for mysql.
 
-v1.2.0
-======
+# v1.2.0
 
-Features
----------
+## Features
 
 * Add support for wider completion menus in the config file.
 
   Add `wider_completion_menu = True` in the config file (~/.myclirc) to enable this feature.
 
-Bug Fixes
----------
+## Bug Fixes
 
 * Prevent Ctrl-C from quitting mycli while the pager is active.
 * Refresh auto-completions after the database is changed via a CONNECT command.
 
-Internal Changes
------------------
+## Internal Changes
 
 * Upgrade `prompt_toolkit` dependency version to 0.45.
 * Added Travis CI to run the tests automatically.
 
-v1.1.1
-======
+# v1.1.1
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Change dictionary comprehension used in mycnf reader to list comprehension to make it compatible with Python 2.6.
 
-v1.1.0
-======
+# v1.1.0
 
-Features
----------
+## Features
 
 * Fuzzy completion is now case-insensitive. (Thanks: [bjarnagin](https://github.com/bjarnagin))
 * Added new-line (`\n`) to the list of special characters to use in prompt. (Thanks: [brewneaux](https://github.com/brewneaux))
 * Honor the `pager` setting in my.cnf files. (Thanks: [Irina Truong](https://github.com/j-bennet))
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix a crashing bug in completion engine for cross joins.
 * Make `<null>` value consistent between tabular and vertical output.
 
-Internal Changes
------------------
+## Internal Changes
 
 * Changed pymysql version to be greater than 0.6.6.
 * Upgrade `prompt_toolkit` version to 0.42. (Thanks: [Yasuhiro Matsumoto](https://github.com/mattn))
 * Removed the explicit dependency on six.
 
-2015/06/10
-===========
+# 2015-06-10
 
-Features
----------
+## Features
 
 * Customizable prompt. (Thanks [Steve Robbins](https://github.com/steverobbins))
 * Make `\G` formatting to behave more like mysql.
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Formatting issue in \G for really long column values.
 
-2015/06/07
-===========
+# 2015-06-07
 
-Features
----------
+## Features
 
 * Upgrade `prompt_toolkit` to 0.38. This improves the performance of pasting long queries.
 * Add support for reading my.cnf files.
@@ -3711,18 +3408,15 @@ Features
 * Add fuzzy completion for table names and column names.
 * Automatically reconnect when connection is lost to the database.
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fix a bug with reconnect failure.
 * Fix the issue with `use` command not changing the prompt.
 * Fix the issue where `\\r` shortcut was not recognized.
 
-2015/05/24
-==========
+# 2015-05-24
 
-Features
----------
+## Features
 
 * Add support for connecting via socket.
 * Add completion for SQL functions.
@@ -3730,8 +3424,7 @@ Features
 * Made the timing of sql statements human friendly.
 * Automatically prompt for a password if needed.
 
-Bug Fixes
-----------
+## Bug Fixes
 
 * Fixed the installation issues with PyMySQL dependency on case-sensitive file systems.
 

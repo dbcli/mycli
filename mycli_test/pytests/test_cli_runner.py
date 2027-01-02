@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -8,6 +9,7 @@ from configobj import ConfigObj
 import pytest
 
 from mycli import cli_runner, main
+from mycli.main_modes import batch as batch_mode
 from mycli.packages.credentials.password_sources import (
     KNOWN_PASSWORD_SOURCES,
 )
@@ -1476,6 +1478,65 @@ def test_run_from_cli_args_uses_auto_keyring_config(
     assert client.connect_calls[-1]['reset_keyring'] is False
 
 
+def test_run_from_cli_args_rejects_invalid_use_keyring_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    config = default_config()
+    config['main'] = {**config['main'], 'use_keyring': 'yes'}
+    client = DummyMyCli(config=config)
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, client)
+
+    assert excinfo.value.code == 1
+    assert client.connect_calls == []
+    assert secho_calls == [('Error: Invalid config option: use_keyring must be auto or a boolean.', {'err': True, 'fg': 'red'})]
+
+
+def test_run_from_cli_args_ignores_blank_use_keyring_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    config = default_config()
+    config['main'] = {**config['main'], 'use_keyring': ''}
+    client = DummyMyCli(config=config)
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['use_keyring'] is False
+    assert client.connect_calls[-1]['reset_keyring'] is False
+
+
+def test_run_from_cli_args_rejects_invalid_expand_dsn_alias_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = 'prod'
+    config = default_config()
+    config['main'] = {**config['main'], 'expand_dsn_alias_env_vars': 'yes'}
+    config['alias_dsn'] = {'prod': 'mysql://user:pass@host/db'}
+    client = DummyMyCli(config=config)
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, client)
+
+    assert excinfo.value.code == 1
+    assert client.connect_calls == []
+    assert secho_calls == [('Error: Invalid config option: expand_dsn_alias_env_vars must be a boolean.', {'err': True, 'fg': 'red'})]
+
+
+def test_run_from_cli_args_ignores_blank_expand_dsn_alias_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = 'prod'
+    config = default_config()
+    config['main'] = {**config['main'], 'expand_dsn_alias_env_vars': ''}
+    config['alias_dsn'] = {'prod': 'mysql://user:pass@host/db'}
+    client = DummyMyCli(config=config)
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['host'] == 'host'
+
+
 @pytest.mark.parametrize(
     ('flag_name', 'expected_format'),
     (
@@ -1692,6 +1753,28 @@ def test_run_from_cli_args_stdin_batch_exits_with_mode_result(monkeypatch: pytes
     assert excinfo.value.code == 14
     assert batch_calls == [(client, cli_args)]
     assert client.close_called is True
+
+
+@pytest.mark.parametrize('batch', [None, '-'])
+def test_run_from_cli_args_keeps_sql_after_a_password_from_stdin(monkeypatch: pytest.MonkeyPatch, batch: str | None) -> None:
+    cli_args = make_cli_args()
+    cli_args.batch = batch
+    client = DummyMyCli()
+    passwords: list[str] = []
+    statements: list[str] = []
+    stdin = TextIOWrapper(BytesIO("secret\nselect 'é';\nselect 2;\n".encode()), encoding='cp1252')
+    monkeypatch.setattr(main, 'preprocess_cli_args', lambda args, scheme_validator: 0)
+    monkeypatch.setattr(cli_runner.sys, 'stdin', stdin)
+    # Without a terminal, a password prompt reads from standard input.
+    monkeypatch.setattr(client, 'connect', lambda **_kwargs: passwords.append(stdin.readline()))
+    monkeypatch.setattr(batch_mode, 'dispatch_batch_statements', lambda _mycli, _args, statement, _counter: statements.append(statement))
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli_runner.run_from_cli_args(cli_args, lambda **_kwargs: client)
+
+    assert excinfo.value.code == 0
+    assert passwords == ['secret\n']
+    assert statements == ["select 'é';", 'select 2;']
 
 
 def test_run_from_cli_args_passes_boundary_target_id(monkeypatch: pytest.MonkeyPatch) -> None:

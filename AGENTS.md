@@ -7,6 +7,7 @@ Rich MySQL terminal client with auto-completion, syntax highlighting, and datafr
     /                                                     # repository root
     ├── .github/                                          # GitHub Actions and configuration
     ├── pyproject.toml                                    # project configuration
+    ├── changelog.d/                                      # descriptions of individual changes which are still unreleased
     ├── doc/                                              # documentation
     ├── doc/cookbook.md                                   # recipes for how to configure and use mycli
     ├── doc/key_bindings.md                               # documentation of key binding behaviors
@@ -54,6 +55,7 @@ Rich MySQL terminal client with auto-completion, syntax highlighting, and datafr
     ├── mycli/packages/prompt_toolkit/toolbar.py          # prompt_toolkit bottom toolbar
     ├── mycli/packages/prompt_toolkit/utils.py            # general utility functions for prompt_toolkit
     ├── mycli/packages/pygments/mycli_lexer.py            # extends `MySqlLexer` from Pygments
+    ├── mycli/packages/pygments/preview_formatter.py      # `pygmentize` formatter for history search previews
     ├── mycli/packages/redirection/                       # implementation of shell-style redirects
     ├── mycli/packages/special_commands/                  # implementation of mycli special commands
     ├── mycli/packages/sql_result/sql_result.py           # the `SQLResult` dataclass for holding responses
@@ -144,14 +146,38 @@ Motivation: the `sqlparse` library is no longer maintained.
  * Keep all other lines under 72 characters in length.
  * Reference issue numbers when available.
 
+Never add the AI coding agent as a Git commit author or coauthor. Do not add
+an agent attribution, assistant attribution, `Co-authored-by`, or similar
+trailer naming the agent in commit messages.  Agentic assistance is welcome!
+But the responsibility for any code lies solely with the human contributor.
+
 #### Generating PRs
 
 When generating a PR, follow the instructions in `.github/PULL_REQUEST_TEMPLATE.md`:
 
+ * Run any suggested commands in the list with checkboxes.
  * Add new author names to `mycli/AUTHORS.txt`.
- * Add a new entry to `changelog.md`, keeping the entry under 100 characters,
-   appending each new entry to the _end_ of the relevant section.  Avoid
-   prepending new entries to the start of a section.
+ * Include a changelog entry file under `changelog.d/`, created by running a command like
+    ```bash
+    uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
+    ```
+   where:
+    * the `--content` argument is concise, preferably under 100 characters
+    * the filename argument determines the category of the contribution, with the possible values
+        * `+.01_breaking_changes`
+        * `+.02_features`
+        * `+.03_bug_fixes`
+        * `+.04_documentation`
+        * `+.05_internal`
+ * Do not alter the toplevel file `changelog.md`.
+
+When opening a PR via automation, do not generate agentic text for the
+"Motivation" section in the pull request template.  Leave that empty for a
+human to write.
+
+Never include agent attribution, assistant attribution, `Co-authored-by`, or
+similar text naming the agent in PR descriptions.  Agentic assistance is welcome!
+But the responsibility for any code lies solely with the human contributor.
 
 ### Code Comments
 

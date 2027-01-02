@@ -35,7 +35,7 @@ dependencies = [
     "sqlglot ~= 30.35.0",
     "sqlglotc ~= 30.35.0",
     "configobj ~= 5.0.9",
-    "cli_helpers[styles] ~= 3.1.0",
+    "cli_helpers[styles] ~= 3.2.0",
     "wcwidth ~= 0.9.6",
     "pyperclip ~= 1.11.0",
     "rapidfuzz ~= 3.14.7",
@@ -86,6 +86,7 @@ dev = [
     "filelock ~= 4.2.1",                    # force transitive dependency for uv audit
     "pdbpp ~= 0.12.1",
     "ruff ~= 0.17.6",                       # keep in sync with the tool.tox.env.style stanza below
+    "towncrier ~= 26.9.0",
 ]
 
 [project.scripts]
@@ -179,3 +180,31 @@ addopts = ['--random-order']
 
 [tool.coverage.run]
 source = ['mycli']
+
+[tool.towncrier]
+name = 'mycli'
+directory = 'changelog.d'
+filename = 'changelog.md'
+title_format = '# v{version} ({project_date})'
+template = 'changelog.d/asterisk_bullets_template.md'
+ignore = ['asterisk_bullets_template.md', '*~']
+
+# The leading numbers are an annoying hack.
+# If configured via this form, TOML loses the order, and the
+# generated categories ("fragment types") are output in
+# lexicographic order.  If configured using a TOML array,
+# output order is maintained, but filenames must include spaces.
+[tool.towncrier.fragment.01_breaking_changes]
+name = 'Breaking Changes'
+
+[tool.towncrier.fragment.02_features]
+name = 'Features'
+
+[tool.towncrier.fragment.03_bug_fixes]
+name = 'Bug Fixes'
+
+[tool.towncrier.fragment.04_documentation]
+name = 'Documentation'
+
+[tool.towncrier.fragment.05_internal]
+name = 'Internal'

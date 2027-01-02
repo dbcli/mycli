@@ -5,6 +5,24 @@ This is a guide for developers who would like to contribute to the project.
 If you're interested in contributing to mycli, thank you. We'd love your help!
 You'll always get credit and appreciation for your work.
 
+## AI Policy
+
+Agent-assisted code is welcome!
+
+We do request:
+
+ * Contributions should reflect improvements which help you in your own
+   workflows.  Bugfixes and new features are best addressed with the
+   real-world wisdom that only comes from experience.
+ * The "Motivation" section of the PR description provided in the PR
+   template should be written by a human, not an agent.  It need not
+   be long!  Just a single clear sentence, from the heart, is all we
+   ask.
+
+Based on the above principles and data, the project will priortize PRs
+which address human motivations over PRs deriving from agentic bughunts.
+Agentic bughunting is not banned, but let humans come first!
+
 ## GitHub Workflow
 
 1. [Fork the repository](https://github.com/dbcli/mycli) on GitHub.
@@ -125,13 +143,42 @@ readlink -f $(which ex)
 
 # GitHub PR checklist
 
- * add the contribution to `changelog.md`, keeping the entry under 100 characters
  * add your name to the `mycli/AUTHORS.txt` file (or make sure it is already there)
- * run
+ * include a changelog entry file under `changelog.d/`, created by running a command like
+    ```bash
+    uv run towncrier create +.03_bug_fixes.md --content 'A 100-character description of the change.'
+    ```
+   where:
+    * the `--content` argument is concise, preferably under 100 characters
+    * the filename template argument determines the category of the contribution, with the possible values
+        * `+.01_breaking_changes`
+        * `+.02_features`
+        * `+.03_bug_fixes`
+        * `+.04_documentation`
+        * `+.05_internal`
+
+   The new changelog entry can also be created by hand, but it must be a single file following the same
+   conventions as the [towncrier](https://towncrier.readthedocs.io/en/stable/cli.html) command.
+
+   Note that the `--content` argument is subject to the quoting rules of your shell: for instance,
+   generally, single-quote characters can't be placed within the outer single-quote delimiters in
+   the example.  There are many ways to solve that, depending on your shell, and the ultimate
+   workaround is to edit the file created by the command.  towncrier reports the filename for
+   you after it is created.
+
+   PRs should no longer modify the toplevel `changelog.md` file, which is generated at release
+   time.
+ * lint and typecheck by running
 
     ```bash
     uv run ruff check && uv run ruff format && uv run mypy --install-types .
     ```
+
+
+### See Also
+
+See also the file `AGENTS.md`, which contains many guidelines for the repo.
+It may be useful reading for humans, too!
 
 
 ## Releasing a New Version of Mycli (For Maintainers)
@@ -144,9 +191,15 @@ We create a new [release](https://github.com/dbcli/mycli/releases) in GitHub. Th
 
 Steps to create a release:
 
- * Update `changelog.md`, setting the release version and date at the top.  Bump the feature version if there are new features in the changelog, otherwise only bump the patch version.  Merge this change.
+ * Choose a new version number.  Bump the feature version if there are new features pending in `changelog.d/`, otherwise only bump the patch version.
+ * Generate a new section at the top of `changelog.md` by running the command
+   ```bash
+   uv run towncrier build --version <new-version-without-leading-v>
+   ```
+   which will also clean up pending files in `changelog.d/`, and stage changes with git.  The `towncrier` command requires a numeric version with no leading `v`.
+ * PR and merge those changes.
  * Navigate to https://github.com/dbcli/mycli/releases/new .
- * Press "Select Tag" and enter the new version number.  It should be the same as in `changelog.md` but with a leading `v`.  It should not already exist.
+ * Press "Select Tag" and enter the new version number.  It should be the same as in `changelog.md`, WITH a leading `v`.  It should not already exist as a tag.
  * Press "Generate Release Notes", which will fill in the notes and the title.
  * Sanity check the generated release notes.
  * Press "Publish Release".

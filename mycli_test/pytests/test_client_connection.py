@@ -252,6 +252,59 @@ def test_connect_accepts_local_infile_true() -> None:
     assert FakeSQLExecute.calls[-1]['local_infile'] is True
 
 
+@pytest.mark.parametrize('default_value', ['True', True])
+def test_connect_local_infile_false_overrides_config_default(default_value: str | bool) -> None:
+    client = DummyClient(config_without_package_defaults={'connection': {'default_local_infile': default_value}})
+
+    client.connect(host='db', port=3307, local_infile=False)
+
+    assert FakeSQLExecute.calls[-1]['local_infile'] is False
+
+
+def test_connect_local_infile_true_overrides_config_false() -> None:
+    client = DummyClient(config_without_package_defaults={'connection': {'default_local_infile': 'False'}})
+
+    client.connect(host='db', port=3307, local_infile=True)
+
+    assert FakeSQLExecute.calls[-1]['local_infile'] is True
+
+
+@pytest.mark.parametrize(
+    ('default_value', 'expected'),
+    [
+        ('True', True),
+        ('False', False),
+        ('', False),
+    ],
+)
+def test_connect_uses_default_local_infile_when_not_passed(default_value: str, expected: bool) -> None:
+    client = DummyClient(config_without_package_defaults={'connection': {'default_local_infile': default_value}})
+
+    client.connect(host='db', port=3307)
+    assert FakeSQLExecute.calls[-1]['local_infile'] is expected
+
+    client.connect(host='db', port=3307, local_infile=None)
+    assert FakeSQLExecute.calls[-1]['local_infile'] is expected
+
+
+def test_connect_rejects_invalid_default_local_infile() -> None:
+    client = DummyClient(config_without_package_defaults={'connection': {'default_local_infile': 'yes'}})
+
+    with pytest.raises(SystemExit) as excinfo:
+        client.connect(host='db', port=3307)
+
+    assert excinfo.value.code == 1
+    assert FakeSQLExecute.calls == []
+    assert client.echo_calls[-1] == (
+        ('Error: Invalid config option: default_local_infile must be a boolean.',),
+        {'err': True, 'fg': 'red'},
+    )
+
+    client.connect(host='db', port=3307, local_infile=False)
+    client.connect(host='db', port=3307, local_infile=True)
+    assert [call['local_infile'] for call in FakeSQLExecute.calls] == [False, True]
+
+
 def test_connect_retrieves_password_from_keyring(monkeypatch: pytest.MonkeyPatch) -> None:
     client = DummyClient()
     get_password_calls: list[tuple[str, str]] = []
