@@ -6,6 +6,7 @@ from io import BytesIO, TextIOWrapper
 import logging
 import os
 from os.path import exists
+import re
 import shutil
 import struct
 import sys
@@ -34,11 +35,186 @@ def read_user_config(myclirc: str | None) -> ConfigObj:
     return read_config_files(SYSTEM_CONFIG_FILES + [resolve_user_config_path(myclirc)])
 
 
-class SQLValuePreservingConfigObj(ConfigObj):
+_TRIPLE_QUOTE_COMMENT_TAIL = re.compile(r'^\s*(#.*)?$')
+_QUOTED_ENTRY_WITH_COMMENT = re.compile(r'^(?:"[^"]*"|\'[^\']*\')\s+#.*$')
+
+
+def _escape_triple_quoted(value: str, quote: str) -> str:
+    """Wrap *value* in *quote*, backslash-escaping embedded triple double-quote delimiters and trailing backslashes."""
+    if quote != '"""':
+        return f'{quote}{value}{quote}'
+    qchar = quote[0]
+    if quote in value:
+        # Double backslashes before embedded delimiters and add one escape backslash (odd count).
+        parts: list[str] = []
+        i = 0
+        n = len(value)
+        while i < n:
+            pos = value.find(quote, i)
+            if pos == -1:
+                parts.append(value[i:])
+                break
+            backslashes = 0
+            while pos - 1 - backslashes >= i and value[pos - 1 - backslashes] == '\\':
+                backslashes += 1
+            parts.append(value[i : pos - backslashes])
+            parts.append('\\' * (backslashes * 2 + 1))
+            parts.append(quote)
+            i = pos + 3
+        escaped = ''.join(parts)
+    else:
+        escaped = value
+    # Double trailing backslashes before 0-2 quote chars so they cannot escape the closing delimiter.
+    end = len(escaped)
+    tail_start = end
+    while tail_start > 0 and escaped[tail_start - 1] == qchar and end - tail_start < 2:
+        tail_start -= 1
+    bs_start = tail_start
+    while bs_start > 0 and escaped[bs_start - 1] == '\\':
+        bs_start -= 1
+    if bs_start < tail_start:
+        escaped = escaped[:bs_start] + '\\' * ((tail_start - bs_start) * 2) + escaped[tail_start:]
+    return f'{quote}{escaped}{quote}'
+
+
+def _scan_triple_quoted_line(text: str, quote: str) -> tuple[bool, str, str | None, bool]:
+    """Scan one line of a triple-quoted value for an unescaped closing delimiter."""
+    qchar = quote[0]
+    parts: list[str] = []
+    i = 0
+    n = len(text)
+    had_escape = False
+    while i < n:
+        pos = text.find(quote, i)
+        if pos == -1:
+            parts.append(text[i:])
+            return False, ''.join(parts), None, had_escape
+        backslashes = 0
+        while pos - 1 - backslashes >= i and text[pos - 1 - backslashes] == '\\':
+            backslashes += 1
+        if backslashes % 2 == 1:
+            had_escape = True
+            parts.append(text[i : pos - backslashes])
+            parts.append('\\' * (backslashes // 2))
+            parts.append(quote)
+            i = pos + 3
+            continue
+        # Even backslash count: allow up to 2 extra literal quotes before the closing delimiter.
+        end_q = pos + 3
+        while end_q < n and text[end_q] == qchar and end_q - pos < 5:
+            end_q += 1
+        match = _TRIPLE_QUOTE_COMMENT_TAIL.match(text[end_q:])
+        if match is not None:
+            if backslashes > 0:
+                had_escape = True
+            parts.append(text[i : pos - backslashes])
+            parts.append('\\' * (backslashes // 2))
+            parts.append(qchar * (end_q - pos - 3))
+            return True, ''.join(parts), match.group(1), had_escape
+        raise SyntaxError()
+    return False, ''.join(parts), None, had_escape
+
+
+class _TripleQuoteEscapingConfigObj(ConfigObj):
+    """ConfigObj subclass supporting backslash-escaped triple double-quote delimiters."""
+
+    def _quote_triple(self, value: str, quote: str | None = None) -> str:
+        # Prefer ''' unless the value contains '''; use """ (with escaping if needed) otherwise.
+        if quote is None or (quote == "'''" and "'''" in value):
+            quote = '"""' if "'''" in value else "'''"
+        return _escape_triple_quoted(value, quote)
+
+    def _scan_escaped_multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int, bool]:
+        quote = value[:3]
+        closed, part, comment, had_escape = _scan_triple_quoted_line(value[3:], quote)
+        if closed:
+            return part, comment, cur_index, had_escape
+        parts = [part]
+        while cur_index < maxline:
+            cur_index += 1
+            closed, part, comment, line_escape = _scan_triple_quoted_line(infile[cur_index], quote)
+            had_escape = had_escape or line_escape
+            parts.append(part)
+            if closed:
+                return '\n'.join(parts), comment, cur_index, had_escape
+        raise SyntaxError()
+
+    def _has_separate_entries(self, infile: list[str], start_idx: int, target_idx: int, maxline: int, quote: str) -> bool:
+        """Return True if lines ``start_idx..target_idx`` parse as independent config entries/comments/sections."""
+        pos = start_idx
+        while pos <= target_idx:
+            line = infile[pos]
+            stripped = line.strip()
+            if not stripped:
+                pos += 1
+                continue
+            if pos < target_idx and (stripped.startswith('#') or self._sectionmarker.match(line) is not None):
+                pos += 1
+                continue
+            entry = self._keyword.match(line)
+            if entry is None:
+                return False
+            entry_val = entry.group(3)
+            if entry_val.startswith(('"""', "'''")):
+                entry_quote = entry_val[:3]
+                try:
+                    _, entry_comment, entry_end = super()._multiline(entry_val, infile, pos, maxline)
+                except SyntaxError:
+                    if entry_quote != '"""':
+                        return False
+                    try:
+                        _, entry_comment, entry_end, _ = self._scan_escaped_multiline(entry_val, infile, pos, maxline)
+                    except SyntaxError:
+                        return False
+                if entry_quote != quote:
+                    if entry_end == target_idx and entry_comment is not None and quote in entry_comment:
+                        end_line = infile[entry_end]
+                        comment_pos = end_line.rfind(entry_comment)
+                        if comment_pos <= 0 or not end_line[comment_pos - 1].isspace():
+                            return False
+                    if entry_end > target_idx:
+                        for span_line in infile[target_idx + 1 : entry_end + 1]:
+                            nested = self._keyword.match(span_line)
+                            if nested is not None and nested.group(3).startswith(quote):
+                                return False
+                if entry_end > pos:
+                    close_entry = self._keyword.match(infile[entry_end])
+                    if close_entry is not None and close_entry.group(3).startswith(entry_quote):
+                        return False
+                pos = entry_end + 1
+                continue
+            if pos == target_idx and entry_val.rstrip().endswith(quote) and _QUOTED_ENTRY_WITH_COMMENT.match(entry_val.rstrip()) is None:
+                return False
+            pos += 1
+        return True
+
+    def _multiline(self, value: str, infile: list[str], cur_index: int, maxline: int) -> tuple[str, str | None, int]:
+        quote = value[:3]
+        if quote != '"""':
+            return super()._multiline(value, infile, cur_index, maxline)
+        try:
+            raw_val, comment, end_idx = super()._multiline(value, infile, cur_index, maxline)
+        except SyntaxError:
+            part, esc_comment, idx, _ = self._scan_escaped_multiline(value, infile, cur_index, maxline)
+            return part, esc_comment, idx
+
+        # Preserve legacy unescaped triple double-quoted values unless the raw text uses an escaped delimiter.
+        raw_end_line = value[3:] if end_idx == cur_index else infile[end_idx]
+        if quote in raw_val or f'\\{quote}' in raw_end_line:
+            try:
+                part, esc_comment, idx, had_escape = self._scan_escaped_multiline(value, infile, cur_index, maxline)
+            except SyntaxError:
+                pass
+            else:
+                if had_escape and (idx == end_idx or not self._has_separate_entries(infile, end_idx + 1, idx, maxline, quote)):
+                    return part, esc_comment, idx
+
+        return raw_val, comment, end_idx
+
+
+class SQLValuePreservingConfigObj(_TripleQuoteEscapingConfigObj):
     """When reading, quote SQL text and DSNs on the fly which ConfigObj would otherwise interpret as a list."""
 
-    # Buglet: the use of _get_triple_quote() does not allow values which
-    # contain _both_ possible triple-quote delimiters to be read.
     def _parse(self, infile: list[str]) -> None:
         if not self.list_values or self.unrepr:
             super()._parse(infile)
@@ -72,7 +248,7 @@ class SQLValuePreservingConfigObj(ConfigObj):
                         match = self._nolistvalue.match(value)
                         if match is not None:
                             sql, comment = match.groups()
-                            lines[index] = f'{indent}{key} = {self._get_triple_quote(sql) % sql} {comment or ""}'
+                            lines[index] = f'{indent}{key} = {self._quote_triple(sql)} {comment or ""}'
             index += 1
 
         super()._parse(lines)
@@ -100,14 +276,12 @@ class ParsedConfigName(str):
         return instance
 
 
-class LimitedQuotePreservingConfigObj(ConfigObj):
+class LimitedQuotePreservingConfigObj(_TripleQuoteEscapingConfigObj):
     """Useful for saving individual items without modifying the whole file.
 
     Preserve existing quoting and add triple quotes for new multiline values.
     """
 
-    # Buglet: the use of _get_triple_quote() does not allow values which
-    # contain _both_ possible triple-quote delimiters to be saved.
     def __init__(self, *args, **kwargs):
         ConfigObj.__init__(self, *args, **kwargs)
 
@@ -137,22 +311,13 @@ class LimitedQuotePreservingConfigObj(ConfigObj):
             # Keep the text of values which need list parsing, such as `"a", b`.
             return value, None
 
-    # ConfigObj uses ''' unless the value contains """, so a value could end
-    # early at a ''' of its own.  In SQL, '''' is a string with one quote.
-    def _get_triple_quote(self, value: str) -> str:
-        if "'''" in value and '"""' not in value:
-            return '"""%s"""'
-        return super()._get_triple_quote(value)
-
     def _quote(self, value: str, multiline: bool = True) -> str:
         if not multiline:
             return self._quote_name(value)
         if isinstance(value, TripleQuotedConfigValue):
-            if value.quote is not None:
-                return f'{value.quote}{value}{value.quote}'
-            return self._get_triple_quote(value) % value
+            return self._quote_triple(value, value.quote)
         if '\n' in value:
-            return self._get_triple_quote(value) % value
+            return self._quote_triple(value)
         return value
 
     def write(self, outfile: IO[bytes] | None = None, section: Any = None) -> Any:

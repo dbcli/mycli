@@ -52,11 +52,6 @@ There is a trailing blank line in the explorer choices.
 
 The prompt and toolbar are updated more often than needed, even with caching.
 
-## favorite queries
-
-Favorite queries are triple-quoted on save in `~/.myclirc`.  If the text of the SQL
-in the favorite query contains both possible triple-quote delimiters, this fails.
-
 ## warnings for destructive queries
 
 By default, mycli attempts to warn the user before making a destructive query,
