@@ -26,6 +26,7 @@
 ## Documentation
 
 * Document limitations of the destructive query warning, which remains "best effort".
+* Show and save the current database with `/dsn`, not the one selected at startup.
 
 
 ## Internal
