@@ -141,6 +141,14 @@ You can check this by running:
 readlink -f $(which ex)
 ```
 
+## Targeted PRs
+
+Focused PRs covering a distinct fix or feature are preferred.  They are easier
+to review, easier for tools like `git bisect`, and easier to revert if needed.
+
+If you ever ask yourself "should this idea be moved to a separate PR?", the
+answer is always "yes".
+
 # GitHub PR checklist
 
  * add your name to the `mycli/AUTHORS.txt` file (or make sure it is already there)
