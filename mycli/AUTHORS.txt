@@ -172,6 +172,7 @@ Contributors:
   * Mort1d
   * volkan-creator
   * nullhaise
+  * AFudle
 
 Created by:
 -----------
