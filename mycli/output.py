@@ -186,8 +186,9 @@ class OutputMixin(MyCliState):
                 before_output()
 
                 def newlinewrapper(text: list[str]) -> Generator[str, None, None]:
-                    for line in text:
-                        yield line + "\n"
+                    # Click appends the final newline in echo_via_pager.
+                    for index, line in enumerate(text, 1):
+                        yield line if index == len(text) else line + "\n"
 
                 if special_commands.is_explorer_output():
                     if self.explorer_exists() or not self.explorer_command:

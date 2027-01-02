@@ -83,7 +83,7 @@ def step_see_found(context):
             +-------+
             """
         ).strip()
-        + '\r\n\r\n'
+        + '\r\n'
     )
 
     wrappers.expect_exact(
@@ -105,7 +105,7 @@ def step_see_one(context):
             +---+
             """
         ).strip()
-        + '\r\n\r\n'
+        + '\r\n'
     )
 
     wrappers.expect_exact(
@@ -131,7 +131,7 @@ def step_see_date(context):
             +------------+
             """
         ).strip()
-        + '\r\n\r\n'
+        + '\r\n'
     )
 
     wrappers.expect_exact(

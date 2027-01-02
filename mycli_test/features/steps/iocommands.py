@@ -64,7 +64,7 @@ def step_query_select_number(context, param):
             +{'-' * (len(param) + 2)}+
             """
         ).strip()
-        + '\r\n\r\n'
+        + '\r\n'
     )
 
     wrappers.expect_pager(

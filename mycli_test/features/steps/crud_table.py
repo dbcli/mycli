@@ -80,7 +80,7 @@ def step_see_data_selected(context):
             +-----+
             """
         ).strip()
-        + '\r\n\r\n'
+        + '\r\n'
     )
 
     wrappers.expect_pager(
@@ -122,7 +122,7 @@ def step_see_null_selected(context):
             +--------+
             """
         ).strip()
-        + '\r\n\r\n'
+        + '\r\n'
     )
 
     wrappers.expect_pager(

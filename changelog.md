@@ -9,6 +9,7 @@
 ## Bug Fixes
 
 * Name the first bad line of a config file with several, instead of "line None".
+* Avoid an extra blank line at the end of explorer and pager output.
 * Restore the pager setting even if explorer output fails.
 * Accept IPv6 addresses for the jump host and the database host with `--ssh-jump`.
 * Keep SSL off with `--ssl-mode=off` when the legacy `default_ssl_ca_path` is set.

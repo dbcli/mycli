@@ -1357,7 +1357,7 @@ def test_output_results_keeps_state_visible_between_formatting_and_output(monkey
     monkeypatch.setattr(repl_mode.click, 'echo_via_pager', lambda lines: print_line(''.join(lines)))
     try:
         repl_mode._output_results(cli, repl_mode.ReplState(), [SQLResult(header=['id'], rows=[(1,)])], 0.0)
-        assert printed == (['"id"\n"1"\n'] if paged else ['"id"', '"1"'])
+        assert printed == (['"id"\n"1"'] if paged else ['"id"', '"1"'])
         assert runner._render_depth == 0
     finally:
         runner.close()
