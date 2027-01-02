@@ -66,6 +66,15 @@ def test_main_execute_from_cli_returns_error_when_execute_is_missing() -> None:
         ('tsv', r'select 2\G', 'tsv', 'select 2'),
         ('table', r'select 3\G', 'ascii', 'select 3'),
         ('vertical', r'select 4\G', 'tsv', r'select 4\G'),
+        ('csv', r'select 5\G;', 'csv', 'select 5'),
+        ('tsv', 'select 6\\x ; \n', 'tsv', 'select 6'),
+        ('table', 'select 7\\g\n', 'ascii', 'select 7'),
+        ('vertical', r'select 8\G;', 'tsv', r'select 8\G;'),
+        # Without a terminator, the statement is not changed.
+        ('csv', 'select 9; ', 'csv', 'select 9; '),
+        ('csv', r"select '\G';", 'csv', r"select '\G';"),
+        # A saved favorite query keeps its terminator.
+        ('csv', r'/fs name select 10\G;', 'csv', r'/fs name select 10\G;'),
     ),
 )
 def test_main_execute_from_cli_sets_format_and_runs_query(

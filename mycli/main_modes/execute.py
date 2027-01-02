@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import string
 import sys
 from typing import TYPE_CHECKING
 
 import click
 
 from mycli.compat import tty_path
+from mycli.packages.special_commands.io_commands import is_favorite_save_command
 from mycli.packages.utils.interactive_utils import confirm_destructive_query
 from mycli.packages.utils.sql_utils import is_destructive
-from mycli.packages.utils.terminator import find_terminator
+from mycli.packages.utils.terminator import split_terminator
 
 if TYPE_CHECKING:
     from mycli.client import MyCli
@@ -32,8 +34,12 @@ def main_execute_from_cli(mycli: 'MyCli', cli_args: 'CliArgs') -> int:
             mycli.main_formatter.format_name = 'ascii'
         else:
             mycli.main_formatter.format_name = 'tsv'
-        if cli_args.format in ('csv', 'tsv', 'table') and (terminator := find_terminator(execute_sql)):
-            execute_sql = execute_sql.removesuffix(terminator.text)
+        # A saved favorite query keeps its terminator.
+        if cli_args.format in ('csv', 'tsv', 'table') and not is_favorite_save_command(execute_sql.strip()):
+            # A semicolon or spaces can follow the terminator.
+            statement, terminator = split_terminator(execute_sql.rstrip(f';{string.whitespace}'))
+            if terminator:
+                execute_sql = statement
 
         execution_confirmed: bool | None = True
         if cli_args.warn_batch and is_destructive(mycli.destructive_keywords, execute_sql):
