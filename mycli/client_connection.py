@@ -60,7 +60,7 @@ class ClientConnectionMixin:
         port: str | int | None = "",
         socket: str | None = "",
         character_set: str | None = "",
-        local_infile: bool | None = False,
+        local_infile: bool | None = None,
         ssl: dict[str, Any] | None = None,
         init_command: str | None = "",
         unbuffered: bool | None = None,
@@ -243,16 +243,16 @@ class ClientConnectionMixin:
 
         # Favor whichever local_infile option is set.
         use_local_infile = False
-        for local_infile_option in (
-            local_infile,
-            user_connection_config.get('default_local_infile'),
-            False,
-        ):
-            try:
-                use_local_infile = str_to_bool(local_infile_option or '')
-                break
-            except (TypeError, ValueError):
-                pass
+        if local_infile is not None:
+            use_local_infile = local_infile
+        else:
+            default_local_infile = user_connection_config.get('default_local_infile')
+            if default_local_infile not in (None, ''):
+                try:
+                    use_local_infile = str_to_bool(default_local_infile)
+                except (TypeError, ValueError):
+                    self.echo('Error: Invalid config option: default_local_infile must be a boolean.', err=True, fg='red')
+                    sys.exit(1)
 
         # Documented [connection] defaults apply when that option was not passed.
         # An explicit value already in ssl_config wins. Skip this when SSL is

@@ -37,7 +37,8 @@ class DummyMyCli:
         self.my_cnf = my_cnf or {'client': {}, 'mysqld': {}}
         self.config_without_package_defaults = config_without_package_defaults or {}
         self.default_keepalive_ticks = 5
-        self.ssl_mode: str | None = None
+        self.default_ssl_mode: str | None = None
+        self.requested_ssl_mode: str | None = None
         self.prompt_format = 'configured> '
         self.logger = DummyLogger()
         self.dsn_alias: str | None = None
@@ -1478,6 +1479,65 @@ def test_run_from_cli_args_uses_auto_keyring_config(
     assert client.connect_calls[-1]['reset_keyring'] is False
 
 
+def test_run_from_cli_args_rejects_invalid_use_keyring_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    config = default_config()
+    config['main'] = {**config['main'], 'use_keyring': 'yes'}
+    client = DummyMyCli(config=config)
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, client)
+
+    assert excinfo.value.code == 1
+    assert client.connect_calls == []
+    assert secho_calls == [('Error: Invalid config option: use_keyring must be auto or a boolean.', {'err': True, 'fg': 'red'})]
+
+
+def test_run_from_cli_args_ignores_blank_use_keyring_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    config = default_config()
+    config['main'] = {**config['main'], 'use_keyring': ''}
+    client = DummyMyCli(config=config)
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['use_keyring'] is False
+    assert client.connect_calls[-1]['reset_keyring'] is False
+
+
+def test_run_from_cli_args_rejects_invalid_expand_dsn_alias_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = 'prod'
+    config = default_config()
+    config['main'] = {**config['main'], 'expand_dsn_alias_env_vars': 'yes'}
+    config['alias_dsn'] = {'prod': 'mysql://user:pass@host/db'}
+    client = DummyMyCli(config=config)
+    secho_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(cli_runner.click, 'secho', lambda text, **kwargs: secho_calls.append((text, kwargs)))
+
+    with pytest.raises(SystemExit) as excinfo:
+        run_with_client(monkeypatch, cli_args, client)
+
+    assert excinfo.value.code == 1
+    assert client.connect_calls == []
+    assert secho_calls == [('Error: Invalid config option: expand_dsn_alias_env_vars must be a boolean.', {'err': True, 'fg': 'red'})]
+
+
+def test_run_from_cli_args_ignores_blank_expand_dsn_alias_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+    cli_args = make_cli_args()
+    cli_args.dsn = 'prod'
+    config = default_config()
+    config['main'] = {**config['main'], 'expand_dsn_alias_env_vars': ''}
+    config['alias_dsn'] = {'prod': 'mysql://user:pass@host/db'}
+    client = DummyMyCli(config=config)
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.connect_calls[-1]['host'] == 'host'
+
+
 @pytest.mark.parametrize(
     ('flag_name', 'expected_format'),
     (
@@ -1555,11 +1615,38 @@ def test_run_from_cli_args_uses_no_ssl_for_auto_ssl_over_socket(monkeypatch: pyt
     cli_args = make_cli_args()
     cli_args.socket = '/tmp/mysql.sock'
     client = DummyMyCli()
-    client.ssl_mode = 'auto'
+    client.default_ssl_mode = 'auto'
 
     run_with_client(monkeypatch, cli_args, client)
 
     assert client.connect_calls[-1]['ssl'] is None
+
+
+@pytest.mark.parametrize(
+    ('option', 'dsn', 'expected'),
+    [
+        (None, '', 'auto'),
+        ('off', '', 'off'),
+        (None, 'mysql://host/db?ssl_mode=off', 'off'),
+        ('on', 'mysql://host/db?ssl_mode=off', 'on'),
+    ],
+)
+def test_run_from_cli_args_keeps_ssl_mode_of_connection(
+    monkeypatch: pytest.MonkeyPatch,
+    option: str | None,
+    dsn: str,
+    expected: str,
+) -> None:
+    cli_args = make_cli_args()
+    if option:
+        cli_args.ssl_mode = option
+    cli_args.dsn = dsn
+    client = DummyMyCli()
+    client.default_ssl_mode = 'auto'
+
+    run_with_client(monkeypatch, cli_args, client)
+
+    assert client.requested_ssl_mode == expected
 
 
 def test_run_from_cli_args_merges_scalar_global_and_alias_list_init_commands(

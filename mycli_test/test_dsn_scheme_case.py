@@ -43,7 +43,7 @@ def make_cli_input(monkeypatch: pytest.MonkeyPatch, uri: str, entry: EntryPoint)
         'alias_dsn.init-commands': {},
     }
     client.default_keepalive_ticks = 5
-    client.ssl_mode = None
+    client.default_ssl_mode = None
     client.prompt_format = 'ConfiguredPrompt'
     client.dsn_alias = None
     factory = Mock(return_value=client)

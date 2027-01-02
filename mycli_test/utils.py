@@ -225,7 +225,7 @@ def make_dummy_mycli_class(
             self.config = config or {'main': {}, 'alias_dsn': {}}
             self.config_without_package_defaults = config_without_package_defaults or {}
             self.default_keepalive_ticks = 5
-            self.ssl_mode = None
+            self.default_ssl_mode = None
             self.logger = DummyLogger()
             self.main_formatter = SimpleNamespace(format_name=None)
             self.destructive_warning = False
