@@ -634,6 +634,37 @@ def test_dsn_more_keeps_non_default_ssl_mode_without_ssl(
     assert parse_qsl(urlsplit(aliases.dsn_more('mysql://user@host/db')).query) == expected
 
 
+@pytest.mark.parametrize(
+    ('default_verify', 'ssl', 'socket', 'expected'),
+    [
+        ('True', {'mode': 'on', 'check_hostname': False}, None, [('ssl_mode', 'on'), ('ssl_verify_server_cert', 'false')]),
+        ('True', {'mode': 'auto', 'check_hostname': False}, None, [('ssl_verify_server_cert', 'false')]),
+        ('True', {'mode': 'auto', 'check_hostname': False}, '/tmp/mysql.sock', []),
+        ('True', {}, None, []),
+        ('False', {'mode': 'on', 'check_hostname': False}, None, [('ssl_mode', 'on')]),
+        ('True', {'mode': 'on', 'capath': False, 'check_hostname': False}, None, [('ssl_mode', 'on'), ('ssl_verify_server_cert', 'false')]),
+    ],
+)
+def test_dsn_more_keeps_false_ssl_verify_server_cert_when_default_is_true(
+    default_verify: str,
+    ssl: dict[str, Any],
+    socket: str | None,
+    expected: list[tuple[str, str]],
+) -> None:
+    config = DummyConfig({'main': {}, 'connection': {'default_ssl_verify_server_cert': default_verify}, 'vault': {}})
+    mycli = SimpleNamespace(
+        default_keepalive_ticks=0,
+        keepalive_ticks=0,
+        prompt_format=DEFAULT_PROMPT,
+        default_ssl_mode='auto',
+        requested_ssl_mode=ssl.get('mode', 'auto'),
+        sql_execute=SimpleNamespace(character_set=DEFAULT_CHARSET, ssl=ssl, socket=socket),
+    )
+    aliases = DsnAliases(config, mycli)  # type: ignore[arg-type]
+
+    assert parse_qsl(urlsplit(aliases.dsn_more('mysql://user@host/db')).query) == expected
+
+
 def test_dsn_more_omits_empty_false_and_active_default_parameters() -> None:
     config = DummyConfig({
         'main': {'prompt': 'configured> '},
