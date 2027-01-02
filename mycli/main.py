@@ -123,7 +123,7 @@ class CliArgs:
         help='"vault kv get" integration: field containing the username.',
     )
     ssl_mode: str = clickdc.option(
-        type=click.Choice(['auto', 'on', 'off']),
+        type=click.Choice(['auto', 'on', 'off'], case_sensitive=False),
         help='Set desired SSL behavior. auto=preferred if TCP/IP, on=required, off=off.',
     )
     ssl_ca: str | None = clickdc.option(
@@ -300,7 +300,7 @@ class CliArgs:
         help='Show progress on the standard error with --batch.',
     )
     use_keyring: str | None = clickdc.option(
-        type=click.Choice(['auto', 'true', 'false', 'reset']),
+        type=click.Choice(['auto', 'true', 'false', 'reset'], case_sensitive=False),
         default=None,
         help='Store and retrieve passwords from the system keyring. auto means true, unless within an SSH connection.',
     )
